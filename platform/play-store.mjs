@@ -5,6 +5,7 @@ import {remaining} from '../lib/clock.mjs'
 import {ensure} from './store.mjs'
 import {access,roleAllowed} from './access.mjs'
 
+import {createCommunication,channels} from './communication.mjs'
 import {controls,messages} from '../lib/play-rules.mjs'
 const byControl=new Map(controls.map(x=>[x.id,x]))
 const json=x=>JSON.parse(x.data)
@@ -31,6 +32,7 @@ export async function createPlay(db){
  CREATE INDEX IF NOT EXISTS play_invites_target ON play_invites(target,until);
  CREATE INDEX IF NOT EXISTS play_queue_control ON play_queue(control,rated,until);
  `)
+ const chat=await createCommunication(db,{memberships,compatible,scope,profile,relation,blocked})
  const guarded=f=>tx(async()=>{await stmt('SELECT id FROM play_guard WHERE id=1'+lock).get();return f()})
  async function profile(uid,now,touch=false){
   let p=await stmt('SELECT * FROM play_profiles WHERE account=?').get(uid)
@@ -134,7 +136,8 @@ export async function createPlay(db){
   const g=json(row)
   const w=await profile(row.white,now),b=await profile(row.black,now)
   const side=row.white===uid?'w':'b'
-  return {id:row.id,...g,side,white:publicProfile(w,now),black:publicProfile(b,now),drawOffer:g.drawOffer===uid?'mine':g.drawOffer?'theirs':null,messages:g.messages.map(({by,...v})=>({...v,side:by===uid?'mine':'theirs'})),now}
+  const communication=await chat.view(row,uid,now)
+  return {id:row.id,...g,communication,side,white:publicProfile(w,now),black:publicProfile(b,now),drawOffer:g.drawOffer===uid?'mine':g.drawOffer?'theirs':null,messages:(communication.allowed.basic?g.messages:[]).map(({by,...v})=>({...v,side:by===uid?'mine':'theirs'})),now}
  }
  async function rules(uid,mem){
   const out=[]
@@ -143,11 +146,11 @@ export async function createPlay(db){
    if(m.role==='Öğretmen'){
     for(const group of JSON.parse(school?.groups_json||'[]')){
      const r=await stmt('SELECT enabled FROM play_class_policy WHERE school=? AND group_name=? AND teacher=?').get(m.school,group,uid)
-     out.push({school:m.school,name:school.name,group,role:m.role,enabled:r?!!r.enabled:true,cross:false})
+     out.push({school:m.school,name:school.name,group,role:m.role,enabled:r?!!r.enabled:true,cross:false,channels:await chat.rule(uid,m,group)})
     }
    }else{
     const r=m.role==='Yönetici'?await schoolPolicy(m.school):(await stmt('SELECT enabled,cross_school FROM play_guardian WHERE school=? AND kid=? AND guardian=?').get(m.school,m.kid,uid))||{enabled:1,cross_school:0}
-    out.push({school:m.school,name:school?.name,role:m.role,enabled:!!r.enabled,cross:!!r.cross_school})
+    out.push({school:m.school,name:school?.name,role:m.role,enabled:!!r.enabled,cross:!!r.cross_school,channels:await chat.rule(uid,m)})
    }
   }
   return out
@@ -174,7 +177,7 @@ export async function createPlay(db){
    history.push({id:r.id,result:g.result,reason:g.reason,control:g.control,rated:g.rated,closed:g.closed,side:r.white===uid?'w':'b',opponent:publicProfile(await profile(await opponent(r,uid),now),now).alias})
   }
   const queued=await stmt('SELECT control,rated,until FROM play_queue WHERE account=? AND until>?').get(uid,now)
-  return {me:{...publicProfile(p,now),code:p.code,enabled:json(p).enabled,cross:json(p).cross,effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current?await presentGame(current,uid,now):null,history}
+  return {me:{...publicProfile(p,now),code:p.code,enabled:json(p).enabled,cross:json(p).cross,channels:Object.fromEntries(channels.map(k=>[k,json(p).chat?.[k]===true])),effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current?await presentGame(current,uid,now):null,history}
  }
  async function leaderboard(uid,p,kind,now){
   ensure(['class','school','global'].includes(kind),'Geçersiz sıralama türü.')
@@ -208,6 +211,22 @@ export async function createPlay(db){
      await stmt('UPDATE play_profiles SET data=? WHERE account=?').run(JSON.stringify(data),uid)
      if(!data.enabled)await stmt('DELETE FROM play_queue WHERE account=?').run(uid)
      result={ok:true};break
+    }
+    case 'chatPrefs':{
+     ensure(a.channels&&channels.every(k=>typeof a.channels[k]==='boolean'),'İletişim tercihi geçersiz.')
+     data.chat=Object.fromEntries(channels.map(k=>[k,a.channels[k]]))
+     await stmt('UPDATE play_profiles SET data=? WHERE account=?').run(JSON.stringify(data),uid);result={ok:true};break
+    }
+    case 'chatPolicy':await chat.savePolicy(uid,a);result={ok:true};break
+    case 'chatReports':result={rows:await chat.reports(uid,a.school)};changed.clear();break
+    case 'chatSend':case 'chatVoice':case 'chatCall':case 'chatAccept':case 'chatEnd':case 'chatRTC':case 'chatSDP':case 'chatReport':{
+     const row=await stmt('SELECT * FROM play_games WHERE id=? AND (white=? OR black=?)').get(a.game,uid,uid)
+     ensure(row,'Maç bulunamadı.')
+     const g=json(row)
+     if(await timeout(row,g,now)){await chat.clear(row.id);return {result:{error:'Maç sona erdi.'},changed:[uid,await opponent(row,uid)]}}
+     result=await chat.execute(row,uid,a,now)
+     if(['chatVoice','chatRTC'].includes(a.op))changed.clear();else mark(await opponent(row,uid))
+     break
     }
     case 'schoolPolicy':{
      const m=(await memberships(uid)).find(x=>x.school===a.school&&['Veli','Yönetici','Öğretmen'].includes(x.role))
@@ -325,17 +344,19 @@ export async function createPlay(db){
        ensure(!g.messages.some(m=>m.by===uid&&now-m.at<5000),'Mesaj göndermek için birkaç saniye bekle.')
        g.messages=[...g.messages,{by:uid,text:a.message,at:now}].slice(-20)
       }
-      await saveGame(row,g);mark(other)
+      await saveGame(row,g);if(g.result)await chat.clear(row.id);mark(other)
      }else if(a.op==='game')changed.delete(uid)
      else mark(other)
-     result={game:await presentGame({...row,data:JSON.stringify(g)},uid,now)};break
+     result={game:await presentGame({...row,closed:g.closed,data:JSON.stringify(g)},uid,now)};break
     }
     default:throw Error('Geçersiz oyun işlemi.')
    }
    return {result,changed:[...changed]}
   })
  }
+ let lastSweep=0
  async function tick(now=Date.now()){
+  if(now-lastSweep>60000){lastSweep=now;await guarded(()=>chat.sweep(now))}
   const due=await stmt('SELECT id FROM play_games WHERE closed=0 AND deadline<=? LIMIT 100').all(now)
   if(!due.length)return []
   return guarded(async()=>{

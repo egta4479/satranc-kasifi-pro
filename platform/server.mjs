@@ -132,7 +132,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self' ws: wss:",
+      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' ws: wss:",
     )
     function reply(data, status = 200) {
       res.writeHead(status, { 'Content-Type': 'application/json' })
@@ -190,7 +190,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         size = 0
       for await (const x of req) {
         size += x.length
-        if(size > (path==='/api/pro/save'?MAX_STATE+65536:32768)) throw new ProError('İstek çok büyük.',413)
+        if(size > (path==='/api/pro/save'?MAX_STATE+65536:path==='/api/play'?270000:32768)) throw new ProError('İstek çok büyük.',413)
         chunks.push(x)
       }
       const a = JSON.parse(Buffer.concat(chunks).toString())
@@ -312,11 +312,13 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         return reply({},404)
       }
       if(path==='/api/play'){
+        ensure(size<=32768||a.op==='chatSend'&&a.kind==='voice','İstek çok büyük.')
         await limit('play:'+uid,240)
-        if(!['lobby','game','leaderboard','blocks'].includes(a.op))await limit('play-action:'+uid,100)
+        if(!['lobby','game','leaderboard','blocks','chatVoice','chatRTC','chatReports'].includes(a.op))await limit('play-action:'+uid,100)
+        if(a.op==='chatCall')await limit('play-call:'+uid,5)
         if(['friendRequest','challenge','rematch','queue'].includes(a.op))await limit('play-invite:'+uid,15)
         const {result,changed}=await play.command(uid,a)
-        reply(result);notifyPlay(changed);return
+        reply(result,result.error?400:200);notifyPlay(changed);return
       }
       if (path !== '/api/school') return reply({}, 404)
       await limit(uid, 500)

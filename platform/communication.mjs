@@ -1,0 +1,156 @@
+import {randomUUID,createHmac} from 'node:crypto'
+import {ensure} from './store.mjs'
+import {access} from './access.mjs'
+export const channels=['text','voice','audio','video']
+const off=()=>Object.fromEntries(channels.map(k=>[k,false]))
+const bools=v=>Object.fromEntries(channels.map(k=>[k,v?.[k]===true]))
+const parse=v=>v?JSON.parse(v):{}
+const TTL=86400000, callTTL=15*60000
+const badText=/(https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|tr|io|me)\b|[\w.+-]+@[\w.-]+|(?:\d[\s().+-]*){7,}|[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069])/iu
+const voiceTypes=['audio/webm','audio/ogg','audio/mp4']
+const cleanSDP=s=>typeof s==='string'&&s.length>0&&s.length<=26000&&s.startsWith('v=0')&&s.split(/\r?\n/).every(l=>!l.startsWith('a=candidate:')||/\btyp relay\b/.test(l))&&/a=candidate:.*\btyp relay\b/.test(s)
+const config=()=>{const urls=(process.env.CHAT_TURN_URLS||'').split(',').map(v=>v.trim()).filter(v=>/^turns?:[^\s]+$/.test(v));const secret=process.env.CHAT_TURN_SECRET||'';return urls.length&&secret.length>=32?{urls,secret}:null}
+const reportReasons=['Uygunsuz mesaj','Rahatsız etme','Kişisel bilgi isteme','Uygunsuz ses veya görüntü','Diğer']
+export async function createCommunication(db,{memberships,compatible,scope,profile,relation,blocked}){
+ const {stmt}=db
+ await db.exec(`
+ CREATE TABLE IF NOT EXISTS chat_policies(school TEXT REFERENCES schools ON DELETE CASCADE,owner TEXT REFERENCES accounts ON DELETE CASCADE,scope TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(school,owner,scope));
+ CREATE TABLE IF NOT EXISTS chat_messages(id TEXT PRIMARY KEY,game TEXT REFERENCES play_games ON DELETE CASCADE,sender TEXT REFERENCES accounts ON DELETE CASCADE,kind TEXT NOT NULL,stamp BIGINT NOT NULL,payload TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS chat_messages_game ON chat_messages(game,stamp);
+ CREATE TABLE IF NOT EXISTS chat_calls(game TEXT PRIMARY KEY REFERENCES play_games ON DELETE CASCADE,data TEXT NOT NULL,expires BIGINT NOT NULL);
+ CREATE TABLE IF NOT EXISTS chat_reports(id TEXT PRIMARY KEY,school TEXT REFERENCES schools ON DELETE CASCADE,reporter TEXT REFERENCES accounts ON DELETE CASCADE,target TEXT REFERENCES accounts ON DELETE CASCADE,stamp BIGINT NOT NULL,data TEXT NOT NULL);
+ CREATE INDEX IF NOT EXISTS chat_reports_school ON chat_reports(school,stamp);
+ `)
+ async function policy(school,owner,key){return parse((await stmt('SELECT data FROM chat_policies WHERE school=? AND owner=? AND scope=?').get(school,owner,key))?.data)}
+ async function prefs(uid){return bools(parse((await stmt('SELECT data FROM play_profiles WHERE account=?').get(uid))?.data).chat)}
+ async function rights(uid,p,now){
+  if((await access(db,uid)).mode!=='student')return off()
+  const ms=(await memberships(uid)).filter(x=>x.role==='Oyuncu')
+  if(!ms.length)return off()
+  const own=await prefs(uid)
+  // Every school and every linked, role-valid guardian must explicitly consent.
+  for(const m of ms){
+   const people=await stmt('SELECT k,data FROM members WHERE school=?').all(m.school)
+   const admins=[],parents=[]
+   for(const x of people){const r=parse(x.data);if(r.role==='Yönetici'&&(await access(db,x.k)).mode==='staff')admins.push(x.k)
+    if(r.role==='Veli'&&r.kid===m.kid&&(await access(db,x.k)).mode==='parent')parents.push(x.k)}
+   if(!admins.length||!parents.length)return off()
+   const approvals=await Promise.all([...admins.map(u=>policy(m.school,u,'school')),...parents.map(u=>policy(m.school,u,'kid:'+m.kid))])
+   const kid=parse((await stmt('SELECT data FROM kids WHERE school=? AND k=?').get(m.school,m.kid))?.data)
+   const teachers=people.filter(x=>parse(x.data).role==='Öğretmen')
+   for(const t of teachers){if((await access(db,t.k)).mode==='staff'){const v=await policy(m.school,t.k,'class:'+kid.group);if(Object.keys(v).length)approvals.push(v)}}
+   for(const k of channels)own[k]=own[k]&&approvals.every(a=>a[k]===true)
+  }
+  return own
+ }
+ async function allowed(row,uid,now){
+  const other=row.white===uid?row.black:row.white,p=await profile(uid,now),q=await profile(other,now),sa=await scope(uid,p),sb=await scope(other,q)
+  const basic=!row.closed&&await compatible(uid,other,sa,sb)
+  if(!basic||parse(row.data).rated|| (await relation(uid,other))?.status!=='accepted'||!sa.regions.some(a=>sb.regions.some(b=>a.school===b.school)))return {basic,...off()}
+  const a=await rights(uid,p,now),b=await rights(other,q,now)
+  return {basic,...Object.fromEntries(channels.map(k=>[k,a[k]&&b[k]&&(!['audio','video'].includes(k)||!!config())]))}
+ }
+ async function clear(game){await stmt('DELETE FROM chat_messages WHERE game=?').run(game);await stmt('DELETE FROM chat_calls WHERE game=?').run(game)}
+ async function callState(row,uid,now,r){
+  const c=await stmt('SELECT data,expires FROM chat_calls WHERE game=?').get(row.id)
+  if(!c)return null
+  const v=parse(c.data)
+  if(Number(c.expires)<=now||!r[v.kind]){await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id);return null}
+  return {...v,caller:v.caller===uid?'mine':'theirs',expires:Number(c.expires)}
+ }
+ async function view(row,uid,now){
+  if(row.closed)return {allowed:{basic:false,...off()},messages:[],call:null,relay:!!config()}
+  const r=await allowed(row,uid,now)
+  const msgs=r.basic?(await stmt('SELECT id,sender,kind,stamp,payload FROM chat_messages WHERE game=? AND stamp>? ORDER BY stamp,id').all(row.id,now-TTL)).filter(m=>m.kind==='emoji'||r[m.kind]).map(m=>({id:m.id,side:m.sender===uid?'mine':'theirs',kind:m.kind,at:Number(m.stamp),...(m.kind==='voice'?{mime:parse(m.payload).mime}:{text:parse(m.payload).text})})):[]
+  return {allowed:r,messages:msgs,call:await callState(row,uid,now,r),relay:!!config()}
+ }
+ async function rule(uid,m,group){const key=m.role==='Yönetici'?'school':m.role==='Veli'?'kid:'+m.kid:'class:'+group
+  const p=await policy(m.school,uid,key)
+  return {...(m.role==='Öğretmen'&&!Object.keys(p).length?Object.fromEntries(channels.map(k=>[k,true])):bools(p))}
+ }
+ async function savePolicy(uid,a){
+  const m=(await memberships(uid)).find(x=>x.school===a.school&&['Veli','Yönetici','Öğretmen'].includes(x.role))
+  ensure(m&&a.channels&&channels.every(k=>typeof a.channels[k]==='boolean'),'İletişim izni değiştirme yetkiniz yok.')
+  if(m.role==='Öğretmen'){const s=await stmt('SELECT groups_json FROM schools WHERE id=?').get(m.school);ensure(s&&JSON.parse(s.groups_json).includes(a.group),'Sınıf bulunamadı.')}
+  const key=m.role==='Yönetici'?'school':m.role==='Veli'?'kid:'+m.kid:'class:'+a.group
+  await stmt('INSERT INTO chat_policies VALUES(?,?,?,?) ON CONFLICT(school,owner,scope) DO UPDATE SET data=excluded.data').run(m.school,uid,key,JSON.stringify(bools(a.channels)))
+ }
+ async function reports(uid,school){
+  ensure((await memberships(uid)).some(m=>m.school===school&&m.role==='Yönetici'),'Bildirimleri yalnız okul yöneticisi görebilir.')
+  async function nickname(account){const m=(await memberships(account)).find(x=>x.school===school&&x.role==='Oyuncu');return m?parse((await stmt('SELECT data FROM kids WHERE school=? AND k=?').get(school,m.kid))?.data).name||null:null}
+  const rows=await stmt('SELECT id,stamp,data,reporter,target FROM chat_reports WHERE school=? ORDER BY stamp DESC LIMIT 100').all(school)
+  return Promise.all(rows.map(async x=>({id:x.id,at:Number(x.stamp),...parse(x.data),reporterNick:await nickname(x.reporter),targetNick:await nickname(x.target)})))
+ }
+ async function execute(row,uid,a,now){
+  const other=row.white===uid?row.black:row.white, r=await allowed(row,uid,now)
+  if(a.op==='chatReport'){
+   ensure(!row.closed||now-Number(row.closed)<=TTL,'Bildirim süresi doldu.')
+   ensure(reportReasons.includes(a.reason),'Bildirim nedeni seçin.')
+   const sa=await scope(uid,await profile(uid,now)),sb=await scope(other,await profile(other,now))
+   const schools=[...new Set(sa.regions.filter(x=>sb.regions.some(y=>x.school===y.school)).map(x=>x.school))]
+   ensure(schools.length,'Okula bağlı olmayan maçta oyuncuyu engelleyebilirsiniz.')
+   const old=await stmt('SELECT id FROM chat_reports WHERE reporter=? AND target=? AND stamp>?').get(uid,other,now-60000)
+   ensure(!old,'Yeni bildirim için bir dakika bekle.')
+   const msg=typeof a.messageId==='string'?await stmt('SELECT kind,payload FROM chat_messages WHERE game=? AND id=? AND sender=?').get(row.id,a.messageId,other):null
+   const p=await profile(uid,now),q=await profile(other,now)
+   for(const id of schools)await stmt('INSERT INTO chat_reports VALUES(?,?,?,?,?,?)').run(randomUUID(),id,uid,other,now,JSON.stringify({reporter:p.alias,target:q.alias,reason:a.reason,game:row.id,excerpt:msg?.kind==='text'?parse(msg.payload).text:null}))
+   return {ok:true}
+  }
+  ensure(!row.closed,'Maç sona erdi.')
+  if(a.op==='chatEnd'){const v=await stmt('SELECT data FROM chat_calls WHERE game=?').get(row.id);if(v&&parse(v.data).id===a.call)await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id);return {ok:true}}
+  ensure(r.basic,'İletişim izni kapalı.')
+  if(a.op==='chatSend'){
+   const k=a.kind;let payload
+   if(k==='emoji'){ensure(['👍','👏','🙂','🤝','🎉','♟️','❤️','😮'].includes(a.text),'Emoji geçersiz.');payload={text:a.text}}
+   else if(k==='text'){ensure(r.text&&typeof a.text==='string'&&a.text.trim().length>0&&a.text.length<=240&&!badText.test(a.text),'Yazışma izni, uzunluk veya kişisel bilgi sınırı.');payload={text:a.text.trim()}}
+   else if(k==='voice'){
+    ensure(r.voice&&voiceTypes.includes(a.mime)&&typeof a.audio==='string'&&a.audio.length<=262144&&/^[A-Za-z0-9+/]+={0,2}$/.test(a.audio),'Sesli mesaj izni veya dosya sınırı.')
+    const b=Buffer.from(a.audio,'base64');ensure(b.length>16&&b.length<=196608&&(a.mime==='audio/webm'?b.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3])):a.mime==='audio/ogg'?b.subarray(0,4).toString()==='OggS':b.subarray(4,8).toString()==='ftyp'),'Ses biçimi geçersiz.')
+    payload={mime:a.mime,audio:a.audio}
+   }else throw Error('Geçersiz iletişim türü.')
+   const last=await stmt('SELECT id FROM chat_messages WHERE game=? AND sender=? AND stamp>?').get(row.id,uid,now-(k==='voice'?10000:2000))
+   ensure(!last,'Yeni mesaj için birkaç saniye bekle.')
+   if(k==='voice'){const n=await stmt("SELECT COUNT(*) AS n FROM chat_messages WHERE game=? AND kind='voice'").get(row.id);ensure(Number(n.n)<8,'Bu maçın ses kaydı sınırına ulaşıldı.')}
+   await stmt('INSERT INTO chat_messages VALUES(?,?,?,?,?,?)').run(randomUUID(),row.id,uid,k,now,JSON.stringify(payload))
+   const old=await stmt('SELECT id FROM chat_messages WHERE game=? ORDER BY stamp DESC,id DESC').all(row.id)
+   for(const m of old.slice(50))await stmt('DELETE FROM chat_messages WHERE id=?').run(m.id)
+   return {ok:true}
+  }
+  if(a.op==='chatVoice'){
+   ensure(r.voice&&typeof a.id==='string','Sesli mesaj izni kapalı.')
+   const m=await stmt("SELECT payload FROM chat_messages WHERE game=? AND id=? AND kind='voice' AND stamp>?").get(row.id,a.id,now-TTL);ensure(m,'Sesli mesaj bulunamadı.')
+   return parse(m.payload)
+  }
+  const current=await callState(row,uid,now,r)
+  if(a.op==='chatCall'){
+   ensure(['audio','video'].includes(a.kind)&&r[a.kind]&&!current,'Görüşme izni veya medya sunucusu yok; başka görüşme açık olabilir.')
+   await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:randomUUID(),kind:a.kind,caller:uid,status:'ringing'}),now+45000);return {ok:true}
+  }
+  ensure(current&&a.call===current.id,'Görüşme bulunamadı.')
+  const c={...current,caller:current.caller==='mine'?uid:other};delete c.expires
+  if(a.op==='chatAccept'){
+   ensure(current.caller==='theirs'&&current.status==='ringing','Bu görüşme isteğini kabul edemezsin.')
+   c.status='accepted';await stmt('UPDATE chat_calls SET data=?,expires=? WHERE game=?').run(JSON.stringify(c),now+callTTL,row.id);return {ok:true}
+  }
+  ensure(current.status==='accepted','Önce görüşmeyi kabul et.')
+  if(a.op==='chatRTC'){
+   const conf=config();ensure(conf,'Medya sunucusu yapılandırılmamış.')
+   const username=Math.floor((current.expires+5*60000)/1000)+':'+current.id+':'+(current.caller==='mine'?'a':'b')
+   return {iceServers:[{urls:conf.urls,username,credential:createHmac('sha1',conf.secret).update(username).digest('base64')}],iceTransportPolicy:'relay'}
+  }
+  if(a.op==='chatSDP'){
+   ensure(cleanSDP(a.sdp),'Yalnızca TURN aktarma bağlantısı kabul edilir.')
+   if(a.type==='offer'){ensure(current.caller==='mine'&&!c.offer,'Teklif geçersiz.');c.offer=a.sdp}
+   else if(a.type==='answer'){ensure(current.caller==='theirs'&&c.offer&&!c.answer,'Yanıt geçersiz.');c.answer=a.sdp}
+   else throw Error('Görüşme sinyali geçersiz.')
+   await stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify(c),row.id);return {ok:true}
+  }
+  throw Error('Geçersiz iletişim işlemi.')
+ }
+ async function sweep(now){
+  await stmt('DELETE FROM chat_calls WHERE expires<=? OR game IN (SELECT id FROM play_games WHERE closed>0)').run(now)
+  await stmt('DELETE FROM chat_messages WHERE stamp<=? OR game IN (SELECT id FROM play_games WHERE closed>0)').run(now-TTL)
+  await stmt('DELETE FROM chat_reports WHERE stamp<=?').run(now-30*TTL)
+ }
+ return {view,execute,clear,rule,savePolicy,reports,sweep}
+}

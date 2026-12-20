@@ -1,0 +1,107 @@
+import {useEffect,useRef,useState} from 'react'
+import {MessageCircle,Mic,MicOff,Video,VideoOff,Phone,PhoneOff,Send,Flag,Smile,Square} from 'lucide-react'
+import {messages} from '../lib/play-rules.mjs'
+export const channelNames={text:'Serbest yazışma',voice:'Sesli mesaj',audio:'Sesli görüşme',video:'Görüntülü görüşme'}
+const emojis=['👍','👏','🙂','🤝','🎉','♟️','❤️','😮']
+const reasons=['Uygunsuz mesaj','Rahatsız etme','Kişisel bilgi isteme','Uygunsuz ses veya görüntü','Diğer']
+export function ChannelSettings({value,onSave,busy,title}){
+ const [v,V]=useState(value||{})
+ const key=JSON.stringify(value)
+ useEffect(()=>V(value||{}),[key])
+ return <div className="chat-permissions"><b>{title}</b>{Object.entries(channelNames).map(([k,name])=><label className="check" key={k}><input type="checkbox" checked={!!v[k]} onChange={e=>V(x=>({...x,[k]:e.target.checked}))}/>{name}</label>)}<button disabled={busy||JSON.stringify(v)===key} onClick={()=>onSave(Object.fromEntries(Object.keys(channelNames).map(k=>[k,!!v[k]])))}>İletişim izinlerini kaydet</button></div>
+}
+async function req(a){
+ const r=await fetch('/api/play',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(a),keepalive:a.op==='chatEnd'})
+ const v=await r.json();if(!r.ok)throw Error(v.error||'İletişim işlemi tamamlanamadı.');return v
+}
+const stopStream=s=>s?.getTracks().forEach(t=>t.stop())
+const gather=pc=>new Promise((resolve,reject)=>{
+ let timer
+ const done=()=>{clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',change);resolve()}
+ const change=()=>{if(pc.iceGatheringState==='complete')done()}
+ pc.addEventListener('icegatheringstatechange',change);timer=setTimeout(()=>{pc.removeEventListener('icegatheringstatechange',change);reject(Error('Medya sunucusuna bağlanılamadı.'))},15000);change()
+})
+const blob64=b=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(b)})
+function VoiceMessage({m,send}){
+ const [url,U]=useState(''),[err,E]=useState(''),[busy,B]=useState(false)
+ const ref=useRef(''),alive=useRef(true)
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;if(ref.current)URL.revokeObjectURL(ref.current)}},[m.id])
+ async function listen(){B(true);try{const r=await send('chatVoice',{id:m.id});if(!r?.audio)throw Error('Ses kaydı yüklenemedi.');if(!alive.current)return;const b=Uint8Array.from(atob(r.audio),c=>c.charCodeAt(0));ref.current=URL.createObjectURL(new Blob([b],{type:r.mime}));U(ref.current)}catch(e){if(alive.current)E(e.message)}finally{if(alive.current)B(false)}}
+ return <>{url?<audio controls src={url} preload="none"/>:<button disabled={busy} onClick={listen}><Mic/> {busy?'Yükleniyor…':'Sesli mesajı aç'}</button>}{err&&<small role="alert">{err}</small>}</>
+}
+function Recorder({send}){
+ const [state,S]=useState('idle'),[preview,P]=useState(''),[err,E]=useState('')
+ const ref=useRef({}),alive=useRef(true)
+ function clear(){const r=ref.current;r.cancel=true;clearTimeout(r.timer);if(r.rec?.state==='recording')r.rec.stop();stopStream(r.stream);if(r.url)URL.revokeObjectURL(r.url);ref.current={};if(alive.current){P('');S('idle')}}
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;clear()}},[])
+ async function start(){
+  E('');S('request');const r={};ref.current=r
+  try{
+   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Bu tarayıcı ses kaydını desteklemiyor veya güvenli bağlantı yok.')
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true});if(r.cancel||!alive.current){stopStream(stream);return}
+   r.stream=stream;const mime=['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4'].find(m=>MediaRecorder.isTypeSupported(m))
+   if(!mime)throw Error('Desteklenen ses biçimi bulunamadı.')
+   const rec=new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:24000});r.rec=rec;const chunks=[]
+   rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
+   rec.onerror=()=>{clear();E('Ses kaydı alınamadı.')}
+   rec.onstop=()=>{clearTimeout(r.timer);stopStream(stream);if(r.cancel||!alive.current)return;const b=new Blob(chunks,{type:rec.mimeType.split(';')[0]});if(b.size>196608||b.size<16){clear();E('Ses kaydı boyut sınırı aşıldı veya kayıt boş.');return}r.blob=b;r.url=URL.createObjectURL(b);P(r.url);S('preview')}
+   rec.start();S('recording');r.timer=setTimeout(()=>{if(rec.state==='recording')rec.stop()},12000)
+  }catch(e){if(!r.cancel&&alive.current){clear();E(e.message)}}
+ }
+ async function submit(){S('sending');try{const b=ref.current.blob;await send('chatSend',{kind:'voice',mime:b.type,audio:await blob64(b)});clear()}catch(e){E(e.message);if(alive.current)S('preview')}}
+ return <div className="chat-recorder">{state==='idle'?<button onClick={start}><Mic/> Ses kaydet (12 sn)</button>:state==='request'?<button onClick={clear}>İptal</button>:state==='recording'?<><button className="chat-danger" onClick={()=>ref.current.rec?.stop()}><Square/> Kaydı bitir</button><button onClick={clear}>İptal</button></>:<><audio controls src={preview}/><button disabled={state==='sending'} onClick={submit}><Send/> Gönder</button><button disabled={state==='sending'} onClick={clear}>Sil</button></>}{err&&<small role="alert">{err}</small>}</div>
+}
+function Call({call,send,gameNow}){
+ const ref=useRef({}),local=useRef(null),remote=useRef(null),alive=useRef(true)
+ const [status,S]=useState('idle'),[error,E]=useState(''),[mic,M]=useState(true),[camera,C]=useState(true)
+ const fresh=useRef(Date.now()),now=useRef(gameNow);if(now.current!==gameNow){now.current=gameNow;fresh.current=Date.now()}
+ function close(){const x=ref.current;x.cancel=true;x.pc?.close();stopStream(x.stream);if(local.current)local.current.srcObject=null;if(remote.current)remote.current.srcObject=null;ref.current={};if(alive.current)S('idle')}
+ useEffect(()=>{alive.current=true;const t=setInterval(()=>{if(Date.now()-fresh.current>10000&&(ref.current.pc||ref.current.stream)){close();E('İzin denetimi bağlantısı kesildi. Görüşme durduruldu.');send('chatEnd',{call:call.id}).catch(()=>{})}},1000);return()=>{alive.current=false;clearInterval(t);const wasOpen=!!ref.current.pc||!!ref.current.stream;close();if(wasOpen)send('chatEnd',{call:call.id}).catch(()=>{})}},[])
+ const end=async()=>{close();try{await send('chatEnd',{call:call.id})}catch(e){E(e.message)}}
+ async function join(){
+  S('connecting');E('');const x={};ref.current=x
+  try{
+   if((call.caller==='mine'&&call.offer)||(call.caller==='theirs'&&call.answer))throw Error('Eski görüşme yeniden bağlanamaz; yeni görüşme isteği gönder.')
+   if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('Görüşme için HTTPS ve uyumlu tarayıcı gerekir.')
+   const cfg=await send('chatRTC',{call:call.id})
+   if(x.cancel||!alive.current)return
+   const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:call.kind==='video'?{width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20}}:false})
+   if(x.cancel||!alive.current){stopStream(stream);return}
+   x.stream=stream;local.current.srcObject=stream;M(true);C(true)
+   const pc=new RTCPeerConnection(cfg);x.pc=pc
+   for(const t of stream.getTracks())pc.addTrack(t,stream)
+   pc.ontrack=e=>{if(!x.cancel&&remote.current){remote.current.srcObject=e.streams[0];remote.current.play().catch(()=>{})}}
+   pc.onconnectionstatechange=()=>{if(x.cancel)return;if(pc.connectionState==='connected')S('connected');if(['failed','closed'].includes(pc.connectionState)){close();E('Görüşme bağlantısı kapandı.');send('chatEnd',{call:call.id}).catch(()=>{})}}
+   if(call.caller==='mine'){
+    await pc.setLocalDescription(await pc.createOffer());await gather(pc);if(x.cancel)return
+    await send('chatSDP',{call:call.id,type:'offer',sdp:pc.localDescription.sdp})
+   }
+   if(!x.cancel)S('waiting')
+  }catch(e){if(!x.cancel&&alive.current){close();E(e.message);send('chatEnd',{call:call.id}).catch(()=>{})}}
+ }
+ useEffect(()=>{
+  const x=ref.current,pc=x.pc;if(!pc||x.cancel||status==='idle'||status==='connecting')return
+  async function signal(){
+   try{
+    if(call.caller==='theirs'&&call.offer&&!x.answered){x.answered=true;await pc.setRemoteDescription({type:'offer',sdp:call.offer});await pc.setLocalDescription(await pc.createAnswer());await gather(pc);if(x.cancel)return;await send('chatSDP',{call:call.id,type:'answer',sdp:pc.localDescription.sdp})}
+    if(call.caller==='mine'&&call.answer&&!x.answered){x.answered=true;await pc.setRemoteDescription({type:'answer',sdp:call.answer})}
+   }catch(e){if(!x.cancel){close();E(e.message);send('chatEnd',{call:call.id}).catch(()=>{})}}
+  }
+  signal()
+ },[status,call.offer,call.answer])
+ const toggle=(kind,on,set)=>{ref.current.stream?.getTracks().filter(t=>t.kind===kind).forEach(t=>t.enabled=!on);set(!on)}
+ return <div className="chat-call"><b>{call.kind==='video'?'Görüntülü görüşme':'Sesli görüşme'}</b>{call.status==='ringing'?<>{call.caller==='mine'?<p>Rakibinin onayı bekleniyor…</p>:<><p>Rakibin görüşme istiyor. Kabul etmek mikrofonu veya kamerayı otomatik açmaz.</p><button className="primary" onClick={()=>send('chatAccept',{call:call.id}).catch(e=>E(e.message))}>Kabul et</button></>}<button onClick={end}><PhoneOff/> {call.caller==='mine'?'İptal':'Reddet'}</button></>:<><div className={'chat-video '+(call.kind==='audio'?'audio-only':'')}><video ref={local} muted playsInline autoPlay aria-label="Kendi kameram"/><video ref={remote} playsInline autoPlay controls aria-label="Rakibin görüşme akışı"/></div>{status==='idle'?<button className="primary" onClick={join}><Phone/> {call.kind==='video'?'Mikrofon ve kamerayla bağlan':'Mikrofonla bağlan'}</button>:<><p role="status">{status==='connected'?'Görüşme açık':'Bağlantı kuruluyor…'}</p><button onClick={()=>toggle('audio',mic,M)}>{mic?<Mic/>:<MicOff/>}{mic?'Mikrofonu kapat':'Mikrofonu aç'}</button>{call.kind==='video'&&<button onClick={()=>toggle('video',camera,C)}>{camera?<Video/>:<VideoOff/>}{camera?'Kamerayı kapat':'Kamerayı aç'}</button>}</>}<button className="chat-danger" onClick={end}><PhoneOff/> Görüşmeyi bitir</button></>}{error&&<p role="alert">{error}</p>}</div>
+}
+export function MatchChat({game,act,busy}){
+ const c=game.communication||{allowed:{},messages:[]},r=c.allowed
+ const [text,T]=useState(''),[err,E]=useState(''),[report,R]=useState(''),[reason,Q]=useState(reasons[0]),[reported,D]=useState(false),[pending,B]=useState(false)
+ const send=(op,data={})=>req({op,game:game.id,...data})
+ async function transmit(kind,value){B(true);E('');try{await send('chatSend',{kind,text:value});if(kind==='text')T('')}catch(e){E(e.message)}finally{B(false)}}
+ const items=[...game.messages.map((m,i)=>({...m,id:'preset-'+i,kind:'preset'})),...c.messages].sort((a,b)=>a.at-b.at)
+ return <section className="match-chat"><h2><MessageCircle/> Maç sohbeti</h2>{!r.basic?<p>İletişim kapalı.</p>:<><div className="chat-log" role="log" aria-label="Maç mesajları">{!items.length&&<small>Henüz mesaj yok.</small>}{items.map(m=><div className={'chat-bubble '+m.side} key={m.id}><small>{m.side==='mine'?'Sen':'Rakip'}</small>{m.kind==='voice'?<VoiceMessage m={m} send={send}/>:<span>{m.text}</span>}{m.side==='theirs'&&m.kind!=='preset'&&<button className="chat-report" aria-label="Mesajı bildir" onClick={()=>{R(m.id);D(false)}}><Flag/></button>}</div>)}</div><div className="chat-emojis" aria-label="Emoji gönder">{emojis.map(e=><button key={e} disabled={pending} onClick={()=>transmit('emoji',e)} aria-label={e+' gönder'}>{e}</button>)}</div><div className="chat-presets">{messages.map(message=><button key={message} disabled={busy} onClick={()=>act({op:'message',game:game.id,message})}>{message}</button>)}</div>
+ {r.text&&<form className="chat-compose" onSubmit={e=>{e.preventDefault();transmit('text',text)}}><input aria-label="Mesaj" placeholder="Mesaj yaz…" maxLength={240} value={text} onChange={e=>T(e.target.value)}/><button className="primary" disabled={!text.trim()||pending} aria-label="Gönder"><Send/></button></form>}
+ {r.voice&&!c.call&&<Recorder send={send}/>}
+ {c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now}/>:<div className="chat-call-buttons">{r.audio&&<button onClick={()=>send('chatCall',{kind:'audio'}).catch(e=>E(e.message))}><Phone/> Sesli görüşme</button>}{r.video&&<button onClick={()=>send('chatCall',{kind:'video'}).catch(e=>E(e.message))}><Video/> Görüntülü görüşme</button>}</div>}
+ {!r.text&&!r.voice&&!r.audio&&!r.video&&<small>Serbest sohbet derecesiz maçlarda; karşılıklı arkadaşlık, okul ve veli izinleri ile iki oyuncunun kendi tercihi gerekir.</small>}{!c.relay&&<small>Canlı görüşme için medya sunucusu kurulumu gerekiyor.</small>}<small>Kişisel bilgilerini, adresini veya telefonunu paylaşma.</small></>}
+ <button className="link" onClick={()=>{R('player');D(false)}}><Flag/> Oyuncuyu bildir</button>{report&&<form onSubmit={async e=>{e.preventDefault();try{await send('chatReport',{reason,messageId:report==='player'?undefined:report});R('');D(true)}catch(e){E(e.message)}}}><label>Bildirim nedeni<select value={reason} onChange={e=>Q(e.target.value)}>{reasons.map(r=><option key={r}>{r}</option>)}</select></label><button>Okul yönetimine bildir</button><button type="button" onClick={()=>R('')}>Vazgeç</button></form>}{reported&&<p role="status">Bildirim okul yönetimine iletildi.</p>}{err&&<p role="alert">{err}</p>}</section>
+}

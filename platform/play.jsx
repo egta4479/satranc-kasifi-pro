@@ -1,9 +1,10 @@
 import {useState,useEffect,useRef,useCallback,useMemo} from 'react'
 import {ArrowLeft,ArrowRight,Users,Zap,Bot,Tablet,Trophy,Clock,History,ShieldCheck,UserPlus,Copy,Flag,RefreshCw,Download,Settings,Check,ChevronsUpDown} from 'lucide-react'
 import {Chess} from '../lib/chess.mjs'
-import {controls,messages} from '../lib/play-rules.mjs'
+import {controls} from '../lib/play-rules.mjs'
 import {remaining} from '../lib/clock.mjs'
 import {Analysis} from './tools.jsx'
+import {MatchChat,ChannelSettings} from './communication.jsx'
 const labels=Object.fromEntries(controls.map(x=>[x.id,x.label]))
 const pieces='♔♕♖♗♘♙♚♛♜♝♞♟'
 const types=['şah','vezir','kale','fil','at','piyon']
@@ -45,7 +46,7 @@ function Game({game,act,busy,onBack}){
  </section><div className="play-game-side"><section><h2>{game.result?'Maç sonucu':'Maç işlemleri'}</h2><p>Sen {game.side==='w'?'beyaz':'siyah'} taşlarla oynuyorsun.</p>{game.result?<><div className="play-result"><strong>{game.result}</strong><p>{game.reason}</p>{game.ratingChange&&<small>Derece değişimi: {game.ratingChange[game.side==='w'?0:1]>0?'+':''}{game.ratingChange[game.side==='w'?0:1]}</small>}</div><div className="play-actions"><button className="primary" disabled={busy} onClick={()=>op('rematch',{control:game.control})}>Rövanş iste</button><button onClick={()=>exportPgn(game)}><Download/> PGN indir</button><button disabled={!game.moves.length} onClick={()=>A(!analysis)}>{analysis?'Analizi kapat':'Maçı analiz et'}</button></div></>:<div className="play-actions">{game.drawOffer==='theirs'?<><p>Rakibin beraberlik teklif ediyor.</p><button className="primary" disabled={busy} onClick={()=>op('drawAccept')}>Kabul et</button><button disabled={busy} onClick={()=>op('drawDecline')}>Reddet</button></>:<button disabled={busy||game.drawOffer==='mine'} onClick={()=>op('draw')}>{game.drawOffer==='mine'?'Beraberlik teklifi gönderildi':'Beraberlik teklif et'}</button>}<button disabled={busy} onClick={()=>{if(confirm('Maçı terk etmek istiyor musun?'))op('resign')}}><Flag/> Terk et</button></div>}
  <button className="link" disabled={busy} onClick={()=>{const other=game.side==='w'?game.black:game.white;if(confirm('Bu oyuncuyla yeni iletişimi ve maçları engellemek istiyor musun?'))act({op:'block',person:other.id})}}>Rakibi engelle</button>
  </section><section><h2>Hamleler</h2><div className="play-notation">{game.moves.length?game.moves.map((m,i)=><span key={i}>{i%2===0?Math.floor(i/2)+1+'. ':''}{m}</span>):<small>İlk hamle bekleniyor.</small>}</div></section>
- {!game.result&&<section><h2>Hazır mesajlar</h2><div className="play-messages">{game.messages.map((m,i)=><p className={m.side==='mine'?'mine':''} key={m.at+'-'+i}>{m.text}</p>)}</div><div className="play-actions">{messages.map(text=><button key={text} disabled={busy} onClick={()=>op('message',{message:text})}>{text}</button>)}</div><small>Serbest sohbet ve kişisel bilgi paylaşımı yoktur.</small></section>}</div>
+ {<MatchChat game={game} act={act} busy={busy}/>}</div>
  {analysis&&game.result&&<section className="play-analysis"><h2>Stockfish ile maç analizi</h2><Analysis game={game} staff={false}/></section>}</div>
 }
 function OfflineGame({engine=false}){
@@ -82,14 +83,15 @@ function Control({value,onChange,rated=false}){
  return <div className="play-controls" role="group" aria-label="Zaman kontrolü">{controls.filter(x=>!rated||x.id!=='free').map(x=><button type="button" aria-pressed={value===x.id} className={value===x.id?'chosen':''} key={x.id} onClick={()=>onChange(x.id)}><Clock/>{x.label}</button>)}</div>
 }
 function Policy({rule,onSave,busy}){
- const [enabled,E]=useState(rule.enabled),[cross,C]=useState(rule.cross)
+ const [enabled,E]=useState(rule.enabled),[cross,C]=useState(rule.cross),[reports,RP]=useState(null)
  useEffect(()=>{E(rule.enabled);C(rule.cross)},[rule.enabled,rule.cross])
- return <div className="play-policy"><b>{rule.name} · {rule.role}{rule.group?' · '+rule.group:''}</b><label className="check"><input type="checkbox" checked={enabled} onChange={e=>E(e.target.checked)}/> {rule.role==='Veli'?'Bağlı çocuğum':rule.role==='Öğretmen'?'Bu sınıfın öğrencileri':'Okul öğrencileri'} serbest maç yapabilsin</label>{rule.role!=='Öğretmen'&&<label className="check"><input type="checkbox" checked={cross} onChange={e=>C(e.target.checked)}/> Okul dışı oyunlara izin ver</label>}<button className="primary" disabled={busy||enabled===rule.enabled&&cross===rule.cross} onClick={()=>onSave({op:'schoolPolicy',school:rule.school,group:rule.group,enabled,cross})}>İzinleri kaydet</button></div>
+ return <div className="play-policy"><b>{rule.name} · {rule.role}{rule.group?' · '+rule.group:''}</b><label className="check"><input type="checkbox" checked={enabled} onChange={e=>E(e.target.checked)}/> {rule.role==='Veli'?'Bağlı çocuğum':rule.role==='Öğretmen'?'Bu sınıfın öğrencileri':'Okul öğrencileri'} serbest maç yapabilsin</label>{rule.role!=='Öğretmen'&&<label className="check"><input type="checkbox" checked={cross} onChange={e=>C(e.target.checked)}/> Okul dışı oyunlara izin ver</label>}<button className="primary" disabled={busy||enabled===rule.enabled&&cross===rule.cross} onClick={()=>onSave({op:'schoolPolicy',school:rule.school,group:rule.group,enabled,cross})}>İzinleri kaydet</button><ChannelSettings value={rule.channels} busy={busy} title="Maç iletişim izinleri" onSave={channels=>onSave({op:'chatPolicy',school:rule.school,group:rule.group,channels})}/>{rule.role==='Yönetici'&&<><button onClick={async()=>{const v=await onSave({op:'chatReports',school:rule.school});if(v)RP(v.rows)}}>İletişim bildirimlerini göster</button>{reports&&<div className="chat-reports">{reports.length?reports.map(r=><div key={r.id}><b>{r.reason}</b><small>{r.reporterNick||r.reporter} → {r.targetNick||r.target} · {new Date(r.at).toLocaleString('tr-TR')}</small>{r.excerpt&&<p>{r.excerpt}</p>}</div>):<p>Bildirim yok.</p>}</div>}</>}</div>
 }
 function Safety({lobby,act,busy}){
  const [enabled,E]=useState(lobby.me.enabled),[cross,C]=useState(lobby.me.cross),[confirm,V]=useState(false),[blocks,B]=useState([])
  useEffect(()=>{E(lobby.me.enabled);C(lobby.me.cross)},[lobby.me.enabled,lobby.me.cross])
  return <section><h2>Güvenli oyun ayarları</h2><p>Karşılıklı arkadaş kodları ve onaylı kişiler kullanılır. Rakiplere kullanıcı adın, gerçek adın veya iletişim bilgilerin gösterilmez.</p><div className="play-policy"><label className="check"><input type="checkbox" checked={enabled} onChange={e=>E(e.target.checked)}/> Hesabımla çevrimiçi serbest maç yapabilirim</label><label className="check"><input type="checkbox" checked={cross} onChange={e=>C(e.target.checked)}/> Okul dışı / bireysel oyuncularla eşleşme ve arkadaşlık</label>{cross&&!lobby.me.cross&&<label className="check"><input type="checkbox" checked={confirm} onChange={e=>V(e.target.checked)}/> Yetişkinim veya velimle birlikte bu tercihi yapıyorum</label>}<button className="primary" disabled={busy||cross&&!lobby.me.cross&&!confirm} onClick={()=>act({op:'settings',enabled,cross,adultConfirmed:confirm})}>Hesap tercihlerini kaydet</button><small>Etkin izin: {lobby.me.effective.enabled?'Serbest maç açık':'Serbest maç kapalı'} · {lobby.me.effective.cross?'Okul dışı oyun açık':'Okul dışı oyun kapalı'}</small></div>
+ {lobby.me.effective.regions.length>0&&<ChannelSettings value={lobby.me.channels} busy={busy} title="Kendi maç iletişim tercihlerim" onSave={channels=>act({op:'chatPrefs',channels})}/>}<p>Serbest iletişim yalnız aynı okulda karşılıklı arkadaş olan, ilgili okul ve bağlı velileri tarafından izin verilen öğrenciler arasında açıktır. Tüm kanallar başlangıçta kapalıdır; hazır mesaj ve emojiler ayrı çalışır.</p>
  {lobby.rules.map(r=><Policy key={r.school+'-'+r.role+'-'+(r.group||'')} rule={r} onSave={act} busy={busy}/>)}
  <small>Okula bağlı öğrencide okul yöneticisi ve bağlı veli izni olmadan okul dışı maç açılamaz. İzinler yeni eşleşmeleri sınırlar; devam eden maçlar tamamlanabilir. Yetişkin beyanı bağımsız kimlik doğrulaması değildir.</small>
  <h2>Engellenen oyuncular</h2><button onClick={async()=>{const r=await act({op:'blocks'});if(r)B(r.rows)}}>Engellenenleri göster</button>{blocks.map(x=><div key={x.id} className="line"><b>{x.alias}</b><button disabled={busy} onClick={async()=>{const r=await act({op:'unblock',person:x.id});if(r)B(old=>old.filter(v=>v.id!==x.id))}}>Engeli kaldır</button></div>)}</section>
@@ -136,7 +138,7 @@ export function PlayCenter({logged,home,exit,accountMode}){
   try{const r=await api(a);if(typeof r.game==='string'){selected.current=r.game;const v=await api({op:'game',game:r.game});G(v.game)}
    else if(r.game?.id){selected.current=r.game.id;G(r.game)}
    if(['friendRequest','challenge','rematch'].includes(a.op))N('İstek gönderildi.')
-   if(a.op==='settings'||a.op==='schoolPolicy')N('Oyun izinleri kaydedildi.')
+   if(['settings','schoolPolicy','chatPrefs','chatPolicy'].includes(a.op))N('Oyun izinleri kaydedildi.')
    return r
   }catch(e){E(e.message)}finally{acting.current=false;B(false);refresh()}
  }
