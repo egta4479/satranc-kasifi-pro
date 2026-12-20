@@ -89,7 +89,7 @@
   document.body.classList.add('kasif-academy-page')
   const nav=document.createElement('kasif-navigation')
   nav.setAttribute('logged',String(!!boot.logged));nav.setAttribute('account-mode',boot.mode||'');nav.setAttribute('scope',boot.scope)
-  const updateNav=()=>{const route=location.hash.slice(1).split(':')[0];nav.setAttribute('active',['skills','tracking','transfer','trends','insights','progress','badges','year','week','errors'].includes(route)?'progress':'academy')}
+  const updateNav=()=>{const route=location.hash.slice(1).split(':')[0];nav.setAttribute('active',['settings','parent','vault','device','profiles','studio','pace','offline','sync','tools'].includes(route)?'settings':['skills','tracking','transfer','trends','insights','progress','badges','year','week','errors','weekly','report','measure','validate'].includes(route)?'progress':'academy')}
   updateNav();window.addEventListener('hashchange',updateNav)
   const bar=document.createElement('div');bar.className='pro-study-bar';bar.setAttribute('aria-label','Çalışma kaydı')
   const context=document.createElement('span');context.className='pro-study-context';context.textContent=guest?'Misafir · Akademi':boot.scope==='personal'?'Bireysel çalışma alanı':'Okul çalışma alanı'

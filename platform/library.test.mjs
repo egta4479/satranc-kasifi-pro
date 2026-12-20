@@ -60,7 +60,7 @@ test('New catalogue routing, pagination and basic lesson return are connected to
 test('Rendering actual catalogue entry and interaction code exposes only selected topics and eight lesson cards at once',async()=>{
  const {runInNewContext}=await import('node:vm')
  const ui=readFileSync('academy-v19/coach6-app.mjs','utf8')
- const code=ui.slice(ui.indexOf('function libraryHref('),ui.indexOf('function parent10('))
+ const code=ui.slice(ui.indexOf('function libraryHref('),ui.indexOf('function settings10('))
  class El{
   constructor(tag,cls='',text=''){this.tagName=tag;this.className=cls;this.textContent=text;this.children=[];this.events={};this.value='';this.disabled=false}
   append(...items){this.children.push(...items)}
@@ -95,4 +95,34 @@ test('Rendering actual catalogue entry and interaction code exposes only selecte
  assert.equal(results.children.length,0)
  input.value='lucena';input.events.input()
  assert.equal(find(results,'library-grid').children[0].href,'#listen:lucena')
+})
+
+ test('Focused student settings and progress render real data, with optional personal tools collapsed',async()=>{
+ const {runInNewContext}=await import('node:vm')
+ const ui=readFileSync('academy-v19/coach6-app.mjs','utf8')
+ const code=ui.slice(ui.indexOf('function settings10('),ui.indexOf('function year10('))
+ class El{constructor(tag,cls='',text=''){this.tagName=tag;this.className=cls;this.textContent=text;this.children=[]}append(...items){this.children.push(...items)}setAttribute(k,v){this[k]=v}}
+ const V=new El('main'),$=(...args)=>new El(...args),add=(el,...items)=>{el.append(...items.filter(Boolean));return el}
+ const h=(t,l=2)=>$('h'+l,'',t),txt=t=>$('p','',t),go=(t,to)=>Object.assign($('a','',t),{href:'#'+to}),card=(t,d)=>add($('div','card'),h(t,3),d&&txt(d))
+ const row=(...items)=>add($('div','row'),...items),btn=(t,fn)=>Object.assign($('button','',t),{onclick:fn}),link=(t,href)=>Object.assign($('a','',t),{href})
+ const writes=[],localStorage={getItem:()=>null,setItem:(...args)=>writes.push(args)}
+ const now=Date.now()
+ const ctx={V,$,add,h,txt,go,card,row,btn,link,localStorage,window:{proTraining:{guest:false}},S:{write:(...args)=>writes.push(args)},voiceOn:false,read8:()=>{},quiet:()=>{},
+  field:(t,control)=>add($('label','',t),control),sel:(options,value,change)=>Object.assign($('select'),{options,value,change}),
+  intro:(t,d)=>add(V,h(t,1),txt(d)),history10:()=>[{ts:now,ok:true},{ts:now,ok:false}],roadmapModel:()=>({completed:2,stages:Array(7)}),
+  eligible:()=>true,localDay:t=>Math.floor(t/86400000),due:()=>[1],stats:()=>[],names:{}}
+ runInNewContext(code+'\nthis.settings=settings10;this.skills=skills10;',ctx)
+ ctx.settings();assert.equal(V.children[0].textContent,'Ayarlar')
+ const settings=V.children[2];assert.equal(settings.children.length,4)
+ const voice=settings.children[0].children[2];voice.onclick();assert.equal(voice['aria-pressed'],'true')
+ assert.deepEqual(writes[0],['sk-audio12',true])
+ const goal=settings.children[2].children[2].children[0];goal.change('5');assert.deepEqual(writes[1],['sk-goal8','5'])
+ assert.equal(V.children.filter(x=>x.tagName==='details').length,1)
+ V.children=[];ctx.skills();assert.equal(V.children[0].textContent,'Gelişimim')
+ const metrics=V.children[2];assert.equal(metrics.children.length,4)
+ assert.equal(metrics.children[0].children[1].textContent,'2 / 7 aşama tamamlandı')
+ assert.equal(metrics.children[1].children[1].textContent,'1 / 7 gün çalıştın')
+ assert.equal(metrics.children[2].children[1].textContent,'1 çalışma seni bekliyor')
+ assert.equal(V.children.filter(x=>x.tagName==='details').length,2)
+ assert.ok(V.children.filter(x=>x.tagName==='details').every(x=>!x.open))
 })

@@ -17,25 +17,31 @@ export function shellLinks({logged=false,role='',scope='',school=''}={}){
  const context=parent||staff?'personal':schoolId(scope)|| (scope==='guest'?'guest':'personal')
  const training=guest?'guest':context==='guest'?'personal':context
  const root=(view,section='')=>rootHref({guest,view,section,school:schoolId(scope)||school})
- const entries=[{id:'home',name:'Ana sayfa',href:root('home')}]
- if(!parent)entries.push({id:'academy',name:'Satranç öğren',href:studyHref(training)},{id:'play',name:'Satranç oyna',href:root('play')})
- if(logged)entries.push({id:'tournaments',name:'Turnuvalar',href:root('school','tournaments')},{id:'school',name:staff?'Okul yönetimi':parent?'Çocuğum':'Sınıfım',href:root('school')})
- if(!parent)entries.push({id:'progress',name:'Gelişimim',href:studyHref(training,'skills')})
- if(logged)entries.push({id:'settings',name:'Hesabım',href:root('home','settings')})
- else entries.push({id:'signin',name:'Giriş yap',href:'/'})
+ const entries=[{id:'home',name:'Ana Sayfa',href:root('home')}]
+ if(!staff&&!parent){
+  entries.push({id:'academy',name:'Eğitimim',href:studyHref(training)},
+   {id:'play',name:'Maç Yap',href:root('play')},
+   {id:'tournaments',name:'Turnuvalar',href:root('school','tournaments')},
+   {id:'progress',name:'Gelişimim',href:studyHref(training,'skills')},
+   {id:'settings',name:'Ayarlar',href:studyHref(training,'settings')})
+ }else{
+  if(staff)entries.push({id:'academy',name:'Eğitimim',href:studyHref(training)},{id:'play',name:'Maç Yap',href:root('play')})
+  entries.push({id:'tournaments',name:'Turnuvalar',href:root('school','tournaments')},{id:'school',name:staff?'Okul yönetimi':'Çocuğum',href:root('school')})
+  if(staff)entries.push({id:'progress',name:'Gelişimim',href:studyHref(training,'skills')})
+  entries.push({id:'settings',name:'Ayarlar',href:root('home','settings')})
+ }
  return entries
 }
 export const academyLinks=[
  {id:'learn',name:'Eğitimim',route:'learn'},
- {id:'library',name:'Ders kütüphanesi',route:'library'},
- {id:'parent',name:'Ayarlar',route:'parent'}
+ {id:'library',name:'Ders kütüphanesi',route:'library'}
 ]
 export function academyActive(page){
  if(['home','learn','roadmap','curriculum','theory','test','exam','course','level','quiz','guided','step','next'].includes(page))return 'learn'
- if(['parent','weekly','vault','device','profiles','studio','pace','measure','offline','validate','report','sync','tools'].includes(page))return 'parent'
+ if(['settings','parent','vault','device','profiles','studio','pace','offline','sync','tools'].includes(page))return 'settings'
  return 'library'
 }
-export const isProgress=page=>['skills','tracking','transfer','trends','insights','progress','badges','year','week','errors'].includes(page)
+export const isProgress=page=>['skills','tracking','transfer','trends','insights','progress','badges','year','week','errors','weekly','report','measure','validate'].includes(page)
 if(typeof window!=='undefined'&&typeof customElements!=='undefined'){
  const element=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el}
  const link=(item,active)=>{const a=element('a','kasif-nav-link',item.name);a.href=item.href;if(item.id===active)a.setAttribute('aria-current','page');return a}

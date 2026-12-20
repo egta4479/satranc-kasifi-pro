@@ -1,4 +1,4 @@
-import {libraryPage,libraryChildPath,libraryParentForRoute,filmLibraryPath,searchLibrary,pageSize} from './library-index.mjs'
+import {libraryPage,libraryChildPath,libraryParentForRoute,filmLibraryPath,searchLibrary,pageSize} from './library-index.mjs?v=1.9.0'
 import {learningPath,FOUNDATION} from './roadmap.mjs'
 import {academyActive,isProgress} from '/shell.mjs'
 import {valid19,matches19,section19,cell19} from './ease19.mjs'
@@ -116,7 +116,7 @@ function learningHome(){
  const model=roadmapModel(),{stage,index,next,completed,stages}=model
  const title=next.film===undefined?next.title:films[next.film][0]
  const fresh=index===0&&stage.foundation.count===0
- intro('Satranç öğren',fresh?'Hiç satranç bilmiyorsan buradan başla.':'Kaldığın yerden devam et. Sıradaki çalışmanı senin için seçtik.')
+ intro('Eğitimim',fresh?'Hiç satranç bilmiyorsan buradan başla.':'Kaldığın yerden devam et. Sıradaki çalışmanı senin için seçtik.')
  const hero=$('section','learning-hero'),content=$('div','learning-content'),meter=$('progress')
  meter.max=stages.length;meter.value=completed;meter.setAttribute('aria-label','Tamamlanan eğitim aşamaları')
  const chapter=stage?'Aşama '+(index+1)+' / '+stages.length+' · '+stage.title:'Tüm aşamalar tamamlandı'
@@ -301,7 +301,7 @@ function opening(param,personal=''){V.append(go('Maçlarıma göre öner','insig
  function drill(remaining,player){if(!remaining.length)return;V.replaceChildren();intro(family,'Seçilen '+remaining.length+' dal · '+tur(player)+' ile çalış');const game=new Chess(),startTime=Date.now(),panel=card('Repertuvar hamlesi'),fb=$('div','feedback'),status=$('p','muted'),log=$('p','coach6-move-log'),controls=$('div','row'),board=boardUI(game,handle,{orientation:player});let i=0,miss=0,assist=0,done=false;const layout=add($('div','game-layout'),board.shell,add(panel,status,log,fb,controls));V.append(layout);add(controls,btn('Repertuvar ipucu',()=>{if(done)return;assist++;const moves=next();result(fb,'Seçili devamlar: '+moves.map(m=>san(game.fen(),m)).join(' · '),'bad');board.hint(moves[0]?.slice(0,2)||'')}),go('Dalları değiştir','repertoire:'+encodeURIComponent(family)));function next(){return [...new Set(remaining.map(r=>r.moves[i]).filter(Boolean))]}function step(m){play(game,m);remaining=remaining.filter(r=>r.moves[i]===m);i++;board.last(m);log.textContent=game.history().join(' ')}function update(){status.textContent=remaining.length+' uyumlu dal · '+i+' yarım hamle';if(!next().length){done=true;board.lock();const r=remaining[0];record('opening',r.id,miss===0&&assist===0,{group:'opening',started:startTime,label:r.name,type:'opening6'});result(fb,(miss===0&&assist===0?'Yardımsız tamamlandı. ':'Varyant tamamlandı. Tekrar çalış. ')+r.name+' · '+r.plan,miss||assist?'bad':'good');controls.replaceChildren(go('Tekrar repertuvar','repertoire:'+encodeURIComponent(family),true));return}if(game.turn()!==player){step(choose(next()));update()}else result(fb,'Repertuvarındaki bir sonraki hamleyi seç.')}function handle(m){if(done)return;if(!next().includes(m)){miss++;board.draw();result(fb,'Bu hamle seçtiğin repertuvarın dışında. Satranç açısından yanlış olması gerekmez.','bad');return}step(m);update()}update()}
 }
 function dashboard(){intro('Gelişim ve tekrar','Yalnızca gerçekten tamamladığın çalışmalara dayalı ilerleme. Bu ölçümler resmî satranç derecesi değildir.');const s=getState(),a=s.attempts.filter(x=>!x.exam&&!['strategy','archive8','predict15'].includes(x.kind)&&!s.errors.some(e=>e.demo&&e.id===x.id)),d=due(),g=groupStats(),games=s.diagnoses.filter(x=>!x.demo);add(V,add($('div','topstats'),stat(a.length,'Tamamlanan deneme'),stat(a.length?Math.round(a.filter(x=>x.ok).length/a.length*100)+'%':'—','Yardımsız başarı'),stat(s.exams.filter(e=>e.passed).map(e=>e.band).filter((v,i,l)=>l.indexOf(v)===i).length+'/6','Geçilen seviye'),stat(games.length,'Kendi maç taraması')));const summary=$('div','coach6-summary'),topics=card('Konu bazında başarı','En az 3 denemeden sonra zayıf konu önerisi oluşur.'),repeat=card('Bugünkü aralıklı tekrar',d.length?d.length+' kart hazır.':'Bugün bekleyen yeni tekrar kartı yok.');for(const x of g){const pct=Math.round(x.ok/x.n*100);add(topics,txt(groups[x.k]+' · '+x.ok+'/'+x.n+' (%'+pct+')'),progress(pct))}if(!g.length)topics.append(txt('Henüz gerçek maç çözüm kaydı yok.','muted'));for(const r of d.slice(0,20))repeat.append(add($('div','review-row'),$('span','',r.label||r.id),go('Çöz',reviewRoute(r))));for(const e of s.errors.filter(e=>!a.some(x=>x.kind==='error'&&x.id===e.id)).slice(0,10))repeat.append(add($('div','review-row'),$('span','',e.theme+' · Yeni hata'),go('Çöz','errors:'+e.id)));add(summary,topics,repeat);V.append(summary);const level=card('Seviye yeterlilikleri');for(const c of curriculum){const t=readiness(s,c);level.append(add($('div','review-row'),add($('div'),h(c.name,3),txt('Temiz farklı konum: '+t.correct+'/'+c.min+' · '+(t.accuracy===null?'Henüz veri yok':'%'+t.accuracy+' doğru'),'small muted')),go(t.passed?'Geçildi':'Hedefleri gör','curriculum')))}V.append(add($('div','section'),level));const backup=card('İlerlemeyi yedekle','Antrenör kayıtları oturum hesabına otomatik eşitlenir. Eski akademi, maç kayıtları ve aralıklı tekrar tarihleri için ayrıca Ustalık 5.0 yedeğini kullan.');const file=$('input');file.type='file';file.accept='.json';file.hidden=true;const feedback=$('div','feedback');feedback.hidden=true;file.onchange=async()=>{try{const data=JSON.parse(await file.files[0].text());if(data.format!=='satranc-kasifi-v6')throw Error('Geçersiz yedek');mergeV6(data.data);result(feedback,'Yedek birleştirildi. Sayfayı yenileyerek sonuçları gör.','good')}catch(e){result(feedback,'Yedek yüklenemedi: '+e.message,'bad')}};add(backup,row(btn('Antrenör JSON yedeği indir',()=>{const blob=new Blob([JSON.stringify({format:'satranc-kasifi-v6',data:getState()},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=$('a');a.href=url;a.download='satranc-kasifi-6-yedek.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'btn primary'),btn('Antrenör JSON yedeği yükle',()=>file.click()),link('Önceki akademi','mastery.html')),file,feedback);V.append(add($('div','section'),backup))}
-function render(){clearInterval(visionTimer);quiet();token++;if(activeEngine){activeEngine.close();activeEngine=null}V.replaceChildren();let [page,...tail]=(location.hash.slice(1)||'learn').split(':'),param;try{param=decodeURIComponent(tail.join(':'))}catch{param=''}guidedMode=page==='step';if(guidedMode){[page,...tail]=param.split(':');param=tail.join(':');if(!['film','theory','guided','real','exam'].includes(page)){route('learn');return}}nav10(page);if(guidedMode){document.querySelector('#tabs kasif-academy-nav')?.setAttribute('active','learn')}document.body.classList.toggle('guided-study',guidedMode);window.scrollTo(0,0);try{if(page==='next'){nextGuided();return}else if(['vault','sync','studio','offline'].includes(page)&&window.proTraining)proAccountArea(page);else if(page==='continue19')continue19();else if(page==='vault')vault18();else if(page==='weekly')weekly18();else if(page==='depth')depth18(param);else if(page==='stories')stories18();else if(page==='tale'&&/^\d$/.test(param)&&tales[param])movie12(tales[param][0],+param);else if(page==='mylesson')myLesson17(param);else if(page==='think')think16();else if(page==='plans16')plan16(param);else if(page==='mind')mind16();else if(page==='tracking')track16();else if(page==='device')device16();else if(page==='predict')predict15(param);else if(page==='transfer')transfer15();else if(page==='recover')recover15(param);else if(page==='profiles')profiles14();else if(page==='studio')studio14(V);else if(page==='pace')coach14();else if(page==='break14')break14();else if(page==='focus14')drill14();else if(page==='film')movie12(+param,-1,guidedResume(page,param));else if(page==='films')library12(param);else if(page==='listen')listen13(param);else if(page==='trends')trends13();else if(page==='measure')measure12(param==='run');else if(page==='validate')validation12();else if(page==='offline')offline12();else if(page==='adventure')adventure11(param===''?undefined:+param);else if(page==='quest')quest11(param);else if(page==='boss'||page==='duel')finishBoard11(param,page==='boss');else if(page==='insights')insights11().catch(()=>{if(location.hash==='#insights')V.append(txt('Kayıtları okuyamadım. Maç günlüğünü kontrol et.'))});else if(page==='personal')opening(param.slice(2),param[0]==='b'?'b':'w');else if(page==='home'||page==='learn')learningHome();else if(page==='daily')today10();else if(page==='library')learn10(param);else if(page==='camp')camp10();else if(page==='parent')parent10();else if(page==='year')year10();else if(page==='skills')skills10();else if(page==='skill')skill10(param);else if(page==='audit')audit9(param);else if(page==='deviation')deviation(param);else if(page==='calm')calm8();else if(page==='adaptive')adaptive8();else if(page==='vision')vision8();else if(page==='room')room8(Math.max(0,Math.min(199,+param||0)));else if(page==='badges')badges8();else if(page==='week')week();else if(page==='strategy')strategy(+param||0);else if(page==='tournament')tournament();else if(page==='report')report([7,30,90].includes(+param)?+param:30);else if(page==='sync')cloud();else if(page==='roadmap'||page==='curriculum')roadmap();else if(page==='guided'){filters.group='all';filters.master=false;const v=guidedResume(page,param);if(v)puzzle(byId.get(v.id),null,false,null,v);else real('band-'+param);}else if(page==='theory')theory(+param);else if(page==='exam')exam(+param);else if(page==='real'){const v=guidedResume(page,param);if(v)puzzle(byId.get(v.id),null,false,null,v);else real(param);}else if(page==='review')review();else if(page==='errors')errors(param);else if(page==='compare')compare(byId.get(param));else if(page==='finals')finals(param);else if(page==='repertoire')opening(param);else if(page==='progress')dashboard();else home()}catch(e){console.error(e);V.replaceChildren(h('Bir sorun oluştu',1),txt(e.message),go('Antrenöre dön','home',true))}}
+function render(){clearInterval(visionTimer);quiet();token++;if(activeEngine){activeEngine.close();activeEngine=null}V.replaceChildren();let [page,...tail]=(location.hash.slice(1)||'learn').split(':'),param;try{param=decodeURIComponent(tail.join(':'))}catch{param=''}guidedMode=page==='step';if(guidedMode){[page,...tail]=param.split(':');param=tail.join(':');if(!['film','theory','guided','real','exam'].includes(page)){route('learn');return}}nav10(page);if(guidedMode){document.querySelector('#tabs kasif-academy-nav')?.setAttribute('active','learn')}document.body.classList.toggle('guided-study',guidedMode);window.scrollTo(0,0);try{if(page==='next'){nextGuided();return}else if(['vault','sync','studio','offline'].includes(page)&&window.proTraining)proAccountArea(page);else if(page==='continue19')continue19();else if(page==='vault')vault18();else if(page==='weekly')weekly18();else if(page==='depth')depth18(param);else if(page==='stories')stories18();else if(page==='tale'&&/^\d$/.test(param)&&tales[param])movie12(tales[param][0],+param);else if(page==='mylesson')myLesson17(param);else if(page==='think')think16();else if(page==='plans16')plan16(param);else if(page==='mind')mind16();else if(page==='tracking')track16();else if(page==='device')device16();else if(page==='predict')predict15(param);else if(page==='transfer')transfer15();else if(page==='recover')recover15(param);else if(page==='profiles')profiles14();else if(page==='studio')studio14(V);else if(page==='pace')coach14();else if(page==='break14')break14();else if(page==='focus14')drill14();else if(page==='film')movie12(+param,-1,guidedResume(page,param));else if(page==='films')library12(param);else if(page==='listen')listen13(param);else if(page==='trends')trends13();else if(page==='measure')measure12(param==='run');else if(page==='validate')validation12();else if(page==='offline')offline12();else if(page==='adventure')adventure11(param===''?undefined:+param);else if(page==='quest')quest11(param);else if(page==='boss'||page==='duel')finishBoard11(param,page==='boss');else if(page==='insights')insights11().catch(()=>{if(location.hash==='#insights')V.append(txt('Kayıtları okuyamadım. Maç günlüğünü kontrol et.'))});else if(page==='personal')opening(param.slice(2),param[0]==='b'?'b':'w');else if(page==='home'||page==='learn')learningHome();else if(page==='daily')today10();else if(page==='library')learn10(param);else if(page==='camp')camp10();else if(['parent','settings','tools'].includes(page))settings10(param);else if(page==='year')year10();else if(page==='skills')skills10();else if(page==='skill')skill10(param);else if(page==='audit')audit9(param);else if(page==='deviation')deviation(param);else if(page==='calm')calm8();else if(page==='adaptive')adaptive8();else if(page==='vision')vision8();else if(page==='room')room8(Math.max(0,Math.min(199,+param||0)));else if(page==='badges')badges8();else if(page==='week')week();else if(page==='strategy')strategy(+param||0);else if(page==='tournament')tournament();else if(page==='report')report([7,30,90].includes(+param)?+param:30);else if(page==='sync')cloud();else if(page==='roadmap'||page==='curriculum')roadmap();else if(page==='guided'){filters.group='all';filters.master=false;const v=guidedResume(page,param);if(v)puzzle(byId.get(v.id),null,false,null,v);else real('band-'+param);}else if(page==='theory')theory(+param);else if(page==='exam')exam(+param);else if(page==='real'){const v=guidedResume(page,param);if(v)puzzle(byId.get(v.id),null,false,null,v);else real(param);}else if(page==='review')review();else if(page==='errors')errors(param);else if(page==='compare')compare(byId.get(param));else if(page==='finals')finals(param);else if(page==='repertoire')opening(param);else if(page==='progress')dashboard();else home()}catch(e){console.error(e);V.replaceChildren(h('Bir sorun oluştu',1),txt(e.message),go('Antrenöre dön','home',true))}}
 window.addEventListener('hashchange',render);
 
 function strategy(index=0){
@@ -385,7 +385,7 @@ function tournament(){V.append(link('Üç turlu antrenman kupası','play.html?cu
  el.append(btn('Bu konuyu çalış',()=>{filters.group=r.topic;filters.master=false;route('real:band-'+nextStage().id)}));V.append(el)}
 }
 function report(days=30){
- intro('Veli ve antrenör raporu','Sadece bu antrenör bölümündeki tamamlanmış çalışmalar kullanılır. Sonuçlar resmî derece veya başarı tahmini değildir.')
+ intro('Kişisel çalışma arşivi','Sadece bu antrenör bölümündeki tamamlanmış çalışmalar kullanılır. Sonuçlar resmî derece veya başarı tahmini değildir.')
  const s=getState(),now=Date.now(),list=s.attempts.filter(x=>x.kind==='real'&&!x.exam),current=period(list,now,days),past=period(list,now-days*day,days),rate=x=>x.total?Math.round(100*x.correct/x.total)+'%':'Veri yok'
  add(V,row(...[7,30,90].map(n=>go(n+' gün','report:'+n,n===days)),btn('Yazdır / PDF',()=>window.print())),add($('div','topstats'),stat(current.days,'Bulmaca çalışılan gün'),stat(current.total,'Bulmaca denemesi'),stat(rate(current),'Yardımsız doğru'),stat(rate(past),'Önceki '+days+' gün · '+past.total+' deneme')))
  performance9(s,days)
@@ -672,7 +672,7 @@ function nav10(page){
 
  const avatar=document.querySelector('.avatar10')
  avatar.textContent=family14.current.name.slice(0,2).toLocaleUpperCase('tr')
- avatar.href='#profiles';avatar.setAttribute('aria-label','Çalışma profilim · '+family14.current.name)
+ avatar.href='#settings';avatar.setAttribute('aria-label','Çalışma profilim · '+family14.current.name)
  document.body.classList.toggle('simple14',page==='home'&&S.read('home14','child')==='child')
  document.body.dataset.page=page
  const nav=document.createElement('kasif-academy-nav')
@@ -712,7 +712,11 @@ function proAccountArea(page){
   file.onchange=async()=>{try{if(await window.proTraining.importBackup(file.files[0]))fb.textContent='Yedek aktarıldı. Ana sayfayı açabilirsin.'}catch(e){fb.textContent=e.message}}
   add(box,btn('Pro çalışma yedeğini yükle',()=>file.click()),file,fb)
  }
- add(V,add(box,go('Ana sayfa','home',true)),link('Platforma dön','/'))
+ if(page==='vault'){
+  const archive=$('details','card');archive.append($('summary','','Kendi eski çalışma özetlerim'))
+  add(archive,txt('Yalnızca bu çalışma alanındaki kişisel kayıtlar. Okul raporları yetkili yetişkin panelindedir.','muted'),row(go('Haftalık özet','weekly'),go('Dönem arşivi','report')))
+  add(V,box,archive,go('Ayarlara dön','settings',true))
+ }else add(V,add(box,go('Ayarlara dön','settings',true)),link('Platforma dön','/'))
 }
 
 function pick14(){
@@ -877,12 +881,20 @@ function learn10(param=''){
  }else libraryPagination(V,page.children,page.path)
  if(!param)V.append(add($('div','library-start-note'),txt('Satranç öğrenmeye yeni mi başlıyorsun?'),link('Eğitimime git','#learn','btn primary')))
 }
-function parent10(){
- hub10('Çalışma ayarları ve raporlar','Hedefini, çalışma kayıtlarını ve gelişim raporlarını yönet.',[
- ['Haftalık veli raporu','weekly','Son yedi gün ve öneriler','map'],['Hesap kaydı','vault','Çalışma verilerini yönet','parent'],['Maçta fırsatı gördüm mü?','transfer','Taktikleri tara ve tekrar çalış','target'],['Düşünme günlüğü','tracking','Beş beceride ilk yanıtlar','map'],['Cihaz kontrolü','device','Tahta hızı, ses ve yerel kayıt','eye'],['Çalışma profilim','profiles','Üyelik ve ekran ayarı','parent'],['Ders sırası','pace','Sıradaki çalışma neden seçildi?','target'],['Türkçe anlatım','studio','Hazır ses kayıtları','learn'],['13 haftalık gelişim','trends','Bulmaca düzeyi ve haftalık başarı','map'],['Öğrenme ölçümü','measure','Başlangıç, son test ve hatırlama','map'],['Antrenörle karşılaştır','validate','Kör hamle değerlendirmesi','eye'],['Bağlantı ve kayıt','offline','Eşitleme durumu','play'],['Oyun tarzı','insights','Hamleler ve açılış sonuçları','target'],['Maç analiz tahtası','analysis.html','Kaydedilen maçları incele','play'],['Veli raporu','report','7, 30 ve 90 günlük karşılaştırmalar','map'],['Yıllık program','year','12 ay ve haftalık hedefler','flag'],['Turnuva günlüğü','tournament','Gerçek maç sonucunu kaydet','cup'],['Ders inceleme','audit','Uzman değerlendirme defteri'],['Yedek ve tekrar','progress','İlerlemeyi indir veya yükle','clock'],['Cihazlar','sync','Hesap eşitleme','parent'],['Antrenman ayarları','tools','Süre ve çalışma araçları','target']])
- const box=card('Günlük çalışma hedefi','Her farklı etkinlik bir kez sayılır. Sürpriz hamleler ve plan çalışmaları da dahildir.')
- add(box,field('Çalışma sayısı',sel([1,2,3,4,5,6,8,10].map(n=>[n,n+' çalışma']),(globalThis.skLocal14||localStorage).getItem('sk-goal8')||3,v=>{(globalThis.skLocal14||localStorage).setItem('sk-goal8',v);render()})))
- V.append(box)
+function settings10(param=''){
+ intro('Ayarlar','Sana uygun şekilde satranç çalış.')
+ const grid=$('div','grid10 simple-settings')
+ const voice=btn('',()=>{voiceOn=!voiceOn;S.write('sk-audio12',voiceOn);update();if(voiceOn)read8('Sesli koç açık.');else quiet()})
+ const update=()=>{voice.textContent=voiceOn?'Sesli koç: Açık':'Sesli koç: Kapalı';voice.setAttribute('aria-pressed',String(voiceOn))}
+ update()
+ add(grid,add(card('Ses ve anlatım','Dersleri sesli dinlemek ister misin?'),voice,go('Türkçe anlatım','studio')),
+  add(card('Görünüm ve erişilebilirlik','Yazı, taş boyutu, renk teması ve kontrast.'),btn('Görünümü ayarla',()=>document.querySelector('.open11')?.click())),
+  add(card('Günlük hedefim','Her farklı çalışma bir kez sayılır.'),field('Günlük çalışma sayısı',sel([1,2,3,4,5,6,8,10].map(n=>[n,n+' çalışma']),(globalThis.skLocal14||localStorage).getItem('sk-goal8')||3,v=>{(globalThis.skLocal14||localStorage).setItem('sk-goal8',v)})),go('Zorluk ve ders sırası','pace')),
+  add(card('Hesabım ve kayıt','Profilini, bağlantını ve çalışma yedeğini yönet.'),link(window.proTraining?.guest?'Üye ol / giriş yap':'Hesap güvenliği',window.proTraining?.guest?'/':'/?section=settings','btn'),go('Çalışma verilerim','vault')))
+ V.append(grid)
+ const more=$('details','card');more.append($('summary','','Diğer ayarlar'))
+ add(more,row(go('Çalışma profili','profiles'),go('Cihaz kontrolü','device'),go('Bağlantı ve kayıt','offline'),go('Cihazlar ve eşitleme','sync')))
+ add(V,more,txt('Satranç Kaşifi Pro · 1.9.0','small muted'))
 }
 function skill10(k){
  const bank=practice.filter(p=>p.group===k),rows=getState().attempts
@@ -893,15 +905,29 @@ function skill10(k){
  V.prepend(txt(names[k]+' · Konu zorluğu '+target,'tag'))
 }
 function skills10(){
- hub10('Gelişimim','Hangi konularda daha çok çalışmak istediğine bak.',[
- ['Maçta fırsatı gördüm mü?','transfer','Bulmacaları maçlarla karşılaştır','target'],['13 haftalık gelişim','trends','Bulmaca düzeyi ve haftalık başarı','map'],['Öğrenme ölçümü','measure','Yeni konumlarda kendini dene','target'],['Tarzım ve repertuvarım','insights','Oynadığım maçlardan öneriler','map'],['Tekrarlar','progress',due().length+' kart hazır','clock'],['Yıllık yolum','year','Haftanın hedefine bak','flag'],['Rozetler','badges','Kazandığın ödüller','cup'],['Haftalık plan','week','Bir sonraki çalışman','learn']])
- const rows=history10(),grid=$('div','grid10')
- add(V,h('Beceri haritam'),txt('Her konumun son denemesi sayılır. Üç farklı konumdan önce başarı oranı gösterilmez. Plan ve usta çalışmalarında yalnızca katılım sayılır.','muted'),grid)
+ intro('Gelişimim','Öğrendiklerin ve sıradaki hedefin.')
+ const rows=history10(),model=roadmapModel(),now=Date.now()
+ const recent=rows.filter(x=>eligible(x)&&x.ts<=now&&x.ts>=now-7*86400000)
+ const days=new Set(recent.map(x=>localDay(x.ts))).size
+ const grid=$('div','grid10 simple-progress'),meter=$('progress')
+ meter.max=model.stages.length;meter.value=model.completed;meter.setAttribute('aria-label','Tamamlanan eğitim aşamaları')
+ add(grid,add(card('Eğitim yolum',model.completed+' / '+model.stages.length+' aşama tamamlandı'),meter,go('Eğitimime devam et','learn',true)),
+  add(card('Bu hafta',days+' / 7 gün çalıştın'),txt(recent.length+' çalışma denemesi','muted')),
+  add(card('Tekrarlarım',due().length+' çalışma seni bekliyor'),go('Tekrar yap','progress')),
+  add(card('Rozetlerim','Kazandığın ödülleri gör.'),go('Rozetlerime bak','badges')))
+ V.append(grid)
+ const details=$('details','card');details.append($('summary','','Beceri haritam'))
+ add(details,txt('Her konumun son denemesi sayılır. Üç farklı konumdan önce başarı oranı gösterilmez. Plan ve usta çalışmalarında yalnızca katılım sayılır.','muted'))
+ const skills=$('div','grid10')
  for(const x of stats(rows)){
- const count=['strategy','archive8','predict15'].includes(x.k),url=({depth18:'depth',think16:'think',plan16:'plans16',match15:'transfer',predict15:'predict',film:'films',basic:'basics.html',strategy:'strategy',archive8:'room',memory:'vision',tablebase:'finals',error:'errors',opening:'deviation'})[x.k]||'skill:'+x.k
- const el=card(names[x.k],count?x.n+' konum incelendi':x.n<3?x.n+' / 3 başlangıç çalışması':x.ok+' / '+x.n+' başarılı · %'+x.pct)
- add(el,!count&&x.n>=3&&progress(x.pct),url.endsWith('.html')?link('Çalış',url):go('Çalış',url));grid.append(el)
+  const count=['strategy','archive8','predict15'].includes(x.k),url=({depth18:'depth',think16:'think',plan16:'plans16',match15:'transfer',predict15:'predict',film:'films',basic:'basics.html',strategy:'strategy',archive8:'room',memory:'vision',tablebase:'finals',error:'errors',opening:'deviation'})[x.k]||'skill:'+x.k
+  const el=card(names[x.k],count?x.n+' konum incelendi':x.n<3?x.n+' / 3 başlangıç çalışması':x.ok+' / '+x.n+' başarılı · %'+x.pct)
+  add(el,!count&&x.n>=3&&progress(x.pct),url.endsWith('.html')?link('Çalış',url):go('Çalış',url));skills.append(el)
  }
+ add(details,skills);V.append(details)
+ const more=$('details','card');more.append($('summary','','Kişisel çalışma araçlarım'))
+ add(more,txt('Kendi çalışmalarını daha ayrıntılı incele. Okul raporları öğretmen ve bağlı veli panelindedir.','muted'),row(go('Haftalık plan','week'),go('Yıllık program','year'),go('Maç analizi','transfer'),go('Oyun tarzım','insights'),go('Düşünme günlüğü','tracking'),go('Öğrenme ölçümü','measure'),go('Gelişim eğrisi','trends'),go('Antrenörle karşılaştır','validate'),go('Turnuva günlüğü','tournament'),go('Ders inceleme','audit'),link('Maç analiz tahtası','analysis.html','btn')))
+ V.append(more)
 }
 function year10(){
  const input=$('input'),today=new Date(),dateKey=new Date(+today-today.getTimezoneOffset()*60000).toISOString().slice(0,10)
@@ -1800,7 +1826,7 @@ function focusBox18(){
 }
 function weekly18(){
  const r=week18(history10()),s=getState()
- intro('Haftalık veli raporu',family14.current.name+' · Bugün dahil son yedi gün. Uygulama açıldığında güncel kayıtlardan hesaplanır.')
+ intro('Haftalık çalışma özeti',family14.current.name+' · Bugün dahil son yedi gün. Uygulama açıldığında güncel kayıtlardan hesaplanır.')
  add(V,add($('div','topstats'),stat(r.days+' / 7','Çalışılan gün'),stat(r.n,'Farklı bulmaca'),stat(r.ok+' / '+r.n,'Haftanın ilk denemesinde doğru')))
  const grid=$('div','grid10')
  for(const t of r.topics)grid.append(add(card(groups[t.group]||'Bulmaca',t.ok+' / '+t.n+' doğru'),progress(t.ok/t.n*100),go('Bu konuyu çalış','skill:'+t.group)))

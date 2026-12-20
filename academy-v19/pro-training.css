@@ -116,3 +116,11 @@ body.guided-basics .road-basic-retry[hidden]{display:none!important}
 @media(max-width:1000px){.library-root-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.library-root-grid,.library-grid{grid-template-columns:1fr;gap:10px}.library-root-grid .library-item{min-height:86px;grid-template-columns:42px minmax(0,1fr) 20px}.library-item{min-height:80px;padding:13px;gap:11px}.library-icon,.library-root-grid .library-icon{width:42px;height:42px}.library-page-head{align-items:flex-start}.library-start-note .btn{width:100%}}
 @media(prefers-reduced-motion:reduce){.library-item{transition:none}}
+
+/* Two focused dashboards; existing palette and contrast variables remain in force. */
+.simple-settings,.simple-progress{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:16px}
+.simple-settings .card,.simple-progress .card{display:flex;flex-direction:column;gap:10px;min-width:0}
+.simple-settings .btn,.simple-progress .btn{min-height:44px;white-space:normal}
+#view details.card>summary{cursor:pointer;font-weight:700;min-height:44px;align-content:center}
+#view details.card>summary:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+@media(max-width:650px){.simple-settings,.simple-progress{grid-template-columns:1fr}}

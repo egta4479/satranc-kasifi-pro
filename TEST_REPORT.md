@@ -11,3 +11,9 @@
 - PostgreSQL, Redis, Docker üretim kurulumu, cihaz/mağaza testleri, kullanıcı pilotu, eşzamanlı yük testi ve bağımsız güvenlik incelemesi bu çalışmada doğrulanmadı.
 - Türkçe ses dosyaları paket içinde; her birinin dinleyerek nitelik kontrolü yapılmadı.
 - Herkese açık yayın, önceki uygulamalarda veri göçü, ödeme ve faturalama sağlayıcısı kurulumu yapılmadı.
+
+## 1.9.0 — Öğrenci arayüzü ve erişim kontrolleri
+- Derleme ve 40/40 Node testi başarılı. 588 varlık doğrulandı; V19 kontrol betiği başarılı.
+- HTTP testleri eğitim HTML, JS, CSS ve hesap başlangıç dosyasının önbelleksiz servis edildiğini doğrular. Altı konu, alt klasörler, sayfalama ve Türkçe arama gerçek render fonksiyonlarının DOM benzetiminde çalıştırılmasıyla sınandı.
+- Yeni altı menü bağlantısı, okul kapsamı, ayar değişikliklerinin mevcut veri anahtarlarıyla kaydedilmesi, gelişim göstergeleri ve gizli ayrıntılı bölümler sınandı. Öğrencinin okul rapor API'si ayrıntılı dönem/konu verisi döndürmez; veli yalnızca bağlı çocuğunu görür.
+- Gerçek tarayıcı, telefon ve kullanıcının kurulu sunucusunda görsel kabul testi yapılmadı.

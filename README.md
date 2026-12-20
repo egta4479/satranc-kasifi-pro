@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 1.8.0
+# Satranç Kaşifi Pro 1.9.0
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -123,7 +123,7 @@ Ana uygulama duyarlı web arayüzü ve kurulum manifesti içerir. `mobile/` alt�
 
 `npm test`: satranç kuralları, 6.103 kanonik içerik, V19 kontrolleri, canlı WebSocket maçları, kurtarma, okul sınırları, turnuva algoritmaları, Stockfish, Pro kayıt/eşitleme/çakışma, veli kısıtları ve platform yetkilendirme. `npm run test:cluster` yalnız ayrılmış TEST_DB ve TEST_REDIS ile çalıştırılır.
 
-v1.8’de 39 otomatik test (kayıt/davet, hesap türü, yetkisiz API istekleri, toplu öğrenci kaydı, Oyun Merkezi ve iletişim izinleri/sinyalleşme ortak gezinme, yönlendirmeli öğrenme yolu ve konu kütüphanesi dahil), V19 kontrolleri ve derleme başarılıdır. Oyun Merkezi testleri iki hesap, gerçek WebSocket bildirimleri, yasal/yasa dışı hamleler, mat, saat, Glicko-2, rövanş, hazır mesaj, engel, öğretmen/veli/okul izinleri ve dereceli eşleşmeleri kapsar. Gerçek tarayıcı ve cihaz uçtan uca testi bu ortamda tamamlanmadı. QR matris üretimi sınandı; kamera ile QR okuma ve gerçek cihaz/tarayıcı kullanıcı kabulü ayrıca gereklidir. Bu teslim bağımsız pilot sürümdür; gerçek öğrencilerle eğitim etkisi, Türkçe seslerin tüm cihazlarda dinlenmesi, erişilebilirlik, farklı tarayıcı/telefonlarda kullanıcı kabul, bağımsız güvenlik denetimi, PostgreSQL/Redis yük ve yedekten dönüş testleri yapılmadan ticari üretim ortamına hazır olduğu iddia edilmemelidir. Üyelik, çocuk verisi işleme, saklama ve kurumsal şartlar gerçek dağıtım öncesinde ayrıca değerlendirilmelidir. Resmî satranç antrenörü içerik onayı ve bilimsel geçerlik çalışması yapılmış değildir.
+v1.9’da 40 otomatik test (kayıt/davet, hesap türü, yetkisiz API istekleri, toplu öğrenci kaydı, Oyun Merkezi ve iletişim izinleri/sinyalleşme ortak gezinme, yönlendirmeli öğrenme yolu ve konu kütüphanesi dahil), V19 kontrolleri ve derleme başarılıdır. Oyun Merkezi testleri iki hesap, gerçek WebSocket bildirimleri, yasal/yasa dışı hamleler, mat, saat, Glicko-2, rövanş, hazır mesaj, engel, öğretmen/veli/okul izinleri ve dereceli eşleşmeleri kapsar. Gerçek tarayıcı ve cihaz uçtan uca testi bu ortamda tamamlanmadı. QR matris üretimi sınandı; kamera ile QR okuma ve gerçek cihaz/tarayıcı kullanıcı kabulü ayrıca gereklidir. Bu teslim bağımsız pilot sürümdür; gerçek öğrencilerle eğitim etkisi, Türkçe seslerin tüm cihazlarda dinlenmesi, erişilebilirlik, farklı tarayıcı/telefonlarda kullanıcı kabul, bağımsız güvenlik denetimi, PostgreSQL/Redis yük ve yedekten dönüş testleri yapılmadan ticari üretim ortamına hazır olduğu iddia edilmemelidir. Üyelik, çocuk verisi işleme, saklama ve kurumsal şartlar gerçek dağıtım öncesinde ayrıca değerlendirilmelidir. Resmî satranç antrenörü içerik onayı ve bilimsel geçerlik çalışması yapılmış değildir.
 
 ## 7. Dosya yapısı
 
@@ -140,3 +140,6 @@ Stockfish 17.1 Lite ve chess.js lisansları dağıtımda korunur. Stockfish.js k
 QR kod üretimi için paketlenmiş QRCode for JavaScript (Kazuhiko Arase, MIT) ve qrcode-terminal kaynak bildirimleri `vendor/qr/` altındadır.
 
 Oyun Merkezi kaynakları: `platform/play-store.mjs` (izinler, otoritatif oyun, dereceler), `platform/play.jsx` ve `platform/play.css` (arayüz), `lib/play-rules.mjs` (ortak zaman ve mesaj seçenekleri), `platform/play.test.mjs` (entegrasyon testleri).
+
+### 1.9.0 — Sade öğrenci deneyimi
+Öğrenci menüsü: Ana Sayfa, Eğitimim, Maç Yap, Turnuvalar, Gelişimim, Ayarlar. Ders kütüphanesi altı konuya ayrılır; 1.9.0 sürümlü giriş dosyaları ve önbellek kontrolü eski kodun gösterilmesini önler. Eski #parent adresi Ayarlar ekranına açılır. Gelişimim gerçek eğitim kayıtlarından aşama, aktif gün, tekrar ve rozet durumunu gösterir. Kişisel analiz araçları açılır bölümde korunur. Okulun ayrıntılı 7/30/90 günlük raporları yalnızca yetkili okul personeline ve bağlı veliye gösterilir; bireysel çalışma alanı okul raporuna aktarılmaz. Mevcut veri şeması ve kayıt anahtarları değişmez.

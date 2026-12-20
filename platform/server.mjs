@@ -169,7 +169,8 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
             }
             // Original educational pages use inline styles, generated SVG and audio.
             res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'")
-          } else if (name!=='sw12.js') res.setHeader('Cache-Control','public, max-age=3600')
+          } else if (/\.(mp3|ogg|wav|png|jpe?g|webp|wasm)$/i.test(name)) res.setHeader('Cache-Control','private, max-age=3600')
+          // Mutable academy scripts, styles and HTML must never reuse an older release.
           res.setHeader('Content-Type',types[extname(name)] || 'application/octet-stream')
           return createReadStream(target).pipe(res)
         }

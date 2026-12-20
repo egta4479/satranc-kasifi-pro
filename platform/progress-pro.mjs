@@ -19,7 +19,7 @@ export function validateData(input) {
   if (Buffer.byteLength(text) > MAX_STATE) throw new ProError('Çalışma kaydı 5 MB sınırını aştı.', 413)
   return text
 }
-export function summarize(data, stamp = 0) {
+export function summarize(data, stamp = 0, detailed = false) {
   let s
   try { s = sanitizeV6(JSON.parse(data['sk-coach6-v1'] || 'null')) } catch {}
   let basic=[]
@@ -33,9 +33,18 @@ export function summarize(data, stamp = 0) {
     g.attempts++; if (x.ok) g.correct++
     by.set(x.group,g)
   }
-  return { attempts:a.length, correct:a.filter(x=>x.ok).length, accuracy:a.length?Math.round(a.filter(x=>x.ok).length/a.length*100):null,
+  const summary = { attempts:a.length, correct:a.filter(x=>x.ok).length, accuracy:a.length?Math.round(a.filter(x=>x.ok).length/a.length*100):null,
     weekly:recent.length, levels:new Set((s?.exams || []).filter(x=>x.passed).map(x=>x.band)).size,
     games:s?.matches.length || 0, updated:Number(stamp)||0, topics:[...by.values()].sort((a,b)=>b.attempts-a.attempts).slice(0,16) }
+  if (detailed) {
+    summary.periods=[7,30,90].map(days=>{
+      const rows=a.filter(x=>x.ts>=Date.now()-days*86400000)
+      const correct=rows.filter(x=>x.ok).length
+      return {days,attempts:rows.length,correct,accuracy:rows.length?Math.round(100*correct/rows.length):null,
+        activeDays:new Set(rows.map(x=>new Date(x.ts).toISOString().slice(0,10))).size}
+    })
+  }
+  return summary
 }
 export async function createProgress(db) {
   const { stmt, tx } = db
@@ -107,7 +116,7 @@ export async function createProgress(db) {
     if(!staff&&!['Oyuncu','Veli'].includes(m.role)) throw new ProError('Rapor erişimi yok.',403)
     const roster=(await stmt('SELECT k,data FROM kids WHERE school=?').all(requested)).filter(x=>staff||x.k===m.kid)
     // Only currently linked players are included, not personal-account study.
-    const rows=await stmt('SELECT p.kid,p.summary,p.stamp,m.data AS member_data FROM pro_learning p JOIN members m ON m.school=p.school AND m.k=p.account WHERE p.school=?'+(staff?'':' AND p.kid=?')).all(...(staff?[requested]:[requested,m.kid]))
+    const rows=await stmt('SELECT p.kid,p.data,p.stamp,m.data AS member_data FROM pro_learning p JOIN members m ON m.school=p.school AND m.k=p.account WHERE p.school=?'+(staff?'':' AND p.kid=?')).all(...(staff?[requested]:[requested,m.kid]))
     const byKid = new Map()
     for(const row of rows) {
       const member=JSON.parse(row.member_data)
@@ -117,7 +126,10 @@ export async function createProgress(db) {
     }
     return {students:roster.map(x=>{
       const info=JSON.parse(x.data), row=byKid.get(x.k)
-      return {id:x.k,name:info.name,group:info.group,summary:row?JSON.parse(row.summary):summarize({})}
+      const detailed=staff||m.role==='Veli'
+      const summary=summarize(row?JSON.parse(row.data):{},row?.stamp,detailed)
+      if(!detailed)delete summary.topics
+      return {id:x.k,name:info.name,group:info.group,summary}
     })}
   }
   return {read,write,report}

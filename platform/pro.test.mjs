@@ -82,6 +82,12 @@ test('Pro accounts, consent boundaries, revisions, school reports, assignment se
  assert.equal((await save(second,school.id,0,record([attempt('b1')]))).data.revision,1)
  const p=(await report(parent,school.id)).data.students
  assert.equal(p.length,1);assert.equal(p[0].name,'Ada');assert.equal(p[0].summary.accuracy,50)
+ assert.deepEqual(p[0].summary.periods.map(x=>x.days),[7,30,90])
+ assert.equal(p[0].summary.periods[0].attempts,2)
+ assert.equal(p[0].summary.topics[0].attempts,2)
+ const own=(await report(player,school.id)).data.students
+ assert.equal(own.length,1);assert.equal(own[0].id,a.id)
+ assert.equal(own[0].summary.periods,undefined);assert.equal(own[0].summary.topics,undefined)
  const prior=process.env.PRO_ADMIN_ACCOUNT_ID
  const priorKey=process.env.LICENSE_KEY
  const adminId=(await state.stmt('SELECT id FROM accounts WHERE handle=?').get('pro-owner')).id

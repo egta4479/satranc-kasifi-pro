@@ -389,7 +389,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
         </div>
         {home&&!features&&<button onClick={home}><LayoutDashboard/> Ana sayfa</button>}
         {play&&!features&&<button onClick={play}><Trophy/> Oyun merkezi</button>}
-        {trainingURL&&<a href={trainingURL(test?'guest':s.me.role==='Oyuncu'?s.id:'personal')}><GraduationCap/> Akademiye geç</a>}
+        {trainingURL&&<a href={trainingURL(test?'guest':s.me.role==='Oyuncu'?s.id:'personal')}><GraduationCap/> Okul eğitimim</a>}
         <button className="school" onClick={() => show('schools')}>
           <School />
           <span className="grow">
@@ -398,7 +398,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
           </span>
           <ChevronsUpDown />
         </button>
-        <h4>MENÜ</h4>
+        <h4>OKUL İŞLEMLERİ</h4>
         {nav.map((x, i) => {
           let Icon = icons[i]
           return (

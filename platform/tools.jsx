@@ -542,6 +542,7 @@ function Progress({ s, staff, admin, act, test }) {
     events.length && 'Turnuva deneyimi',
     rating?.games >= 10 && 'On maç',
   ].filter(Boolean)
+  if(s.me.role==='Oyuncu')return <section><h2>Ödevlerimdeki gelişim</h2><p>{ok} / {jobs.length} ödev tamamlandı.</p><progress max={jobs.length||1} value={ok} aria-label="Tamamlanan ödevler"/><p>Son 7 günde {answers.filter(x=>x.ok&&Date.now()-x.stamp<604800000).length} ödev tamamladın.</p>{badges.map(b=><span className="badge" key={b}>★ {b}</span>)}</section>
   return (
     <section>
       <div className="line">
@@ -780,7 +781,7 @@ export function SchoolTools(props) {
   const [notification, N] = useState(globalThis.Notification?.permission)
   return (
     <>
-      {props.logged && props.page === 6 && (
+      {props.logged && props.page === 6 && props.s.me.role !== 'Oyuncu' && (
         <>
           <Recovery />
           <Account />
