@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 1.9.0
+# Satranç Kaşifi Pro 1.9.1
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -143,3 +143,6 @@ Oyun Merkezi kaynakları: `platform/play-store.mjs` (izinler, otoritatif oyun, d
 
 ### 1.9.0 — Sade öğrenci deneyimi
 Öğrenci menüsü: Ana Sayfa, Eğitimim, Maç Yap, Turnuvalar, Gelişimim, Ayarlar. Ders kütüphanesi altı konuya ayrılır; 1.9.0 sürümlü giriş dosyaları ve önbellek kontrolü eski kodun gösterilmesini önler. Eski #parent adresi Ayarlar ekranına açılır. Gelişimim gerçek eğitim kayıtlarından aşama, aktif gün, tekrar ve rozet durumunu gösterir. Kişisel analiz araçları açılır bölümde korunur. Okulun ayrıntılı 7/30/90 günlük raporları yalnızca yetkili okul personeline ve bağlı veliye gösterilir; bireysel çalışma alanı okul raporuna aktarılmaz. Mevcut veri şeması ve kayıt anahtarları değişmez.
+
+### 1.9.1 — Ortak taş tasarımı
+Şah ve fil için haç içermeyen özgün dört glif (beyaz/siyah) kullanılır. Şah üç uçlu taç, fil çapraz yarıklı yuvarlak başlı bir taş olarak gösterilir. Ortak web yazı tipi yerel sunucudan gelir; taş adları, satranç notasyonu, hamleler ve yüksek kontrast ayarları değişmez. Tasarım kaynağı `scripts/build-piece-font.py` içinde, üretim için derlenmiş font `public/kasif-pieces-v1.woff` içinde bulunur.

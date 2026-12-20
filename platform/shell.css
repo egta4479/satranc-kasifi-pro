@@ -21,3 +21,23 @@ html[data-palette=night][data-contrast=yes]{--kasif-surface:#080808;--kasif-bg:#
 html[data-type=big] .kasif-nav-link{font-size:1.12rem!important}
 html[data-type=xl] .kasif-nav-link{font-size:1.3rem!important}
 @media print{kasif-navigation,kasif-academy-nav{display:none!important}}
+
+/* Custom four-glyph font: no religious symbols on either chess side.
+   All other letters and chess pieces continue to use their existing fonts. */
+@font-face{
+  font-family:"Kasif Pieces";
+  src:url("/kasif-pieces-v1.woff") format("woff");
+  font-weight:normal;
+  font-style:normal;
+  font-display:block;
+  unicode-range:U+2654,U+2657,U+265A,U+265D;
+}
+body{font-family:"Kasif Pieces","Segoe UI",Arial,sans-serif}
+body.kasif-academy-page{font-family:"Kasif Pieces",ui-rounded,"Nunito",system-ui,sans-serif}
+html[data-palette=forest] body.kasif-academy-page{font-family:"Kasif Pieces",system-ui,-apple-system,"Segoe UI",sans-serif}
+body.kasif-academy-page .piece,
+body.kasif-academy-page .palette button,
+body.kasif-academy-page .learning-board span{font-family:"Kasif Pieces","DejaVu Sans","Noto Sans Symbols 2","Segoe UI Symbol",serif}
+body.kasif-academy-page .promotion-panel button,
+.kasif-app-frame .board button{font-family:"Kasif Pieces",serif}
+.kasif-app-frame .play-piece{font-family:"Kasif Pieces",Georgia,"DejaVu Sans",serif}
