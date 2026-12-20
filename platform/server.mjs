@@ -157,7 +157,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
           if (!target.startsWith(academy+sep)||!existsSync(target)||!statSync(target).isFile()) return reply({},404)
           res.setHeader('Cross-Origin-Resource-Policy','same-origin')
           if (name==='profiles14.js') {
-            const boot=await progress.read(uid,scope)
+            const boot={...await progress.read(uid,scope),logged:!!uid,mode:(await access(state.db,uid)).mode}
             const safe=JSON.stringify(boot).replace(/</g,'\\u003c').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029')
             res.writeHead(200,{'Content-Type':types['.js']})
             return res.end('window.__PRO_BOOT__='+safe+';\n'+readFileSync(target,'utf8'))

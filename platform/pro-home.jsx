@@ -1,7 +1,8 @@
 import {useState,useEffect} from 'react'
-import {BookOpen, GraduationCap, Trophy, Brain, Target, ChartNoAxesCombined, Clock, ArrowRight, School, LogOut, Settings, UserRound, Volume2, Compass} from 'lucide-react'
+import {BookOpen, GraduationCap, Trophy, Brain, Target, ChartNoAxesCombined, Clock, ArrowRight, School, LogOut, UserRound, Volume2, Compass} from 'lucide-react'
 import {Recovery,Account} from './tools.jsx'
-export const trainingURL = (scope='personal',route='home') => '/learn/'+encodeURIComponent(scope)+'/coach6.html#'+route
+import {studyHref} from './shell.mjs'
+export const trainingURL = studyHref
 async function post(path,data) {
   const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
   const value=await res.json()
@@ -13,8 +14,8 @@ function Tile({icon:Icon,title,description,href,action,tone='mint'}) {
   return href?<a className="pro-tile" href={href}>{body}</a>:<button className="pro-tile" onClick={action}>{body}</button>
 }
 const empty={attempts:0,weekly:0,accuracy:null,levels:0}
-export function ProHome({logged,accountMode,canCreate,operator,openSchool,openPlay,joinSchool,createSchool,exit}) {
-  const [summary,S]=useState(null),[schools,L]=useState([]),[err,E]=useState(''),[settings,Q]=useState(false),[admin,A]=useState(false)
+export function ProHome({logged,accountMode,canCreate,operator,openSchool,openPlay,joinSchool,createSchool,exit,initialSettings=false}) {
+  const [summary,S]=useState(null),[schools,L]=useState([]),[err,E]=useState(''),settings=initialSettings,[admin,A]=useState(false)
   const scope=logged?'personal':'guest'
   useEffect(()=>{
     if(!logged)return
@@ -29,7 +30,7 @@ export function ProHome({logged,accountMode,canCreate,operator,openSchool,openPl
   const parent=accountMode==='parent'
   // Signed-in learners never render institutional panels, action buttons, or empty-school demos.
   if(student||parent)return <div className="pro-shell role-home">
-    <header className="pro-header"><div className="pro-brand"><img src="/favicon.svg" alt=""/>Satranç Kaşifi <em>Pro</em></div><div className="pro-header-actions">{logged&&<button onClick={()=>Q(!settings)} aria-expanded={settings}><Settings/><span>Hesabım</span></button>}<button onClick={exit}><LogOut/><span>{logged?'Çıkış yap':'Giriş yap'}</span></button></div></header>
+    <header className="pro-header"><span className="pro-workspace-label">{parent?'Veli hesabı':logged?'Öğrenci hesabı':'Misafir'}</span><div className="pro-header-actions"><button onClick={exit}><LogOut/><span>{logged?'Çıkış yap':'Giriş yap'}</span></button></div></header>
     <main className="pro-content">
       <div className="pro-heading"><div><h1>{parent?'Çocuğumun satranç gelişimi':'Bugün ne oynayalım?'}</h1><p>{parent?'Bağlı öğrencinin derslerini, gelişimini ve turnuvalarını izle.':'Dersini tamamla, taktik çöz veya arkadaşınla maç yap.'}</p></div><span className="pro-heading-tag"><UserRound/>{parent?'Veli':logged?'Öğrenci':'Misafir'}</span></div>
       {err&&<p role="alert">{err}</p>}{settings&&logged&&<section className="pro-account"><h2>Hesabım</h2><Recovery/><Account/></section>}
@@ -39,8 +40,8 @@ export function ProHome({logged,accountMode,canCreate,operator,openSchool,openPl
       {parent?<section><h2>Güvenli oyun izinleri</h2><p>Bağlı çocuğunun serbest maç tercihlerini yönet.</p><button className="primary" onClick={openPlay}>Oyun güvenliği <ArrowRight/></button></section>:<><div className="pro-section-title"><BookOpen/><h2>Akademi</h2></div><div className="pro-tiles"><Tile icon={Volume2} title="Sesli dersler" description="103 animasyonlu eğitim" href={trainingURL(scope,'films')}/><Tile icon={Brain} title="Seviyelerim" description="Tekrarlar ve sınavlar" href={trainingURL(scope,'curriculum')} tone="violet"/><Tile icon={Compass} title="Satranç macerası" description="36 ada, bölüm sonu rakipleri" href={trainingURL(scope,'adventure')} tone="blue"/><Tile icon={Clock} title="Açılış ve oyun sonları" description="Kişisel antrenman" href={trainingURL(scope,'learn')}/><Tile icon={Trophy} title="Turnuva hazırlığı" description="Kamp ve bilgisayar rakibi" href={trainingURL(scope,'camp')} tone="amber"/></div></>}
     </main></div>
   return <div className="pro-shell">
-    <header className="pro-header"><div className="pro-brand"><img src="/favicon.svg" alt="" /> <span>Satranç Kaşifi <em>Pro</em></span></div>
-      <div className="pro-header-actions">{operator&&<button onClick={()=>A(!admin)} aria-expanded={admin}><School/><span>Platform</span></button>}{logged&&<button onClick={()=>Q(!settings)} aria-expanded={settings}><Settings/> <span>Hesabım</span></button>}<button onClick={exit}><LogOut/><span>{logged?'Çıkış yap':'Giriş yap'}</span></button></div>
+    <header className="pro-header"><span className="pro-workspace-label">Okul çalışma alanı</span>
+      <div className="pro-header-actions">{operator&&<button onClick={()=>A(!admin)} aria-expanded={admin}><School/><span>Platform</span></button>}<button onClick={exit}><LogOut/><span>{logged?'Çıkış yap':'Giriş yap'}</span></button></div>
     </header>
     <main className="pro-content">
       <div className="pro-heading"><div><span className="pro-overline">KURUM ÇALIŞMA ALANI</span><h1>Okul ve kulüp panelin</h1><p>Okulunu seçerek öğrencilerini, sınıflarını, ödevlerini ve turnuvalarını yönet.</p></div><div className="pro-heading-tag"><UserRound/>{logged?'Üye hesabı':'Misafir'}</div></div>
@@ -78,10 +79,10 @@ export function ProSchoolLearning({s,test,logged,page}) {
     post('/api/pro/report',{scope:s.id}).then(x=>live&&R(x.students)).catch(e=>live&&E(e.message))
     return()=>{live=false}
   },[s.id,test,logged,page,refresh])
-  if(page===5)return <section className="pro-school-banner"><div><div className="pro-section-title"><Brain/><h2>{student?'Okul antrenörüm':'Gelişmiş Satranç Akademisi'}</h2></div><p>{student?'Aynı öğrenci hesabıyla yaptığın V19 çalışmaları okul gelişim ekranına yansır. Öğretmenin verdiği ödevler aşağıda ayrı olarak doğrulanır.':'Sesli dersleri, macerayı ve kişisel antrenmanı incele. Okul gelişimi yalnızca bağlı oyuncunun çalışmalarıyla oluşur.'}</p></div><a className="primary" href={trainingURL(scope)}>Akademiyi aç <ArrowRight/></a></section>
+  if(page===5)return <section className="pro-school-banner"><div><div className="pro-section-title"><Brain/><h2>{student?'Okul antrenörüm':'Gelişmiş Satranç Akademisi'}</h2></div><p>{student?'Aynı öğrenci hesabıyla yaptığın akademi çalışmaları okul gelişim ekranına yansır. Öğretmenin verdiği ödevler aşağıda ayrı olarak doğrulanır.':'Sesli dersleri, macerayı ve kişisel antrenmanı incele. Okul gelişimi yalnızca bağlı oyuncunun çalışmalarıyla oluşur.'}</p></div><a className="primary" href={trainingURL(scope)}>Akademiyi aç <ArrowRight/></a></section>
   if(page!==6)return null
   return <section className="pro-study-report"><div className="line"><h2>Gelişmiş akademi çalışmaları</h2>{!test&&<button onClick={()=>{E('');Q(n=>n+1)}}>Yenile</button>}</div>
-    <p>V19 bireysel eğitiminden gelen çalışma kayıtları. Bu veriler öğrenci cihazındaki alıştırmalara dayanır; sunucuda hamleleri doğrulanan ödevlerden farklıdır.</p>
+    <p>Bireysel akademi eğitiminden gelen çalışma kayıtları. Bu veriler öğrenci cihazındaki alıştırmalara dayanır; sunucuda hamleleri doğrulanan ödevlerden farklıdır.</p>
     {test?<p>Örnek okulda hesap kayıtları bulunmaz.</p>:error?<p role="alert">{error}</p>:rows===null?<p>Gelişim yükleniyor…</p>:!rows.length?<p>Henüz bağlantılı öğrenci yok.</p>:<div className="pro-report-table"><table><thead><tr><th>Öğrenci</th><th>Deneme</th><th>Son 7 gün</th><th>Yardımsız başarı</th><th>Seviye</th><th>Son kayıt</th></tr></thead><tbody>{rows.map(({id,name,group,summary:a})=><tr key={id}><td><b>{name}</b><small>{group}</small></td><td>{a.attempts}</td><td>{a.weekly}</td><td>{a.accuracy===null?'—':'%'+a.accuracy}</td><td>{a.levels}/6</td><td>{a.updated?new Date(a.updated).toLocaleDateString('tr-TR'):'—'}</td></tr>)}</tbody></table></div>}
     {student&&<a className="primary" href={trainingURL(scope)}>Çalışmaya devam et <ArrowRight/></a>}
   </section>

@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 1.4.0
+# Satranç Kaşifi Pro 1.5.0
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -61,6 +61,12 @@ CHAT_TURN_SECRET=<TURN-sunucusundaki-en-az-32-karakterlik-gizli-anahtar>
 HTTPS üzerinden erişilen uygulamada bu iki ortam değişkenini ayarlayıp sunucuyu yeniden başlatın. TURN sunucusu otomatik kurulmaz; örnek alan adı gerçek bir hizmet değildir. Aktif görüşme izni kaldırıldığında sinyalleşme kapanır, normal istemciler yenilemede (yaklaşık iki saniye) veya izin denetimi bağlantısı kesildiğinde (10 saniye) yerel medya akışını durdurur. Değiştirilmiş istemcilerde zaten kurulmuş medya bağlantısını sunucu tek başına kesin olarak sonlandıramaz; gerçek üretimde merkezi medya sunucusu/oturum iptali ve ek güvenlik kontrolleri değerlendirilmelidir.
 - Canlı görüşme sunucu izin/sinyal testi ile sınanır; gerçek TURN, mikrofon/kamera, tarayıcılar arası ses ve görüntü, mobil bağlantı ve saha güvenliği bu ortamda henüz doğrulanmamıştır. Okul içi turnuva masalarına özel iletişim henüz entegre değildir; özellik Oyun Merkezi'ndeki bağımsız maçlara aittir.
 
+### Tek uygulama görünümü (v1.5)
+
+Ana sayfa, Akademi, Oyun Merkezi, sınıf ve turnuvalar ortak Pro gezinme bileşenini ve marka tasarımını kullanır. Öğrenci, veli, personel ve misafir için farklı menüler sunulur; yetki denetimi sunucuda kalır. Akademide günlük antrenman, dersler, bulmacalar, açılışlar, oyun sonları, macera, seviyeler, turnuva hazırlığı, tüm çalışmalar ve çalışma ayarları alt menüdedir. Eski eğitim ekranlarında yer alan ayrı uygulama başlığı ve ana menü ortak başlıkla değiştirilmiştir. Varsayılan renk teması Pro'nun yeşil tonudur; mevcut eğitim görünüm tercihleri değiştirilmez. Akademinin kendi taş boyutu, kontrast ve yazı boyutu seçenekleri korunur.
+
+Bireysel eğitim ile okul eğitim alanı birbirine karışmaz. Bir okulun akademisini açtığınızda ortak menü ilgili okul bağlamını korur. Kayıt durumu üst çubukta görülür, yeniden kaydetme ve çakışmayı çözme işlemleri korunmuştur. Eski sayfalar bağımsız HTML modülleri olarak çalışmaya devam eder; tek bir görsel kabuk oluşturulmuştur, bütün Akademi tek sayfalı React uygulamasına yeniden yazılmamıştır. Geçişler aynı sekmede gerçekleşir. Eğitim bankaları, ses dosyaları, satranç motoru ve mevcut hesap kayıtlarının biçimi değiştirilmemiştir.
+
 ## 2. Eğitim ve ortak veri yapısı
 
 - V19: 103 anlatımlı ders, Lichess kaynaklı 6.000 bulmaca, 36 adalı macera, altı yeterlilik seviyesi, 200 açılış varyantı, 440 oyun sonu konumu, kişisel antrenman, 12 aylık program, 1/3/7/14/30/60 günlük tekrar, maç analizi, erişilebilirlik ayarları ve hazır Türkçe sesler.
@@ -103,7 +109,7 @@ Ana uygulama duyarlı web arayüzü ve kurulum manifesti içerir. `mobile/` alt�
 
 `npm test`: satranç kuralları, 6.103 kanonik içerik, V19 kontrolleri, canlı WebSocket maçları, kurtarma, okul sınırları, turnuva algoritmaları, Stockfish, Pro kayıt/eşitleme/çakışma, veli kısıtları ve platform yetkilendirme. `npm run test:cluster` yalnız ayrılmış TEST_DB ve TEST_REDIS ile çalıştırılır.
 
-v1.4’te 27 otomatik test (kayıt/davet, hesap türü, yetkisiz API istekleri, toplu öğrenci kaydı, Oyun Merkezi ve iletişim izinleri/sinyalleşme dahil), V19 kontrolleri ve derleme başarılıdır. Oyun Merkezi testleri iki hesap, gerçek WebSocket bildirimleri, yasal/yasa dışı hamleler, mat, saat, Glicko-2, rövanş, hazır mesaj, engel, öğretmen/veli/okul izinleri ve dereceli eşleşmeleri kapsar. Gerçek tarayıcı ve cihaz uçtan uca testi bu ortamda tamamlanmadı. QR matris üretimi sınandı; kamera ile QR okuma ve gerçek cihaz/tarayıcı kullanıcı kabulü ayrıca gereklidir. Bu teslim bağımsız pilot sürümdür; gerçek öğrencilerle eğitim etkisi, Türkçe seslerin tüm cihazlarda dinlenmesi, erişilebilirlik, farklı tarayıcı/telefonlarda kullanıcı kabul, bağımsız güvenlik denetimi, PostgreSQL/Redis yük ve yedekten dönüş testleri yapılmadan ticari üretim ortamına hazır olduğu iddia edilmemelidir. Üyelik, çocuk verisi işleme, saklama ve kurumsal şartlar gerçek dağıtım öncesinde ayrıca değerlendirilmelidir. Resmî satranç antrenörü içerik onayı ve bilimsel geçerlik çalışması yapılmış değildir.
+v1.5’te 29 otomatik test (kayıt/davet, hesap türü, yetkisiz API istekleri, toplu öğrenci kaydı, Oyun Merkezi ve iletişim izinleri/sinyalleşme ve ortak gezinme dahil), V19 kontrolleri ve derleme başarılıdır. Oyun Merkezi testleri iki hesap, gerçek WebSocket bildirimleri, yasal/yasa dışı hamleler, mat, saat, Glicko-2, rövanş, hazır mesaj, engel, öğretmen/veli/okul izinleri ve dereceli eşleşmeleri kapsar. Gerçek tarayıcı ve cihaz uçtan uca testi bu ortamda tamamlanmadı. QR matris üretimi sınandı; kamera ile QR okuma ve gerçek cihaz/tarayıcı kullanıcı kabulü ayrıca gereklidir. Bu teslim bağımsız pilot sürümdür; gerçek öğrencilerle eğitim etkisi, Türkçe seslerin tüm cihazlarda dinlenmesi, erişilebilirlik, farklı tarayıcı/telefonlarda kullanıcı kabul, bağımsız güvenlik denetimi, PostgreSQL/Redis yük ve yedekten dönüş testleri yapılmadan ticari üretim ortamına hazır olduğu iddia edilmemelidir. Üyelik, çocuk verisi işleme, saklama ve kurumsal şartlar gerçek dağıtım öncesinde ayrıca değerlendirilmelidir. Resmî satranç antrenörü içerik onayı ve bilimsel geçerlik çalışması yapılmış değildir.
 
 ## 7. Dosya yapısı
 

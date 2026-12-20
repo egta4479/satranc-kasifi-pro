@@ -86,14 +86,18 @@
  }
  window.proTraining={scope:boot.scope,guest,sync,download,importBackup}
  function mount(){
-  const bar=document.createElement('nav');bar.className='pro-study-bar';bar.setAttribute('aria-label','Satranç Kaşifi Pro')
-  const home=document.createElement('a');home.href=boot.scope==='guest'?'/?guest=1':boot.scope==='personal'?'/':'/?view=school';home.className='pro-study-home';home.textContent='← Kaşif Pro'
-  const context=document.createElement('span');context.className='pro-study-context';context.textContent=guest?'Misafir eğitimi':boot.scope==='personal'?'Bireysel akademi':'Okul akademisi'
+  document.body.classList.add('kasif-academy-page')
+  const nav=document.createElement('kasif-navigation')
+  nav.setAttribute('logged',String(!!boot.logged));nav.setAttribute('account-mode',boot.mode||'');nav.setAttribute('scope',boot.scope)
+  const updateNav=()=>{const route=location.hash.slice(1).split(':')[0];nav.setAttribute('active',['skills','tracking','transfer','trends','insights','progress','badges','year','week','errors'].includes(route)?'progress':'academy')}
+  updateNav();window.addEventListener('hashchange',updateNav)
+  const bar=document.createElement('div');bar.className='pro-study-bar';bar.setAttribute('aria-label','Çalışma kaydı')
+  const context=document.createElement('span');context.className='pro-study-context';context.textContent=guest?'Misafir · Akademi':boot.scope==='personal'?'Bireysel çalışma alanı':'Okul çalışma alanı'
   status=document.createElement('span');status.className='pro-study-status';status.setAttribute('role','status')
   retry=document.createElement('button');retry.type='button';retry.textContent='Yeniden kaydet';retry.onclick=()=>sync()
   exportBtn=document.createElement('button');exportBtn.type='button';exportBtn.textContent='Değişiklikleri indir';exportBtn.onclick=download
   discard=document.createElement('button');discard.type='button';discard.textContent='Güncel kaydı aç';discard.onclick=()=>{if(confirm('Eşitlenmemiş değişiklikleri silerek sunucudaki kaydı açmak istiyor musunuz? Önce yedek indirebilirsiniz.')){sessionStorage.removeItem(key);location.reload()}}
-  bar.append(home,context,status,retry,exportBtn,discard);document.body.prepend(bar);update(message)
+  bar.append(context,status,retry,exportBtn,discard);document.body.prepend(nav,bar);update(message)
   if(dirty&&!conflict)sync()
  }
  document.addEventListener('DOMContentLoaded',mount,{once:true})

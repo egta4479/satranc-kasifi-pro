@@ -14,7 +14,7 @@ await build({
 })
 for (const name of ['scene.svg', 'favicon.svg', 'chess-license.txt'])
   copyFileSync('public/' + name, 'school-web/' + name)
-for (const name of ['sw.js', 'manifest.webmanifest', 'index.html'])
+for (const name of ['sw.js', 'manifest.webmanifest', 'index.html','shell.mjs','shell.css'])
   copyFileSync('platform/' + name, 'school-web/' + name)
 for (const ext of ['js', 'wasm'])
   copyFileSync(

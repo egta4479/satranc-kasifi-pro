@@ -1,15 +1,15 @@
 ;(()=>{
  const root=document.documentElement,header=document.querySelector('header'),coach=!!document.querySelector('header #tabs')
- const defaults={palette:'iris',type:'normal',piece:'normal',contrast:'no'}
+ const defaults={palette:'forest',type:'normal',piece:'normal',contrast:'no'}
  let config={...defaults}
  try{Object.assign(config,JSON.parse((globalThis.skLocal14||localStorage).getItem('sk-appearance11')))}catch{}
  if(!coach){
  const score=header.querySelector('.score'),links=header.querySelector('.headlinks')||header.querySelector('.header-actions')||header.lastElementChild
  header.classList.add('oldhead11')
  const brand=document.createElement('a');brand.href='coach6.html';brand.className='brand';brand.innerHTML='<span class="logo" aria-hidden="true">♞</span><strong>Satranç Kaşifi</strong>'
- const nav=document.createElement('nav');nav.className='links11';nav.setAttribute('aria-label','Ana menü')
- for(const [t,url] of [['Bugün','coach6.html'],['Öğren','coach6.html#learn'],['Oyna','coach6.html#camp'],['Gelişim','coach6.html#skills'],['Veli','coach6.html#parent']]){
- const a=document.createElement('a');a.href=url;a.textContent=t;nav.append(a)}
+ const nav=document.createElement('kasif-academy-nav');nav.setAttribute('scope',window.proTraining?.scope||'personal')
+ const path=location.pathname.split('/').at(-1),active=path==='play.html'?'camp':path==='analysis.html'?'camp':path==='mastery.html'?'curriculum':'learn'
+ nav.setAttribute('active',active)
  const extra=document.createElement('div');extra.className='extra11'
  for(const a of [...links.querySelectorAll('a')])if(a.textContent!=='Bugün')extra.append(a)
  header.replaceChildren(brand,nav);if(score)header.append(score)

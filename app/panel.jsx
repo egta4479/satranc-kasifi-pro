@@ -51,7 +51,7 @@ const field = (title, name = 'name') => (
     <input name={name} required maxLength={54} minLength={2} />
   </label>
 )
-export default function Panel({ logged, auth, features, exit, home, play, accountMode,canCreate,joinSchool,createSchool }) {
+export default function Panel({ logged, auth, features, exit, home, play, accountMode,canCreate,joinSchool,createSchool,entryPage=0,requestedSchool='',onSchoolChange,onSectionChange }) {
   const { SchoolTools, GameTools, ProSchoolLearning, trainingURL } = features || {}
   const channel = useRef(null),
     [online, connected] = useState(false),
@@ -59,7 +59,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
 
   const [s, set] = useState(null),
     [list, L] = useState([]),
-    [page, P] = useState(0),
+    [page, P] = useState(entryPage===1?1:0),
     [event, E] = useState(''),
     [modal, M] = useState(''),
     [err, F] = useState(''),
@@ -82,6 +82,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
   }
   function go(p, id = '') {
     P(p)
+    onSectionChange?.(p)
     E(id)
     M('')
     O(false)
@@ -112,10 +113,10 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
         if (logged) {
           let { list } = await api({ op: 'list' })
           L(list)
-          let id = localStorage.getItem('kasif-active')
+          let id = list.some(x=>x.id===requestedSchool)?requestedSchool:localStorage.getItem('kasif-active')
           if (features && list.length&&!list.some(x=>x.id===id)) id=list[0].id
           if (list.some((x) => x.id === id)) {
-            set(await api({ op: 'read', school: id }))
+            const selected=await api({ op: 'read', school: id });set(selected);localStorage.setItem('kasif-active',id);onSchoolChange?.(id)
             return
           }
         }
@@ -299,6 +300,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
       } else {
         data = await api({ school: s.id, rev: s.rev, ...a })
         localStorage.setItem('kasif-active', data.id)
+        if(['create','read','join'].includes(a.op))onSchoolChange?.(data.id)
         if (['create', 'join'].includes(a.op)) L((l) => [...l, { name: data.name, id: data.id }])
       }
       set((old) => (old?.id === data.id && old.rev > data.rev ? old : data))
@@ -378,16 +380,16 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
           .join(', ')
     : ''
   return (
-    <div className={big ? 'large' : ''}>
+    <div className={(big ? 'large ' : '')+(features?'unified-school':'')}>
       {open && <button className="shade" aria-label="Kapat" onClick={() => O(false)} />}
       <aside className={open ? 'opened' : ''}>
         <div className="brand">
           <img src="/favicon.svg" alt="" />
-          {home?'Satranç Kaşifi Pro':'Satranç Kaşifi'}
+          {home?'Sınıf ve turnuvalar':'Satranç Kaşifi'}
         </div>
-        {home&&<button onClick={home}><LayoutDashboard/> Pro ana sayfa</button>}
-        {play&&<button onClick={play}><Trophy/> Oyun merkezi</button>}
-        {trainingURL&&<a href={trainingURL(test?'guest':s.me.role==='Oyuncu'?s.id:'personal')}><GraduationCap/> Kişisel antrenör</a>}
+        {home&&!features&&<button onClick={home}><LayoutDashboard/> Ana sayfa</button>}
+        {play&&!features&&<button onClick={play}><Trophy/> Oyun merkezi</button>}
+        {trainingURL&&<a href={trainingURL(test?'guest':s.me.role==='Oyuncu'?s.id:'personal')}><GraduationCap/> Akademiye geç</a>}
         <button className="school" onClick={() => show('schools')}>
           <School />
           <span className="grow">
@@ -409,7 +411,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
           )
         })}
         {features ? (
-          ['Akademi', 'Gelişim', 'Sezonlar', ...(admin ? ['Yönetim'] : [])].map((x, i) => (
+          ['Okul antrenmanı', 'Gelişim', 'Sezonlar', ...(admin ? ['Yönetim'] : [])].map((x, i) => (
             <button key={x} className={page === i + 5 ? 'on' : ''} onClick={() => go(i + 5)}>
               <BookOpen />
               {x}
@@ -453,7 +455,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
           <button className="mobile" aria-label="Menü" onClick={() => O(true)}>
             <Menu />
           </button>
-          <b>{nav[page] || ['Akademi', 'Gelişim', 'Sezonlar', 'Yönetim'][page - 5]}</b>
+          <b>{nav[page] || ['Okul antrenmanı', 'Gelişim', 'Sezonlar', 'Yönetim'][page - 5]}</b>
           <span className="grow" />
           <span className="date">
             <CalendarDays />
