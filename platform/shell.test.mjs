@@ -8,7 +8,7 @@ import {shellLinks,academyLinks,academyActive,isProgress,studyHref,rootHref} fro
 const school='2d6a9deb-6397-4666-b64a-ec1c3c5e8d01'
 test('Shared shell navigation is role-safe and preserves academy scope',()=>{
  const student=shellLinks({logged:true,role:'student',scope:school})
- assert.deepEqual(student.map(x=>x.name),['Ana sayfa','Akademi','Satranç oyna','Turnuvalar','Sınıfım','Gelişimim','Hesabım'])
+ assert.deepEqual(student.map(x=>x.name),['Ana sayfa','Satranç öğren','Satranç oyna','Turnuvalar','Sınıfım','Gelişimim','Hesabım'])
  assert.equal(student.find(x=>x.id==='academy').href,studyHref(school))
  assert.equal(student.find(x=>x.id==='progress').href,studyHref(school,'skills'))
  assert.equal(new URL(student.find(x=>x.id==='tournaments').href,'http://localhost').searchParams.get('section'),'tournaments')
@@ -22,11 +22,13 @@ test('Shared shell navigation is role-safe and preserves academy scope',()=>{
  assert.equal(guest.find(x=>x.id==='academy').href,studyHref('guest'))
  assert.equal(guest.find(x=>x.id==='home').href,'/?guest=1')
  assert.equal(rootHref({view:'school',school:'../../secret'}),'/?view=school')
- assert.equal(studyHref('../staff'),' /learn/personal/coach6.html#home'.trim())
- assert.equal(academyActive('film'),'films');assert.equal(academyActive('quest'),'adventure')
+ assert.equal(studyHref('../staff'),' /learn/personal/coach6.html#learn'.trim())
+ assert.equal(academyActive('film'),'library');assert.equal(academyActive('quest'),'library')
  assert.equal(isProgress('skills'),true)
  assert.equal(new Set(academyLinks.map(x=>x.id)).size,academyLinks.length)
  assert.ok(academyLinks.every(x=>!x.name.includes('Veli')))
+ assert.deepEqual(academyLinks.map(x=>x.route),['learn','library','parent'])
+ assert.equal(academyActive('home'),'learn');assert.equal(academyActive('step'),'learn');assert.equal(academyActive('real'),'library')
 })
 
 test('Academy documents and root serve the same shell assets; original study routes remain protected', {timeout:12000},async t=>{

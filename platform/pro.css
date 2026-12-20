@@ -39,3 +39,14 @@
 .unified-school aside .brand{font-size:1rem}.unified-school aside .brand img{display:none}
 @media(max-width:1080px){.unified-school{display:block}.unified-school aside{position:fixed;inset:0 auto 0 0;min-height:100vh;z-index:12}.unified-school .shade{z-index:11}.unified-school main{margin:0}}
 @media(max-width:650px){.kasif-app-frame .pro-header-actions button span{display:inline}.kasif-app-frame .pro-header-actions button{font-size:.78rem;padding:8px}.pro-workspace-label{font-size:.8rem}}
+
+/* One clear learning entrance, secondary activities below. */
+.student-start{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:clamp(20px,4vw,38px);border-radius:24px;background:#123d35;color:#fff;min-height:220px;border:1px solid #254f42}
+.student-start h2{font-size:clamp(1.8rem,4vw,2.65rem);margin:0 0 8px;color:inherit;letter-spacing:-.035em}
+.student-start p{margin:0 0 22px;color:#e0f6e7;max-width:55ch;line-height:1.5}
+.student-start>svg{width:92px;height:92px;color:#b9e5b3;flex:none}
+.student-start-link{display:inline-flex;align-items:center;gap:12px;background:#d8f4a8;color:#173c38;font-size:1.05rem;font-weight:800;text-decoration:none;border-radius:13px;padding:14px 20px;min-height:52px}
+.student-start-link:focus-visible{outline:3px solid white;outline-offset:4px}
+.role-secondary-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:16px}
+.role-secondary-grid .role-action{min-height:120px}
+@media(max-width:650px){.student-start>svg{display:none}.student-start-link{width:100%;justify-content:center;text-align:center}.role-secondary-grid{grid-template-columns:1fr}.role-secondary-grid .role-action{min-height:98px}}

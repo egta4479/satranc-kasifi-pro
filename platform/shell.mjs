@@ -1,6 +1,6 @@
 // Shared navigation model and web components used by both React and the original academy pages.
 const schoolId=v=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v||'')?v:''
-export function studyHref(scope='personal',route='home'){
+export function studyHref(scope='personal',route='learn'){
  const safe=scope==='guest'||scope==='personal'||schoolId(scope)?scope:'personal'
  return '/learn/'+encodeURIComponent(safe)+'/coach6.html#'+route
 }
@@ -18,7 +18,7 @@ export function shellLinks({logged=false,role='',scope='',school=''}={}){
  const training=guest?'guest':context==='guest'?'personal':context
  const root=(view,section='')=>rootHref({guest,view,section,school:schoolId(scope)||school})
  const entries=[{id:'home',name:'Ana sayfa',href:root('home')}]
- if(!parent)entries.push({id:'academy',name:'Akademi',href:studyHref(training)},{id:'play',name:'Satranç oyna',href:root('play')})
+ if(!parent)entries.push({id:'academy',name:'Satranç öğren',href:studyHref(training)},{id:'play',name:'Satranç oyna',href:root('play')})
  if(logged)entries.push({id:'tournaments',name:'Turnuvalar',href:root('school','tournaments')},{id:'school',name:staff?'Okul yönetimi':parent?'Çocuğum':'Sınıfım',href:root('school')})
  if(!parent)entries.push({id:'progress',name:'Gelişimim',href:studyHref(training,'skills')})
  if(logged)entries.push({id:'settings',name:'Hesabım',href:root('home','settings')})
@@ -26,26 +26,14 @@ export function shellLinks({logged=false,role='',scope='',school=''}={}){
  return entries
 }
 export const academyLinks=[
- {id:'roadmap',name:'Öğrenme yolum',route:'roadmap'},
- {id:'home',name:'Günlük antrenman',route:'home'},
- {id:'films',name:'Dersler',route:'films'},
- {id:'real',name:'Bulmacalar',route:'real'},
- {id:'repertoire',name:'Açılışlar',route:'repertoire'},
- {id:'finals',name:'Oyun sonları',route:'finals'},
- {id:'adventure',name:'Macera',route:'adventure'},
- {id:'camp',name:'Turnuva hazırlığı',route:'camp'},
- {id:'learn',name:'Tüm çalışmalar',route:'learn'},
- {id:'parent',name:'Çalışma ayarları',route:'parent'}
+ {id:'learn',name:'Eğitimim',route:'learn'},
+ {id:'library',name:'Ders kütüphanesi',route:'library'},
+ {id:'parent',name:'Ayarlar',route:'parent'}
 ]
 export function academyActive(page){
- if(academyLinks.some(x=>x.id===page))return page
- if(['film','tale','stories','mylesson','audit'].includes(page))return 'films'
- if(['adaptive','focus14','vision','continue19','depth','think','predict','plans16','strategy','recover'].includes(page))return 'real'
- if(['quest','boss','duel'].includes(page))return 'adventure'
- if(['curriculum','theory','test','exam','course','level','quiz','guided'].includes(page))return 'roadmap'
- if(['weekly','vault','device','profiles','studio','pace','measure','offline','validate','report','sync','tools'].includes(page))return 'parent'
- if(['mind','calm','tournament','review','games','analysis'].includes(page))return 'camp'
- return 'learn'
+ if(['home','learn','roadmap','curriculum','theory','test','exam','course','level','quiz','guided','step','next'].includes(page))return 'learn'
+ if(['parent','weekly','vault','device','profiles','studio','pace','measure','offline','validate','report','sync','tools'].includes(page))return 'parent'
+ return 'library'
 }
 export const isProgress=page=>['skills','tracking','transfer','trends','insights','progress','badges','year','week','errors'].includes(page)
 if(typeof window!=='undefined'&&typeof customElements!=='undefined'){

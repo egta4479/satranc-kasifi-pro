@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
-import {FOUNDATION,ROADMAP,learningPath,repeatTargets,REPEAT_MS} from '../academy-v19/roadmap.mjs'
+import {FOUNDATION,ROADMAP,learningPath,repeatTargets,REPEAT_MS,guidedHref} from '../academy-v19/roadmap.mjs'
 import {curriculum} from '../academy-v19/coach6-data.mjs'
 import {films} from '../academy-v19/lessons12.mjs'
 import {realPuzzles} from '../academy-v19/real-puzzles.mjs'
@@ -27,7 +27,7 @@ test('Foundation exercises, curated films and six graded curriculum levels all e
  for(const stage of ROADMAP.slice(1))for(const id of stage.films)assert.ok(films[id],String(id))
  assert.equal(ROADMAP.length,curriculum.length+1)
  assert.ok(curriculum.every((c,i)=>c.id===i&&(!i||c.min>curriculum[i-1].min)))
- assert.equal(academyLinks[0].route,'roadmap');assert.equal(academyActive('curriculum'),'roadmap');assert.equal(academyActive('theory'),'roadmap')
+ assert.equal(academyLinks[0].route,'learn');assert.equal(academyActive('curriculum'),'learn');assert.equal(academyActive('theory'),'learn')
 })
 test('Guided path moves through lessons, theory, clean practice, spaced review and exam',()=>{
  const s=empty(),c=curriculum[0]
@@ -55,4 +55,26 @@ test('Legacy exam progress survives upgrade without skipping missing earlier exa
  s.exams.push({band:1,passed:true});assert.equal(learningPath(s).stage.course.id,3)
  s.exams=curriculum.map(c=>({band:c.id,passed:true}))
  const all=learningPath(s);assert.equal(all.complete,true);assert.equal(all.completed,7);assert.equal(all.next.href,'#camp')
+})
+
+test('Single education entry gives a clear explanation and one ordered action; other modules remain available',()=>{
+ const p=learningPath(empty())
+ assert.equal(p.next.label,'İlk derse başla')
+ assert.match(p.next.detail,/L şeklini/)
+ assert.equal(p.next.guidedHref,p.next.href)
+ const fromLesson=learningPath(empty(),basics)
+ assert.equal(fromLesson.next.guidedHref,'#step:film:4')
+ assert.equal(guidedHref('#theory:0'),'#step:theory:0')
+ assert.equal(guidedHref('#real:abc'),'#step:real:abc')
+ assert.equal(guidedHref('#exam:1'),'#step:exam:1')
+ assert.equal(guidedHref('play.html?bot=1'),'play.html?bot=1')
+ assert.equal(guidedHref('#camp'),'#camp')
+ // Regression: legacy educational URL and direct no-hash entry both open
+ // the one-action home rather than the catalogue (only library is a catalogue).
+ const ui=readFileSync('academy-v19/coach6-app.mjs','utf8')
+ assert.match(ui,/page==='home'\|\|page==='learn'\)learningHome\(\)/)
+ assert.match(ui,/page==='library'\)learn10\(\)/)
+ assert.match(ui,/function nextGuided\(\)\{const href=roadmapModel\(\).next.guidedHref/)
+ const basic=readFileSync('academy-v19/app.js','utf8')
+ assert.match(basic,/back.href=clean\?'coach6.html#next':'coach6.html#learn'/)
 })

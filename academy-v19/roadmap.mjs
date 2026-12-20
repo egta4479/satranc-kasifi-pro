@@ -3,9 +3,23 @@
 import {curriculum} from './coach6-data.mjs'
 import {readiness} from './coach6-store.mjs'
 export const FOUNDATION=[
- ['At','moves-1'],['Fil','moves-2'],['Kale','moves-3'],['Vezir','moves-4'],['Piyon','moves-5'],['Şah','moves-6'],
- ['Taş kazanma','capture'],['Şahı koruma','defend'],['Piyon terfisi','promotion'],['Rok','castle'],['Geçerken alma','enpassant'],['Tek hamlede mat','mate'],['Patı önleme','stalemate']
-].map(([label,id])=>({label,id,exact:id.startsWith('moves-'),href:'basics.html?'+(id.startsWith('moves-')?'puzzle=':'focus=')+id+'&road=1'}))
+ ['At','moves-1','At, iki kare bir yönde ve bir kare yana ilerler. L şeklini çizer ve taşların üzerinden atlayabilir.'],
+ ['Fil','moves-2','Fil çapraz ilerler; yolu açık olduğu sürece istediği kadar kare gidebilir.'],
+ ['Kale','moves-3','Kale düz ilerler: yatay ya da dikey. Başka taşların üzerinden atlayamaz.'],
+ ['Vezir','moves-4','Vezir hem düz hem çapraz ilerler. Yolu açık olduğu sürece istediği kadar kare gidebilir.'],
+ ['Piyon','moves-5','Piyon düz ileri gider, rakip taşı bir kare çaprazından alır. İlk hamlesinde yolu açıksa iki kare ilerleyebilir.'],
+ ['Şah','moves-6','Şah her yöne bir kare gidebilir, ancak rakibin tehdit ettiği kareye gidemez.'],
+ ['Taş kazanma','capture','Rakibin taşını alabileceğin kareye git. Önce kendi taşının güvende olup olmadığını kontrol et.'],
+ ['Şahı koruma','defend','Şahın tehdit altındaysa tehdidi kaldırmalısın: güvenli kareye kaç, saldıran taşı al veya araya taş koy.'],
+ ['Piyon terfisi','promotion','Piyon son sıraya ulaşınca vezir, kale, fil veya at olur.'],
+ ['Rok','castle','Şah ve kale daha önce oynamamışsa, aralarında taş yoksa ve şah tehdit altında değilse rok yapılabilir. Şah kale yönünde iki kare gider; tehdit edilen kareden geçemez veya orada duramaz.'],
+ ['Geçerken alma','enpassant','Rakip piyon ilk hamlesinde iki kare gidip senin piyonunun yanında durursa, onu sanki bir kare gitmiş gibi yalnızca hemen sonraki hamlede alabilirsin.'],
+ ['Tek hamlede mat','mate','Rakip şahı tehdit et. Rakibin tehdidi engelleyecek hiçbir yasal hamlesi kalmazsa mat olur.'],
+ ['Patı önleme','stalemate','Şah tehdit altında değilken oyuncunun hiçbir yasal hamlesi yoksa oyun berabere biter. Kazanırken rakibine kaçış karesi bırakmayı unutma.']
+].map(([label,id,concept])=>({label,id,concept,exact:id.startsWith('moves-'),href:'basics.html?'+(id.startsWith('moves-')?'puzzle=':'focus=')+id+'&road=1'}))
+// Only wrap lesson targets that are part of the measured sequence. Free
+// exercises and waiting-day activities stay in their ordinary modes.
+export const guidedHref=href=>/^#(?:film|theory|guided|real|exam):.+$/.test(href)?'#step:'+href.slice(1):href
 export const ROADMAP=[
  {title:'Tahtayla tanış',outcome:'Taşları doğru hareket ettir, şahını koru ve özel kuralları öğren.',practice:'Tahtayı kurmayı, kare adlarını ve taşları tanı. Her alıştırmayı yardım almadan yap.'},
  {title:'İlk maçımı oynuyorum',outcome:'Açılışta merkez, taş gelişimi ve şah güvenliğini sağla; tek hamlede matı bul.',films:[4,5,6,11,12],practice:'İlk gerçek maçını bilgisayara karşı süresiz oyna.',apply:'play.html?bot=1'},
@@ -48,7 +62,7 @@ export function learningPath(state,events=[],now=Date.now(),available=null){
  if(!stage)next={title:'Yolunu tamamladın!',label:'Turnuva hazırlığını sürdür',href:'#camp',detail:'Öğrenmeye, maçlarını analiz etmeye ve tekrar yapmaya devam et.'}
  else if(index===0){
   const t=base.solved.find(x=>!x.done)
-  next={title:t.label,label:'Alıştırmaya başla',href:t.href,detail:'Taşı doğru kareye götür ve ipucu kullanmadan çöz.'}
+  next={title:t.label+' '+(t.exact?'nasıl hareket eder?':'· Temel kural'),label:base.count===0?'İlk derse başla':'Sıradaki derse başla',href:t.href,detail:t.concept,part:base.count+1,total:FOUNDATION.length}
  }else{
   const {course:c,status:r,lessons,repeat}=stage
   const l=lessons.find(x=>!x.done)
@@ -60,5 +74,5 @@ export function learningPath(state,events=[],now=Date.now(),available=null){
     :{title:'Biraz zaman geçmesi gerekiyor',label:'Serbest uygulama yap',href:stage.apply,detail:'En az 24 saat sonra iki eski konumu yeniden çöz. Bu sırada yeni çalışmalar yapabilirsin.',at:repeat.next?.at}
   }else next={title:'Seviye sınavına hazırsın',label:'Sınava başla',href:'#exam:'+c.id,detail:'5 ayrı sınav konumunun en az 4’ünü doğru çöz.'}
  }
- return {stages,index,stage,next,complete:index===-1,completed:index===-1?stages.length:index}
+ return {stages,index,stage,next:{...next,guidedHref:guidedHref(next.href)},complete:index===-1,completed:index===-1?stages.length:index}
 }

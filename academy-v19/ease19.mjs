@@ -2,9 +2,9 @@ export const normalize19=s=>s.toLocaleLowerCase('tr').replaceAll('ı','i').norma
 export const matches19=(label,term)=>normalize19(term).split(/\s+/).every(word=>normalize19(label).includes(word))
 export function section19(url){
  const key=url.split(':')[0]
- if(['films','curriculum','basics.html','stories','academy.html','mastery.html'].includes(key))return 'Dersler'
- if(['mylesson','predict','insights','review','room'].includes(key))return 'Maçlar'
- if(['progress','errors','adaptive'].includes(key))return 'Tekrar'
+ if(['films','learn','roadmap','curriculum','basics.html','stories','academy.html','mastery.html'].includes(key))return 'Dersler'
+ if(['mylesson','predict','insights','review','room','camp'].includes(key))return 'Maçlar'
+ if(['progress','errors','adaptive','daily'].includes(key))return 'Tekrar'
  return 'Alıştırmalar'
 }
 export function cell19(i,k){
