@@ -73,8 +73,8 @@ test('Single education entry gives a clear explanation and one ordered action; o
  // the one-action home rather than the catalogue (only library is a catalogue).
  const ui=readFileSync('academy-v19/coach6-app.mjs','utf8')
  assert.match(ui,/page==='home'\|\|page==='learn'\)learningHome\(\)/)
- assert.match(ui,/page==='library'\)learn10\(\)/)
+ assert.match(ui,/page==='library'\)learn10\(param\)/)
  assert.match(ui,/function nextGuided\(\)\{const href=roadmapModel\(\).next.guidedHref/)
  const basic=readFileSync('academy-v19/app.js','utf8')
- assert.match(basic,/back.href=clean\?'coach6.html#next':'coach6.html#learn'/)
+ assert.match(basic,/back.href=clean&&!libraryBasic\?'coach6.html#next':basicReturn/)
 })

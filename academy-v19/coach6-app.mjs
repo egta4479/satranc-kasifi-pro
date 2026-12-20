@@ -1,3 +1,4 @@
+import {libraryPage,libraryChildPath,libraryParentForRoute,filmLibraryPath,searchLibrary,pageSize} from './library-index.mjs'
 import {learningPath,FOUNDATION} from './roadmap.mjs'
 import {academyActive,isProgress} from '/shell.mjs'
 import {valid19,matches19,section19,cell19} from './ease19.mjs'
@@ -179,7 +180,7 @@ function roadmap(){
   }
   map.append(li)
  })
- add(V,map,add(card('Kendi hızında ilerle','Dersleri serbestçe açabilirsin. Bu yol sana bir sıra önerir; seviye sınavları için gereken ölçütler ayrı olarak korunur. Bir aşamayı tamamlamak resmî bir satranç derecesi anlamına gelmez.'),row(go('Günlük antrenman','daily'),go('Tüm dersler','films'),go('12 aylık plan','year'))))
+ add(V,map,add(card('Kendi hızında ilerle','Dersleri serbestçe açabilirsin. Bu yol sana bir sıra önerir; seviye sınavları için gereken ölçütler ayrı olarak korunur. Bir aşamayı tamamlamak resmî bir satranç derecesi anlamına gelmez.'),row(go('Günlük antrenman','daily'),go('Ders kütüphanesi','library'),go('12 aylık plan','year'))))
 }
 function theory(id){const c=curriculum[id]||curriculum[0];intro(c.name+' · Teori','3 soru. Her cevap sonrasında açıklama gösterilir. Sınav için en az 2 doğru gerekir.');const panel=card(),started=Date.now();let i=0,score=0;V.append(panel);function draw(){panel.replaceChildren();if(i===3){change(s=>{const old=s.theory[c.id];if(!old||old.score<=score)s.theory[c.id]={score,ts:Date.now()}});add(panel,h(score+'/3 doğru'),txt(score>=2?'Teori hedefini tamamladın.':'Derslerini tekrar et, sonra yeniden dene.'),(guidedMode?row(score>=2?continueLearning():btn('Testi yeniden dene',theoryReset,'btn primary'),go('Eğitimime dön','learn')):row(go('Eğitimime dön','learn',true),go('Pratik yap','real:band-'+c.id),btn('Tekrar',()=>theoryReset()))));return}const q=c.quiz[i],fb=$('div','feedback');fb.hidden=true;add(panel,$('div','coach6-kicker','Soru '+(i+1)+' / 3'),h(q.text),btn('Soruyu dinle',()=>narrate(q.text)));let buttons=q.answers.map((a,j)=>btn(a,()=>{if(j===q.correct)score++;buttons.forEach((b,k)=>{b.disabled=true;if(k===q.correct)b.classList.add('correct');else if(j===k)b.classList.add('wrong')});result(fb,(j===q.correct?'Doğru! ':'Bir daha düşün. ')+q.explain,j===q.correct?'good':'bad');panel.append(btn('Açıklamayı dinle',()=>narrate(q.explain)),btn(i===2?'Sonucu gör':'Sonraki soru',()=>{i++;draw()},'btn primary'))},'answer'));add(panel,...buttons,fb)}function theoryReset(){V.replaceChildren();theory(id)}draw()}
 function puzzle(id,exam=null,auto=false,after=null,resume=null){const p=typeof id==='object'?id:byId.get(id);if(!exam&&p&&S.read('sk-measure12',{})?.sets?.flat().includes(p.id))return puzzle(pickPuzzle(p.band,'all',false,p.id),null,auto,after);if(!p||(!exam&&p.exam)){intro('Konum bulunamadı','Sınav konumları normal antrenmanda açılmaz.');V.append(go('Alıştırmalara dön','real',true));return}const g=new Chess(p.fen),start=Date.now(),layout=$('div','game-layout'),side=card(),fb=$('div','feedback'),moves=$('p','coach6-move-log'),controls=$('div','row coach6-controls'),info=$('div');let i=0,miss=0,hints=0,done=false;const solver=g.turn();const board=boardUI(g,handle,{last:p.last,orientation:solver});
@@ -300,7 +301,7 @@ function opening(param,personal=''){V.append(go('Maçlarıma göre öner','insig
  function drill(remaining,player){if(!remaining.length)return;V.replaceChildren();intro(family,'Seçilen '+remaining.length+' dal · '+tur(player)+' ile çalış');const game=new Chess(),startTime=Date.now(),panel=card('Repertuvar hamlesi'),fb=$('div','feedback'),status=$('p','muted'),log=$('p','coach6-move-log'),controls=$('div','row'),board=boardUI(game,handle,{orientation:player});let i=0,miss=0,assist=0,done=false;const layout=add($('div','game-layout'),board.shell,add(panel,status,log,fb,controls));V.append(layout);add(controls,btn('Repertuvar ipucu',()=>{if(done)return;assist++;const moves=next();result(fb,'Seçili devamlar: '+moves.map(m=>san(game.fen(),m)).join(' · '),'bad');board.hint(moves[0]?.slice(0,2)||'')}),go('Dalları değiştir','repertoire:'+encodeURIComponent(family)));function next(){return [...new Set(remaining.map(r=>r.moves[i]).filter(Boolean))]}function step(m){play(game,m);remaining=remaining.filter(r=>r.moves[i]===m);i++;board.last(m);log.textContent=game.history().join(' ')}function update(){status.textContent=remaining.length+' uyumlu dal · '+i+' yarım hamle';if(!next().length){done=true;board.lock();const r=remaining[0];record('opening',r.id,miss===0&&assist===0,{group:'opening',started:startTime,label:r.name,type:'opening6'});result(fb,(miss===0&&assist===0?'Yardımsız tamamlandı. ':'Varyant tamamlandı. Tekrar çalış. ')+r.name+' · '+r.plan,miss||assist?'bad':'good');controls.replaceChildren(go('Tekrar repertuvar','repertoire:'+encodeURIComponent(family),true));return}if(game.turn()!==player){step(choose(next()));update()}else result(fb,'Repertuvarındaki bir sonraki hamleyi seç.')}function handle(m){if(done)return;if(!next().includes(m)){miss++;board.draw();result(fb,'Bu hamle seçtiğin repertuvarın dışında. Satranç açısından yanlış olması gerekmez.','bad');return}step(m);update()}update()}
 }
 function dashboard(){intro('Gelişim ve tekrar','Yalnızca gerçekten tamamladığın çalışmalara dayalı ilerleme. Bu ölçümler resmî satranç derecesi değildir.');const s=getState(),a=s.attempts.filter(x=>!x.exam&&!['strategy','archive8','predict15'].includes(x.kind)&&!s.errors.some(e=>e.demo&&e.id===x.id)),d=due(),g=groupStats(),games=s.diagnoses.filter(x=>!x.demo);add(V,add($('div','topstats'),stat(a.length,'Tamamlanan deneme'),stat(a.length?Math.round(a.filter(x=>x.ok).length/a.length*100)+'%':'—','Yardımsız başarı'),stat(s.exams.filter(e=>e.passed).map(e=>e.band).filter((v,i,l)=>l.indexOf(v)===i).length+'/6','Geçilen seviye'),stat(games.length,'Kendi maç taraması')));const summary=$('div','coach6-summary'),topics=card('Konu bazında başarı','En az 3 denemeden sonra zayıf konu önerisi oluşur.'),repeat=card('Bugünkü aralıklı tekrar',d.length?d.length+' kart hazır.':'Bugün bekleyen yeni tekrar kartı yok.');for(const x of g){const pct=Math.round(x.ok/x.n*100);add(topics,txt(groups[x.k]+' · '+x.ok+'/'+x.n+' (%'+pct+')'),progress(pct))}if(!g.length)topics.append(txt('Henüz gerçek maç çözüm kaydı yok.','muted'));for(const r of d.slice(0,20))repeat.append(add($('div','review-row'),$('span','',r.label||r.id),go('Çöz',reviewRoute(r))));for(const e of s.errors.filter(e=>!a.some(x=>x.kind==='error'&&x.id===e.id)).slice(0,10))repeat.append(add($('div','review-row'),$('span','',e.theme+' · Yeni hata'),go('Çöz','errors:'+e.id)));add(summary,topics,repeat);V.append(summary);const level=card('Seviye yeterlilikleri');for(const c of curriculum){const t=readiness(s,c);level.append(add($('div','review-row'),add($('div'),h(c.name,3),txt('Temiz farklı konum: '+t.correct+'/'+c.min+' · '+(t.accuracy===null?'Henüz veri yok':'%'+t.accuracy+' doğru'),'small muted')),go(t.passed?'Geçildi':'Hedefleri gör','curriculum')))}V.append(add($('div','section'),level));const backup=card('İlerlemeyi yedekle','Antrenör kayıtları oturum hesabına otomatik eşitlenir. Eski akademi, maç kayıtları ve aralıklı tekrar tarihleri için ayrıca Ustalık 5.0 yedeğini kullan.');const file=$('input');file.type='file';file.accept='.json';file.hidden=true;const feedback=$('div','feedback');feedback.hidden=true;file.onchange=async()=>{try{const data=JSON.parse(await file.files[0].text());if(data.format!=='satranc-kasifi-v6')throw Error('Geçersiz yedek');mergeV6(data.data);result(feedback,'Yedek birleştirildi. Sayfayı yenileyerek sonuçları gör.','good')}catch(e){result(feedback,'Yedek yüklenemedi: '+e.message,'bad')}};add(backup,row(btn('Antrenör JSON yedeği indir',()=>{const blob=new Blob([JSON.stringify({format:'satranc-kasifi-v6',data:getState()},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=$('a');a.href=url;a.download='satranc-kasifi-6-yedek.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)},'btn primary'),btn('Antrenör JSON yedeği yükle',()=>file.click()),link('Önceki akademi','mastery.html')),file,feedback);V.append(add($('div','section'),backup))}
-function render(){clearInterval(visionTimer);quiet();token++;if(activeEngine){activeEngine.close();activeEngine=null}V.replaceChildren();let [page,...tail]=(location.hash.slice(1)||'learn').split(':'),param;try{param=decodeURIComponent(tail.join(':'))}catch{param=''}guidedMode=page==='step';if(guidedMode){[page,...tail]=param.split(':');param=tail.join(':');if(!['film','theory','guided','real','exam'].includes(page)){route('learn');return}}nav10(page);if(guidedMode){document.querySelector('#tabs kasif-academy-nav')?.setAttribute('active','learn')}document.body.classList.toggle('guided-study',guidedMode);window.scrollTo(0,0);try{if(page==='next'){nextGuided();return}else if(['vault','sync','studio','offline'].includes(page)&&window.proTraining)proAccountArea(page);else if(page==='continue19')continue19();else if(page==='vault')vault18();else if(page==='weekly')weekly18();else if(page==='depth')depth18(param);else if(page==='stories')stories18();else if(page==='tale'&&/^\d$/.test(param)&&tales[param])movie12(tales[param][0],+param);else if(page==='mylesson')myLesson17(param);else if(page==='think')think16();else if(page==='plans16')plan16(param);else if(page==='mind')mind16();else if(page==='tracking')track16();else if(page==='device')device16();else if(page==='predict')predict15(param);else if(page==='transfer')transfer15();else if(page==='recover')recover15(param);else if(page==='profiles')profiles14();else if(page==='studio')studio14(V);else if(page==='pace')coach14();else if(page==='break14')break14();else if(page==='focus14')drill14();else if(page==='film')movie12(+param,-1,guidedResume(page,param));else if(page==='films')library12(param);else if(page==='listen')listen13(param);else if(page==='trends')trends13();else if(page==='measure')measure12(param==='run');else if(page==='validate')validation12();else if(page==='offline')offline12();else if(page==='adventure')adventure11(param===''?undefined:+param);else if(page==='quest')quest11(param);else if(page==='boss'||page==='duel')finishBoard11(param,page==='boss');else if(page==='insights')insights11().catch(()=>{if(location.hash==='#insights')V.append(txt('Kayıtları okuyamadım. Maç günlüğünü kontrol et.'))});else if(page==='personal')opening(param.slice(2),param[0]==='b'?'b':'w');else if(page==='home'||page==='learn')learningHome();else if(page==='daily')today10();else if(page==='library')learn10();else if(page==='camp')camp10();else if(page==='parent')parent10();else if(page==='year')year10();else if(page==='skills')skills10();else if(page==='skill')skill10(param);else if(page==='audit')audit9(param);else if(page==='deviation')deviation(param);else if(page==='calm')calm8();else if(page==='adaptive')adaptive8();else if(page==='vision')vision8();else if(page==='room')room8(Math.max(0,Math.min(199,+param||0)));else if(page==='badges')badges8();else if(page==='week')week();else if(page==='strategy')strategy(+param||0);else if(page==='tournament')tournament();else if(page==='report')report([7,30,90].includes(+param)?+param:30);else if(page==='sync')cloud();else if(page==='roadmap'||page==='curriculum')roadmap();else if(page==='guided'){filters.group='all';filters.master=false;const v=guidedResume(page,param);if(v)puzzle(byId.get(v.id),null,false,null,v);else real('band-'+param);}else if(page==='theory')theory(+param);else if(page==='exam')exam(+param);else if(page==='real'){const v=guidedResume(page,param);if(v)puzzle(byId.get(v.id),null,false,null,v);else real(param);}else if(page==='review')review();else if(page==='errors')errors(param);else if(page==='compare')compare(byId.get(param));else if(page==='finals')finals(param);else if(page==='repertoire')opening(param);else if(page==='progress')dashboard();else home()}catch(e){console.error(e);V.replaceChildren(h('Bir sorun oluştu',1),txt(e.message),go('Antrenöre dön','home',true))}}
+function render(){clearInterval(visionTimer);quiet();token++;if(activeEngine){activeEngine.close();activeEngine=null}V.replaceChildren();let [page,...tail]=(location.hash.slice(1)||'learn').split(':'),param;try{param=decodeURIComponent(tail.join(':'))}catch{param=''}guidedMode=page==='step';if(guidedMode){[page,...tail]=param.split(':');param=tail.join(':');if(!['film','theory','guided','real','exam'].includes(page)){route('learn');return}}nav10(page);if(guidedMode){document.querySelector('#tabs kasif-academy-nav')?.setAttribute('active','learn')}document.body.classList.toggle('guided-study',guidedMode);window.scrollTo(0,0);try{if(page==='next'){nextGuided();return}else if(['vault','sync','studio','offline'].includes(page)&&window.proTraining)proAccountArea(page);else if(page==='continue19')continue19();else if(page==='vault')vault18();else if(page==='weekly')weekly18();else if(page==='depth')depth18(param);else if(page==='stories')stories18();else if(page==='tale'&&/^\d$/.test(param)&&tales[param])movie12(tales[param][0],+param);else if(page==='mylesson')myLesson17(param);else if(page==='think')think16();else if(page==='plans16')plan16(param);else if(page==='mind')mind16();else if(page==='tracking')track16();else if(page==='device')device16();else if(page==='predict')predict15(param);else if(page==='transfer')transfer15();else if(page==='recover')recover15(param);else if(page==='profiles')profiles14();else if(page==='studio')studio14(V);else if(page==='pace')coach14();else if(page==='break14')break14();else if(page==='focus14')drill14();else if(page==='film')movie12(+param,-1,guidedResume(page,param));else if(page==='films')library12(param);else if(page==='listen')listen13(param);else if(page==='trends')trends13();else if(page==='measure')measure12(param==='run');else if(page==='validate')validation12();else if(page==='offline')offline12();else if(page==='adventure')adventure11(param===''?undefined:+param);else if(page==='quest')quest11(param);else if(page==='boss'||page==='duel')finishBoard11(param,page==='boss');else if(page==='insights')insights11().catch(()=>{if(location.hash==='#insights')V.append(txt('Kayıtları okuyamadım. Maç günlüğünü kontrol et.'))});else if(page==='personal')opening(param.slice(2),param[0]==='b'?'b':'w');else if(page==='home'||page==='learn')learningHome();else if(page==='daily')today10();else if(page==='library')learn10(param);else if(page==='camp')camp10();else if(page==='parent')parent10();else if(page==='year')year10();else if(page==='skills')skills10();else if(page==='skill')skill10(param);else if(page==='audit')audit9(param);else if(page==='deviation')deviation(param);else if(page==='calm')calm8();else if(page==='adaptive')adaptive8();else if(page==='vision')vision8();else if(page==='room')room8(Math.max(0,Math.min(199,+param||0)));else if(page==='badges')badges8();else if(page==='week')week();else if(page==='strategy')strategy(+param||0);else if(page==='tournament')tournament();else if(page==='report')report([7,30,90].includes(+param)?+param:30);else if(page==='sync')cloud();else if(page==='roadmap'||page==='curriculum')roadmap();else if(page==='guided'){filters.group='all';filters.master=false;const v=guidedResume(page,param);if(v)puzzle(byId.get(v.id),null,false,null,v);else real('band-'+param);}else if(page==='theory')theory(+param);else if(page==='exam')exam(+param);else if(page==='real'){const v=guidedResume(page,param);if(v)puzzle(byId.get(v.id),null,false,null,v);else real(param);}else if(page==='review')review();else if(page==='errors')errors(param);else if(page==='compare')compare(byId.get(param));else if(page==='finals')finals(param);else if(page==='repertoire')opening(param);else if(page==='progress')dashboard();else home()}catch(e){console.error(e);V.replaceChildren(h('Bir sorun oluştu',1),txt(e.message),go('Antrenöre dön','home',true))}}
 window.addEventListener('hashchange',render);
 
 function strategy(index=0){
@@ -803,12 +804,78 @@ function today10(){
  V.querySelector('.list10').append(a)
  }
 }
-function learn10(){
- intro('Ders kütüphanesi','Serbestçe konu seç. Sıfırdan öğrenmek için Eğitimim bölümüne dön.')
- add(V,add($('div','library-guide'),txt('Nereden başlayacağını bilmiyor musun?'),go('Eğitime dön','learn',true)))
- hub10('','',[
- ['Günlük antrenman','daily','Günlük hedefler ve öneriler','star'],['Satranç macerası','adventure','36 ada ve bölüm sonu rakipleri','flag'],['Turnuva hazırlığı','camp','Süreli maç ve kamp','cup'],
- ['Zihin tahtası','depth','Taşları oynatmadan hesapla','eye'],['Kıvılcım ve altı deniz','stories','Altı animasyonlu öykü','flag'],['Maçımdan dersler','mylesson','Kaçırdığın fırsatı iki farklı yoldan incele','target'],['Hamleden önce','think','Dört soru, bir hamle','eye'],['Rakibe göre plan kur','plans16','12 plan · 4 veya 8 hamle','target'],['Rakip ne oynadı?','predict','Kendi maçından veya ustalardan tahmin yap','eye'],['Sesli satranç dersleri','films','İzle, dinle ve tahtada dene','learn'],['Ustalardan mat dersleri','films:usta','Altı maçın son beş hamlesi','cup'],['Sesli sorular','films:konu','57 konu ve açıklamalı yanıt','eye'],['Oyun tarzım ve açılışlarım','insights','Maçlarımdan öneriler','map'],['Konu alıştırmaları','academy.html','Ek konular ve alıştırmalar','learn'],['Bana özel','adaptive','Seviyene göre yeni bir soru','bolt'],['Temel kuralları tekrar et','basics.html','Bağımsız alıştırmalar'],['Taktikler','real','Konuyu ve zorluğu seç','target'],['Hafıza oyunu','vision','Taşları aklında tut','eye'],['Plan atölyesi','strategy','Bir planı birkaç hamle izle','flag'],['Oyun sonları','finals','440 başlangıç konumu','play'],['Açılışlar','repertoire','Bir açılış dizisini öğren'],['Sürpriz hamle','deviation','Rakip farklı oynarsa ne yaparsın?','bolt'],['Ustalardan öğren','room','200 karar anı','cup'],['Hata kartları','errors','Kendi oyunlarından tekrar','target'],['Ustalık çalışmaları','mastery.html','Strateji, hesaplama ve dersler'],['Maç analizi','review','Bir maçı adım adım incele','map'],['Tekrar zamanı','progress',due().length+' kart hazır','clock'],['Tüm araçlar','tools','Detaylı antrenman seçenekleri']])
+function libraryHref(to){return to.includes('.html')?to:'#'+to}
+function libraryReturn(to){const parent=libraryParentForRoute(to);return parent?'library:'+parent:'library'}
+function libraryNext(to){
+ const page=libraryPage(libraryParentForRoute(to))
+ const at=page?.children.findIndex(x=>x.to===to)??-1
+ const next=at>=0?page.children[at+1]:null
+ return next?.to||null
+}
+function libraryItem(item,path,searchResult=false){
+ const isFolder=Array.isArray(item.children),to=isFolder?'library:'+libraryChildPath(path,item):item.to
+ const a=link('',libraryHref(to),'library-item'+(isFolder?' library-folder':''))
+ const glyph=$('span','library-icon');glyph.innerHTML=icon10(item.icon||'learn')
+ const arrow=$('span','library-arrow');arrow.innerHTML=icon10('next')
+ const main=add($('span','library-item-main'),$('strong','',item.title),$('small','',item.description))
+ if(searchResult&&item.trail?.length)main.append($('small','library-trail',item.trail.join(' / ')))
+ if(item.type==='film'||item.type==='question'){
+  const record=S.get()[item.type==='film'?'film:'+item.film:'lesson:'+item.question]
+  if(record?.ok)main.append($('small','library-done',record.due<=Date.now()?'Tekrar zamanı':'✓ Tamamlandı'))
+ }
+ return add(a,glyph,main,arrow)
+}
+function libraryPagination(host,items,path,searchResult=false){
+ const grid=$('div','library-grid'),nav=$('div','library-pager');let page=0
+ const total=Math.ceil(items.length/pageSize)
+ function draw(){
+  grid.replaceChildren(...items.slice(page*pageSize,(page+1)*pageSize).map(x=>libraryItem(x,path,searchResult)))
+  nav.replaceChildren()
+  if(total>1){
+   const start=page*pageSize+1,end=Math.min((page+1)*pageSize,items.length)
+   const prev=btn('Önceki',()=>{page--;draw();grid.scrollIntoView({block:'nearest'})})
+   const next=btn('Sonraki',()=>{page++;draw();grid.scrollIntoView({block:'nearest'})})
+   prev.disabled=page===0;next.disabled=page===total-1
+   const count=$('span','',start+'–'+end+' / '+items.length)
+   count.setAttribute('role','status')
+   add(nav,prev,count,next)
+  }
+ }
+ add(host,grid,nav);draw()
+}
+function librarySearch(){
+ intro('Ders ara','Bir dersin, açılışın ya da taktiğin adını yaz.')
+ const input=$('input','library-search'),results=$('section','library-results'),status=$('p','library-search-status')
+ input.type='search';input.placeholder='Örn. rok, çatal, Sicilya';input.setAttribute('aria-label','Ders ara')
+ status.setAttribute('role','status')
+ const draw=()=>{
+  const q=input.value.trim();results.replaceChildren()
+  if(!q){status.textContent='Ders veya konu adı yaz.';return}
+  const items=searchLibrary(q)
+  status.textContent=items.length?items.length+' sonuç':'Sonuç bulunamadı. Daha kısa bir sözcük dene.'
+  if(items.length)libraryPagination(results,items,'',true)
+ }
+ input.addEventListener('input',draw)
+ add(V,link('‹ Kütüphaneye dön','#library','library-back'),input,status,results)
+ draw()
+}
+function learn10(param=''){
+ if(param==='ara')return librarySearch()
+ const page=libraryPage(param)
+ if(!page){intro('Bu konu bulunamadı','Ders kütüphanesine dönerek bir konu seçebilirsin.');V.append(go('Kütüphaneye dön','library',true));return}
+ const head=$('div','library-page-head'),text=add($('div'),h(page.title,1),txt(page.description,'muted'))
+ if(param){
+  const parent=libraryPage(page.parent)
+  V.append(link('‹ '+(page.parent?parent.title:'Kütüphaneye dön'),'#library'+(page.parent?':'+page.parent:''),'library-back'))
+ }
+ add(head,text,link('Ders ara','#library:ara','btn library-search-link'))
+ V.append(head)
+ if(page.children.every(x=>Array.isArray(x.children))||page.children.length<=pageSize){
+  const grid=$('div','library-grid'+(!param?' library-root-grid':''))
+  page.children.forEach(item=>grid.append(libraryItem(item,page.path)))
+  V.append(grid)
+ }else libraryPagination(V,page.children,page.path)
+ if(!param)V.append(add($('div','library-start-note'),txt('Satranç öğrenmeye yeni mi başlıyorsun?'),link('Eğitimime git','#learn','btn primary')))
 }
 function parent10(){
  hub10('Çalışma ayarları ve raporlar','Hedefini, çalışma kayıtlarını ve gelişim raporlarını yönet.',[
@@ -1069,35 +1136,14 @@ function listen13(param){
  fb.textContent=j===l.correct?'Doğru bildin!':'Doğru yanıt · '+l.answers[l.correct]
  fb.setAttribute('role','status')
  q.classList.remove('caption12')
- add(answer,$('p','caption12',l.explanation),btn('Açıklamayı dinle',()=>narrate(l.explanation)),go(i+1<lessons.length?'Sıradaki konu':'Konulara dön',i+1<lessons.length?'listen:'+lessons[i+1].id:'films:konu',true))
+ add(answer,$('p','caption12',l.explanation),btn('Açıklamayı dinle',()=>narrate(l.explanation)),go(libraryNext('listen:'+l.id)?'Sıradaki soru':'Konu listesine dön',libraryNext('listen:'+l.id)||libraryReturn('listen:'+l.id),true))
  narrate(l.explanation)
  },'answer'))
- add(panel,q,btn('Soruyu dinle',()=>narrate(l.question),'btn primary'),...choices,fb,answer,go('Konu listesi','films:konu'))
- add(V,field('Konu seç',sel(lessons.map(x=>[x.id,x.name]),l.id,v=>route('listen:'+v))),add(layout,panel))
+ add(panel,q,btn('Soruyu dinle',()=>narrate(l.question),'btn primary'),...choices,fb,answer,go('Konu listesi',libraryReturn('listen:'+l.id)))
+ add(V,add(layout,panel))
 }
-function library12(param){
- intro('Sesli dersler','103 animasyonlu ders ve 57 soru. Önce dinle, sonra tahtada dene.')
- const grid=$('div','grid10'),saved=S.get(),menu=$('div','switch13'),search=$('input'),info=$('p','muted')
- const categories=[['','Tümü'],['temel','İlk adımlar'],['acilis','Açılış'],['taktik','Taktik'],['usta','Usta oyunları'],['konu','Sesli sorular']]
- for(const [key,title] of categories){
- const a=go(title,key?'films:'+key:'films',key===param);a.setAttribute('aria-pressed',String(key===param));menu.append(a)
- }
- search.type='search';search.placeholder='Ders ara';search.setAttribute('aria-label','Ders ara')
- const items=[...films.map(([name],i)=>({name,i,key:i<12?'temel':i<37?'acilis':i<97?'taktik':'usta'})),...lessons.map((l,i)=>({name:l.name,i,key:'konu'}))]
- function draw(){
- grid.replaceChildren()
- for(const {name,i,key} of items){
- if(param&&key!==param||!name.toLocaleLowerCase('tr').includes(search.value.trim().toLocaleLowerCase('tr')))continue
- const theory=key==='konu',a=link('',theory?'#listen:'+lessons[i].id:'#film:'+i,'item10'),r=theory?saved['lesson:'+lessons[i].id]:saved['film:'+i]
- const subtitle=key==='usta'?refs[i-12][1]:categories.find(c=>c[0]===key)[1]
- add(a,$('i','',String(i+1)),add($('span'),$('strong','',name),$('small','',r?r.due<=Date.now()?'Tekrar zamanı':r.ok?'✓ Tamamladın':'Yeniden dene':subtitle)),$('b','','▶'))
- grid.append(a)
- }
- info.textContent=grid.children.length?grid.children.length+' ders':'Aradığın ders bulunamadı. Başka bir sözcük dene.'
- }
- search.oninput=draw;draw()
- add(V,menu,search,info,grid,go('Öğrenme ölçümü','measure'),txt('Türkçe anlatımlar Piper ve DFKI Türkçe sesiyle üretildi.','small muted'),row(outLink('DFKI ses verisi','https://github.com/marytts/dfki-ot-data/'),outLink('Kayıt lisansı · CC BY-NC-SA 4.0','https://creativecommons.org/licenses/by-nc-sa/4.0/')))
-}
+// Old shared links open the corresponding topic instead of a long flat list.
+function library12(param){learn10(filmLibraryPath(param))}
 function movie12(index,story=-1,resume=null){
  const i=Number.isInteger(index)&&films[index]?index:0,[title,fen,line,...script]=films[i],moves=line.split(' '),start=fen==='start'?new Chess().fen():fen,g=new Chess(start),here=token
  const side=i===10?'w':g.turn(),ui=boardUI(g,handle,{orientation:side}),panel=card(),label=$('b','tag'),fb=$('div','caption12'),controls=$('div','controls12'),began=Date.now()
@@ -1118,7 +1164,7 @@ function movie12(index,story=-1,resume=null){
  if(ref?.[0]==='Usta oyunu')panel.append(link('Maçı baştan incele','mastery.html#masters:'+ref[3]))
  if(ref?.[0]==='Açılış')panel.append(link('Açılışı baştan incele','mastery.html#openings:'+ref[3]))
  if(ref?.[0]==='Taktik')panel.append(outLink('Kaynak oyun · Lichess',ref[2]))
- const source=panel.firstElementChild;add(panel,label,fb,controls,guidedMode?null:row(go('Tüm dersler','films'),go('Eğitimim','learn')))
+ const source=panel.firstElementChild;add(panel,label,fb,controls,guidedMode?null:row(go('Konu listesine dön',libraryReturn('film:'+i))))
  if(source&&!tale){if(guidedMode)source.remove();else panel.append(source)}if(tale)add(panel,go('Altı denize dön','stories'),txt('Türkçe ses bulunamazsa aynı hamlenin kayıtlı ders anlatımını duyarsın.','small muted'))
  add(V,add($('div','game-layout'),ui.shell,panel))
  function animate(m){
@@ -1171,7 +1217,8 @@ function movie12(index,story=-1,resume=null){
  return
  }
  if(guidedMode){controls.replaceChildren(help?btn('Yardımsız tekrar dene',practice12,'btn primary'):continueLearning(),go('Eğitimime dön','learn'));return}
- controls.replaceChildren(go('Eğitimime dön','learn',true),go('Günlük öneri',pick14().target),btn('Tekrar oyna',practice12),go(i<films.length-1?'Sonraki ders':'Derslere dön',i<films.length-1?'film:'+(i+1):'films',true))
+ const next=libraryNext('film:'+i),back=libraryReturn('film:'+i)
+ controls.replaceChildren();add(controls,go(next?'Sonraki ders':'Konu listesine dön',next||back,true),btn('Tekrar oyna',practice12),next?go('Konu listesine dön',back):null)
  return
  }
  turn()
