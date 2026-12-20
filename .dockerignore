@@ -1,0 +1,12 @@
+.git
+.env*
+.dev.vars*
+node_modules
+school-data
+school-web
+dist
+.next
+.wrangler
+.sites-runtime
+mobile
+*.sqlite*

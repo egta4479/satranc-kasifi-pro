@@ -1,0 +1,86 @@
+import {useState,useEffect} from 'react'
+import {BookOpen, GraduationCap, Trophy, Brain, Target, ChartNoAxesCombined, Clock, ArrowRight, School, LogOut, Settings, UserRound, Volume2, Compass} from 'lucide-react'
+import {Recovery,Account} from './tools.jsx'
+export const trainingURL = (scope='personal',route='home') => '/learn/'+encodeURIComponent(scope)+'/coach6.html#'+route
+async function post(path,data) {
+  const res=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+  const value=await res.json()
+  if(!res.ok)throw Error(value.error||'İşlem tamamlanamadı.')
+  return value
+}
+function Tile({icon:Icon,title,description,href,action,tone='mint'}) {
+  const body=<><span className={'pro-icon '+tone}><Icon/></span><span className="pro-tile-copy"><strong>{title}</strong><small>{description}</small></span><ArrowRight className="pro-tile-arrow"/></>
+  return href?<a className="pro-tile" href={href}>{body}</a>:<button className="pro-tile" onClick={action}>{body}</button>
+}
+const empty={attempts:0,weekly:0,accuracy:null,levels:0}
+export function ProHome({logged,operator,openSchool,exit}) {
+  const [summary,S]=useState(null),[schools,L]=useState([]),[err,E]=useState(''),[settings,Q]=useState(false),[admin,A]=useState(false)
+  const scope=logged?'personal':'guest'
+  useEffect(()=>{
+    if(!logged)return
+    let active=true
+    Promise.all([post('/api/pro/report',{scope:'personal'}),post('/api/school',{op:'list'})]).then(([a,b])=>{
+      if(active){S(a.summary);L(b.list)}
+    }).catch(e=>active&&E(e.message))
+    return()=>{active=false}
+  },[logged])
+  const stats=summary||empty
+  return <div className="pro-shell">
+    <header className="pro-header"><div className="pro-brand"><img src="/favicon.svg" alt="" /> <span>Satranç Kaşifi <em>Pro</em></span></div>
+      <div className="pro-header-actions">{operator&&<button onClick={()=>A(!admin)} aria-expanded={admin}><School/><span>Platform</span></button>}{logged&&<button onClick={()=>Q(!settings)} aria-expanded={settings}><Settings/> <span>Hesabım</span></button>}<button onClick={exit}><LogOut/><span>{logged?'Çıkış yap':'Giriş yap'}</span></button></div>
+    </header>
+    <main className="pro-content">
+      <div className="pro-heading"><div><span className="pro-overline">{logged?'BİREYSEL AKADEMİ':'MİSAFİR AKADEMİSİ'}</span><h1>Bir sonraki hamleni keşfet.</h1><p>Kendi hızında öğren, ustalaş ve satranç kulübünle birlikte yarış.</p></div><div className="pro-heading-tag"><UserRound/>{logged?'Üye hesabı':'Misafir'}</div></div>
+      {err&&<p role="alert">{err}</p>}
+      {admin&&operator&&<OperatorPanel/>}
+      {settings&&logged&&<section className="pro-account"><h2>Hesap güvenliği</h2><Recovery/><Account/></section>}
+      <div className="pro-hero-grid">
+        <section className="pro-hero"><div className="pro-hero-content"><span className="pro-hero-kicker"><Compass/> KİŞİSEL ANTRENÖR</span><h2>Bugün ne öğrenelim?</h2><p>Seviyene uygun çalışmalar, sesli dersler ve aralıklı tekrarlarla kendi eğitim yolunu izle.</p><a className="pro-start" href={trainingURL(scope)}>Antrenmana başla <ArrowRight/></a></div><div className="pro-chess-art" aria-hidden="true">{Array.from({length:16},(_,i)=><span key={i} className={(i+Math.floor(i/4))%2?'dark':'light'}>{['','','♞','','','♜','','','','','♘','','♖','','',''][i]}</span>)}</div></section>
+        <section className="pro-progress-card"><div className="pro-section-title"><ChartNoAxesCombined/><h2>Gelişimim</h2></div><p>{logged?'Hesabındaki bireysel çalışmalar':'Ücretsiz deneyim. Kalıcı hesap kaydı için üye ol.'}</p><div className="pro-metrics"><div><b>{logged&&summary?stats.attempts:'—'}</b><small>Deneme</small></div><div><b>{logged&&summary?stats.weekly:'—'}</b><small>Son 7 gün</small></div><div><b>{logged&&summary&&stats.accuracy!==null?'%'+stats.accuracy:'—'}</b><small>Yardımsız başarı</small></div><div><b>{logged&&summary?stats.levels+'/6':'—'}</b><small>Geçilen seviye</small></div></div><a href={trainingURL(scope,'skills')} className="pro-text-link">Beceri haritamı aç <ArrowRight/></a></section>
+      </div>
+      <div className="pro-section-title"><BookOpen/><h2>Akademi</h2></div>
+      <div className="pro-tiles">
+        <Tile icon={Volume2} title="Sesli dersler" description="103 animasyonlu eğitim" href={trainingURL(scope,'films')} tone="mint"/>
+        <Tile icon={Target} title="Taktik antrenmanı" description="6.000 gerçek oyun bulmacası" href={trainingURL(scope,'real')} tone="amber"/>
+        <Tile icon={Brain} title="Kişisel gelişim" description="Altı seviye, tekrarlar ve sınavlar" href={trainingURL(scope,'curriculum')} tone="violet"/>
+        <Tile icon={Compass} title="Satranç macerası" description="36 ada ve bölüm sonu rakipleri" href={trainingURL(scope,'adventure')} tone="blue"/>
+        <Tile icon={Clock} title="Oyun sonları ve açılışlar" description="440 konum ve kişisel repertuvar" href={trainingURL(scope,'learn')} tone="mint"/>
+        <Tile icon={Trophy} title="Turnuva hazırlığı" description="Bilgisayara karşı oyun ve kamp" href={trainingURL(scope,'camp')} tone="amber"/>
+      </div>
+      <section className="pro-school-block"><div><span className="pro-section-icon"><School/></span><h2>Okul ve kulüp merkezi</h2><p>Sınıflar, öğretmenler, veli bağlantıları, sunucuda doğrulanan ödevler, canlı maçlar ve turnuvalar.</p></div>
+        {logged&&schools.length>0?<div className="pro-school-list">{schools.map(s=><Tile key={s.id} icon={GraduationCap} title={s.name} description="Okul panelini aç" action={()=>openSchool(s.id)}/>)}</div>:<p>{logged?'Okul kurabilir veya öğretmeninin verdiği davet kodu ile katılabilirsin.':'Örnek okulda turnuva ve sınıf ekranlarını incele.'}</p>}
+        <button className="primary" onClick={()=>openSchool()}>{logged?'Okul paneline geç':'Örnek okulu dene'} <ArrowRight/></button></section>
+      <footer>Satranç Kaşifi Pro · Bireysel gelişim ve okul eğitimi aynı hesapta.</footer>
+    </main>
+  </div>
+}
+export function ProSchoolLearning({s,test,logged,page}) {
+  const [rows,R]=useState(null),[error,E]=useState(''),[refresh,Q]=useState(0)
+  const student=s.me.role==='Oyuncu',scope=test?'guest':student?s.id:'personal'
+  useEffect(()=>{
+    if(test||!logged||page!==6)return
+    let live=true
+    post('/api/pro/report',{scope:s.id}).then(x=>live&&R(x.students)).catch(e=>live&&E(e.message))
+    return()=>{live=false}
+  },[s.id,test,logged,page,refresh])
+  if(page===5)return <section className="pro-school-banner"><div><div className="pro-section-title"><Brain/><h2>{student?'Okul antrenörüm':'Gelişmiş Satranç Akademisi'}</h2></div><p>{student?'Aynı öğrenci hesabıyla yaptığın V19 çalışmaları okul gelişim ekranına yansır. Öğretmenin verdiği ödevler aşağıda ayrı olarak doğrulanır.':'Sesli dersleri, macerayı ve kişisel antrenmanı incele. Okul gelişimi yalnızca bağlı oyuncunun çalışmalarıyla oluşur.'}</p></div><a className="primary" href={trainingURL(scope)}>Akademiyi aç <ArrowRight/></a></section>
+  if(page!==6)return null
+  return <section className="pro-study-report"><div className="line"><h2>Gelişmiş akademi çalışmaları</h2>{!test&&<button onClick={()=>{E('');Q(n=>n+1)}}>Yenile</button>}</div>
+    <p>V19 bireysel eğitiminden gelen çalışma kayıtları. Bu veriler öğrenci cihazındaki alıştırmalara dayanır; sunucuda hamleleri doğrulanan ödevlerden farklıdır.</p>
+    {test?<p>Örnek okulda hesap kayıtları bulunmaz.</p>:error?<p role="alert">{error}</p>:rows===null?<p>Gelişim yükleniyor…</p>:!rows.length?<p>Henüz bağlantılı öğrenci yok.</p>:<div className="pro-report-table"><table><thead><tr><th>Öğrenci</th><th>Deneme</th><th>Son 7 gün</th><th>Yardımsız başarı</th><th>Seviye</th><th>Son kayıt</th></tr></thead><tbody>{rows.map(({id,name,group,summary:a})=><tr key={id}><td><b>{name}</b><small>{group}</small></td><td>{a.attempts}</td><td>{a.weekly}</td><td>{a.accuracy===null?'—':'%'+a.accuracy}</td><td>{a.levels}/6</td><td>{a.updated?new Date(a.updated).toLocaleDateString('tr-TR'):'—'}</td></tr>)}</tbody></table></div>}
+    {student&&<a className="primary" href={trainingURL(scope)}>Çalışmaya devam et <ArrowRight/></a>}
+  </section>
+}
+function OperatorPanel(){
+ const [data,D]=useState(null),[err,E]=useState(''),[code,C]=useState(''),[busy,B]=useState(false)
+ async function load(){try{E('');D(await post('/api/pro/admin',{op:'overview'}))}catch(e){E(e.message)}}
+ useEffect(()=>{load()},[])
+ async function license(ev){ev.preventDefault();B(true);E('');C('');try{const form=Object.fromEntries(new FormData(ev.target));C((await post('/api/pro/admin',{op:'issue',...form})).code)}catch(e){E(e.message)}finally{B(false)}}
+ return <section className="pro-account"><div className="line"><h2>Platform yönetimi</h2><button onClick={load}>Yenile</button></div>
+ {err&&<p role="alert">{err}</p>}{data&&<><div className="pro-metrics">{Object.entries({accounts:'Hesap',schools:'Okul',kids:'Öğrenci',events:'Turnuva',pro_learning:'Eğitim kaydı'}).map(([k,v])=><div key={k}><b>{data.counts[k]}</b><small>{v}</small></div>)}</div>
+ <p>Kurumsal lisans oluştur. Okul yöneticisi kodu okul panelinde etkinleştirmelidir.</p>
+ {data.licenseConfigured&&data.schools.length?<form onSubmit={license}><label>Okul<select name="school" required>{data.schools.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label>Plan<select name="plan"><option>Okul</option><option>Kulüp</option></select></label><label>Kontenjan<input name="seats" type="number" min="1" max="10000" defaultValue="30" required/></label><label>Son geçerlilik günü<input type="date" name="expires" required/></label><button className="primary" disabled={busy}>Lisans kodu oluştur</button></form>:<p>Lisans oluşturmak için sunucu anahtarını yapılandırın ve en az bir okul oluşturun.</p>}
+ {code&&<label>Etkinleştirme kodu<textarea value={code} readOnly rows={3}/><button onClick={()=>navigator.clipboard?.writeText(code)}>Kopyala</button></label>}
+ <div className="pro-report-table"><table><thead><tr><th>Okul</th><th>Plan</th><th>Kontenjan</th><th>Geçerlilik</th></tr></thead><tbody>{data.schools.map(s=><tr key={s.id}><td>{s.name}</td><td>{s.plan||'Deneme'}</td><td>{s.seats??'—'}</td><td>{s.expires||'—'}</td></tr>)}</tbody></table></div></>}
+ </section>
+}

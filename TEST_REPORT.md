@@ -1,0 +1,13 @@
+# Satranç Kaşifi Pro 1.0.0 — doğrulama raporu
+
+20 Aralık 2026
+
+- `npm run pro:build`: başarılı.
+- `npm test`: temel test dosyası OK; Node test çalıştırıcısı 20 başarılı, 0 başarısız. 103 ders ve 6.000 bulmacanın kayıtlı hamleleri yasal. V19 kontrolleri (arama, filtreleme, klavye, 200 çalışma girdisi, sınav koruması ve derse devam) başarılı.
+- Hesap kapsamı, yetkisiz erişim, veli kısıtı, farklı öğrenci kayıtlarının ayrılması, silme, kaydı tekrar gönderme, revizyon çakışması, istemci köprüsünde sekme değişimi ve özel platform yöneticisi erişimi test edildi.
+- Canlı maç ve WebSocket kopma/yeniden bağlanma, okul ödevi, davet ve kurtarma akışları, 2–100 oyunculu lig eşleşmeleri ve Stockfish yasal hamlesi test edildi.
+- Yerel testler SQLite üzerinde ve önceden kurulu Node bağımlılıklarıyla yapıldı; npm lockfile kuru kurulum kontrolü başarılı. Tam temiz çevrimdışı npm kurulumu paket önbelleği eksikliği nedeniyle yapılamadı; normal ilk kurulum internet gerektirir.
+- Gerçek tarayıcı görsel kabul testi: yerel Chromium yürütülebilir dosyası yoktu; ayrı bulut tarayıcısı da yerel sunucuya bağlanamadı. Kullanıcı tarafından hedef cihazlarda doğrulanmalıdır.
+- PostgreSQL, Redis, Docker üretim kurulumu, cihaz/mağaza testleri, kullanıcı pilotu, eşzamanlı yük testi ve bağımsız güvenlik incelemesi bu çalışmada doğrulanmadı.
+- Türkçe ses dosyaları paket içinde; her birinin dinleyerek nitelik kontrolü yapılmadı.
+- Herkese açık yayın, önceki uygulamalarda veri göçü, ödeme ve faturalama sağlayıcısı kurulumu yapılmadı.

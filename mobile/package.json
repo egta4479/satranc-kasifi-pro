@@ -1,0 +1,14 @@
+{
+  "name": "kasif-mobile",
+  "version": "3.0.0",
+  "private": true,
+  "scripts": {
+    "prepare:apps": "node prepare.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/cli": "8.7.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1"
+  }
+}

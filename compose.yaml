@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: kasif
+      POSTGRES_USER: kasif
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD gerekli}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U kasif -d kasif"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server","--requirepass","${REDIS_PASSWORD:?REDIS_PASSWORD gerekli}","--save",""]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports: ["127.0.0.1:8787:8787"]
+    environment:
+      ORIGIN: ${ORIGIN:?HTTPS adresi gerekli}
+      DATABASE_URL: postgres://kasif:${DB_PASSWORD}@db:5432/kasif
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      LICENSE_KEY: ${LICENSE_KEY:?LICENSE_KEY gerekli}
+      PRO_ADMIN_ACCOUNT_ID: ${PRO_ADMIN_ACCOUNT_ID:-}
+      REQUIRE_LICENSE: ${REQUIRE_LICENSE:-0}
+volumes:
+  db-data:

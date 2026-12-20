@@ -1,0 +1,37 @@
+{
+  "name": "satranc-kasifi-pro",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "okul:build": "node platform/build.mjs",
+    "okul": "npm run okul:build && node platform/server.mjs",
+    "test": "node test.mjs && node --test platform/*.test.mjs && node scripts/check19-pro.mjs",
+    "test:cluster": "node platform/benchmark.mjs",
+    "license:issue": "node platform/license.mjs",
+    "pro": "npm run okul:build && node platform/server.mjs",
+    "pro:build": "npm run okul:build",
+    "test:v19": "node scripts/check19-pro.mjs",
+    "pro:operator-id": "node platform/operator-id.mjs",
+    "start": "node platform/server.mjs",
+    "config:init": "node platform/create-config.mjs",
+    "assets:restore": "node scripts/restore-assets.mjs",
+    "pretest": "npm run assets:restore",
+    "pretest:v19": "npm run assets:restore",
+    "prestart": "npm run assets:restore"
+  },
+  "dependencies": {
+    "ioredis": "5.6.1",
+    "lucide-react": "^1.31.0",
+    "pg": "8.16.3",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "ws": "8.18.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.0"
+  },
+  "type": "module"
+}

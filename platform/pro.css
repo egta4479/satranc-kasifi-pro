@@ -1,0 +1,29 @@
+.pro-shell{background:#f2f6f4;min-height:100vh;color:#173c38}
+.pro-header{height:76px;padding:0 max(24px,calc((100vw - 1300px)/2));display:flex;justify-content:space-between;background:#fff;border-bottom:1px solid #dce7e1;position:sticky;top:0;z-index:5}
+.pro-brand{font-size:1.17rem;font-weight:750;letter-spacing:-.045em;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.pro-brand img{width:38px;height:38px}.pro-brand em{font-style:normal;color:#167d60}
+.pro-header-actions{display:flex;gap:5px}.pro-header-actions button{font-size:.9rem;padding:8px 12px;background:#f2f6f4}
+.pro-content{margin:0 auto;max-width:1348px;padding:38px 24px 30px}
+.pro-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:27px}.pro-overline{font-size:.75rem;letter-spacing:.12em;font-weight:750;color:#307565}
+.pro-heading h1{font-size:clamp(1.9rem,4vw,2.75rem);letter-spacing:-.065em;margin:6px 0}
+.pro-heading p{margin:8px 0 0;font-size:1rem}.pro-heading-tag{border:1px solid #d1e4da;padding:10px 15px;border-radius:999px;background:#fff;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.pro-hero-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px}
+.pro-hero,.pro-progress-card,.pro-school-block,.pro-account{border-radius:24px;box-shadow:0 10px 30px #23493d08}
+.pro-hero{background:#153e37;position:relative;color:white;border:0;overflow:hidden;min-height:295px;display:flex;align-items:center;padding:32px}
+.pro-hero-content{position:relative;z-index:1;max-width:65%}.pro-hero-kicker{font-size:.75rem;font-weight:700;letter-spacing:.08em;color:#b8f3b7;display:flex;gap:7px;align-items:center}
+.pro-hero h2{font-size:clamp(1.7rem,3.5vw,2.55rem);letter-spacing:-.055em;margin:18px 0 12px}.pro-hero p{font-size:1rem;max-width:390px;color:#dbeae0;margin:0 0 24px}
+.pro-start{background:#d1f49c;color:#173c38;border-radius:13px;width:max-content;padding:12px 15px;min-height:48px}
+.pro-chess-art{display:grid;grid-template-columns:repeat(4,1fr);width:43%;aspect-ratio:1;position:absolute;right:-25px;bottom:-10px;transform:rotate(-12deg);border:8px solid #779c7b;border-radius:18px;box-shadow:-7px 13px 24px #0004;overflow:hidden;opacity:.95}
+.pro-chess-art span{display:grid;place-items:center;font-size:clamp(1.2rem,4vw,3rem);line-height:1.2;color:#13392f;background:#e5edc9;text-shadow:0 2px 1px white}
+.pro-chess-art span.dark{background:#75a68d;color:#f6ffeb;text-shadow:0 2px 1px #123}
+.pro-progress-card{padding:27px;background:white;display:flex;flex-direction:column}.pro-progress-card p{margin:10px 0 20px}
+.pro-section-title{display:flex;align-items:center;gap:9px}.pro-section-title svg{color:#3b826d}.pro-section-title h2{font-size:1.25rem}
+.pro-metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}.pro-metrics>div{background:#f3f7f4;border:1px solid #e4ece6;border-radius:13px;padding:14px}.pro-metrics b{font-size:1.55rem;letter-spacing:-.04em;display:block}.pro-metrics small{font-size:.8rem}
+.pro-text-link{justify-content:space-between;color:#146750;background:none;padding:5px 0;margin-top:auto;min-height:44px}
+.pro-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0 28px}.pro-tile{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:13px;border:1px solid #dce7e0;background:#fff;border-radius:17px;padding:18px;min-height:105px;box-shadow:0 3px 10px #12340205}.pro-tile:hover{filter:none;border-color:#66ac91;background:#fcfffd}.pro-tile-copy{flex:1;min-width:0}.pro-tile-copy strong{display:block;font-size:1rem;line-height:1.3}.pro-tile-copy small{margin-top:6px;font-size:.83rem;line-height:1.35}.pro-tile-arrow{color:#709688;width:18px}
+.pro-icon,.pro-section-icon{padding:12px;background:#d8efe1;color:#256f55;border-radius:13px;display:grid;place-items:center;flex:none}.pro-icon.amber{background:#fff0d7;color:#986927}.pro-icon.violet{background:#ede6fd;color:#6547a8}.pro-icon.blue{background:#deeff8;color:#336f8f}.pro-icon svg,.pro-section-icon svg{width:24px;height:24px}
+.pro-school-block{padding:27px}.pro-school-block>div:first-child{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.pro-school-block>div:first-child p{flex-basis:100%;margin:0}.pro-school-block button.primary{margin-top:16px;width:max-content}.pro-school-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:15px}
+.pro-account{background:#fff}.pro-account details{margin:12px 0}.pro-content footer{text-align:center;color:#647a71;font-size:.85rem;padding:16px 0}.pro-school-banner{display:flex;align-items:center;gap:22px;background:#e8f7eb;border:1px solid #cde4d3}.pro-school-banner>div{flex:1}.pro-school-banner p{margin-bottom:0}.pro-school-banner a{flex:none}.pro-report-table{overflow:auto}.pro-report-table table{min-width:600px}.pro-study-report a.primary{width:max-content}
+.pro-shell button:focus-visible,.pro-shell a:focus-visible,.pro-school-banner a:focus-visible{outline:3px solid #006b52;outline-offset:3px}
+@media(max-width:960px){.pro-hero-grid{grid-template-columns:1fr 1fr}.pro-hero-content{max-width:78%}.pro-chess-art{opacity:.38}.pro-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.pro-header{height:65px;padding:0 13px;gap:7px}.pro-brand{font-size:1rem}.pro-brand img{width:32px}.pro-header-actions button span{display:none}.pro-content{padding:23px 14px}.pro-heading-tag{display:none}.pro-heading{margin-bottom:20px}.pro-hero-grid{display:block}.pro-hero{padding:24px;min-height:260px}.pro-hero-content{max-width:95%}.pro-progress-card{padding:20px}.pro-tiles{grid-template-columns:1fr;gap:8px}.pro-tile{min-height:83px;padding:13px}.pro-school-block{padding:20px}.pro-school-banner{display:block}.pro-school-banner a{margin-top:12px}.pro-chess-art{opacity:.2}}
