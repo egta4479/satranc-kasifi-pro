@@ -12,7 +12,7 @@ await build({
   define: { 'process.env.NODE_ENV': '"production"' },
   legalComments: 'eof',
 })
-for (const name of ['scene.svg', 'favicon.svg', 'chess-license.txt', 'kasif-pieces-v1.woff'])
+for (const name of ['scene.svg', 'favicon.svg', 'chess-license.txt'])
   copyFileSync('public/' + name, 'school-web/' + name)
 for (const name of ['sw.js', 'manifest.webmanifest', 'index.html','shell.mjs','shell.css'])
   copyFileSync('platform/' + name, 'school-web/' + name)

@@ -894,7 +894,7 @@ function settings10(param=''){
  V.append(grid)
  const more=$('details','card');more.append($('summary','','Diğer ayarlar'))
  add(more,row(go('Çalışma profili','profiles'),go('Cihaz kontrolü','device'),go('Bağlantı ve kayıt','offline'),go('Cihazlar ve eşitleme','sync')))
- add(V,more,txt('Satranç Kaşifi Pro · 1.9.1','small muted'))
+ add(V,more,txt('Satranç Kaşifi Pro · 1.9.0','small muted'))
 }
 function skill10(k){
  const bank=practice.filter(p=>p.group===k),rows=getState().attempts
