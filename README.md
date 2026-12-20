@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 1.0.0
+# Satranç Kaşifi Pro 1.1.0
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -16,12 +16,18 @@ GitHub kopyasında 585 ses dosyası, Stockfish WASM motoru ve iki PNG görseli `
 
 Tarayıcıda **http://127.0.0.1:8787** adresini açın. Gelişmiş ses kayıtları, dersler ve Stockfish 17.1 Lite motoru paketin içindedir; ilk npm kurulumu dışında bunlar için dış servis veya LLM API anahtarı gerekmez. `npm run pro:build` ile istemciyi derledikten sonra `npm start` ile başlatmak da mümkündür.
 
-- **Misafir:** Üye olmadan Türkçe dersleri ve örnek okulu deneyin. Misafir çalışmaları yalnız o sekmenin oturumunda saklanır.
-- **Bireysel oyuncu:** Hesap oluşturun, tek kullanımlık kurtarma kodunu saklayın. Kişisel antrenör ve gelişim panelini kullanın.
-- **Okul yöneticisi:** Okul paneline geçin, okul, sınıf ve takma adlı öğrenci oluşturun. Üyelikler ekranından ayrı öğretmen, oyuncu veya veli davetleri üretin. Davetler bir defa kullanılabilir ve yedi gün geçerlidir.
-- **Öğrenci:** Davetle okula katılın. Okul panelinde Kişisel antrenör veya Akademi üzerinden gelişmiş dersleri açın. Bu kayıtlar okul öğrenci kapsamına yazılır. Öğretmenin verdiği ödevler okul Akademisi ekranından sunucu tarafında doğrulanarak teslim edilir.
-- **Veli/öğretmen:** Gelişim ekranında ilgili V19 çalışma özetlerini ve doğrulanmış ödevleri ayrı ayrı izleyin. Veli yalnız bağlı öğrenciyi, okul personeli kendi okulunu görür.
-- **Turnuva:** Lig, İsviçre veya eleme; yüz yüze veya çevrimiçi maç, zaman kontrolü, hamle doğrulama, sonuç, maç analizi. 2–100 katılımcı. Resmî federasyon derecesi veya onayı iddia edilmez.
+### Yeni kayıt ve okul katılımı (v1.1)
+
+1. İlk ekranda Öğrenciyim, Öğretmenim, Veliyim veya Okul yöneticisiyim seçeneklerinden birini seçin.
+2. Bireysel öğrenci yalnız kullanıcı adı ve parola ile hesap açabilir. Okula bağlı öğrenci ve öğretmen/veli davet kodunu kayıt esnasında yazar; doğru davet kullanılırsa doğrudan ilgili okul açılır. Mevcut hesapla davet kabulü de mümkündür.
+3. Okul yöneticisi aynı formda yeni okulunu oluşturur. Okul panelindeki “Okulunu hazırla” adımlarıyla sınıf açar, öğrencileri ekler ve davetleri üretir.
+4. Öğretmen veya yönetici, Öğrenciler → Öğrenci ekle ekranında satır satır takma ad girebilir ya da Excel'den tek sütunlu UTF-8 CSV aktarabilir (başlık “Takma ad”, azami 250 kayıt). Doğrudan XLSX desteği yoktur. Üyelikler → Sınıfa toplu davet, sınıftaki bağlantısız öğrencilere ayrı oyuncu veya veli davetleri üretir. Giriş parolaları kullanıcı veya veli tarafından belirlenir; öğretmen parola görmez.
+5. Davet kartında kod, katılım bağlantısı ve yerelde üretilen indirilebilir QR bulunur. CSV davet listesi yalnızca yetkili personel tarafından güvenli ve özel şekilde paylaşılmalıdır. QR bağlantıları mobil cihazdan erişilebilen HTTPS adresinde kullanılmalıdır; localhost başka cihazlardan erişilemez. QR kodu için dış hizmet kullanılmaz.
+6. Kodlar tek kullanımlık, yedi gün geçerli ve rol sınırına bağlıdır. Geçersiz davet, hesap/okul kaydı işlemini geri alır. Bir hesabın aynı okulda tek rolü vardır. Öğretmen öğrenci ve veli daveti oluşturabilir; öğretmen daveti ve okul yönetimi yetkisi yöneticiye aittir.
+7. Öğrenci panelinde Antrenmana başla, Ödevlerim, Turnuvalarım; veli panelinde çocuğunun gelişimi, ödevleri ve turnuvaları gösterilir. Öğrenci sınıfı değiştirildiğinde aynı okul içindeki kimliği ve önceki kayıtları korunur. Başka okula davetle katılmak mümkündür; önceki okulun özel eğitim kayıtları kopyalanmaz.
+8. Hesap kurtarma tek kullanımlık kodla yapılır. Çocuk hesabı oluştururken yetişkin gözetimi beyanı alınır; bu bağımsız doğrulanmış veli kimliği değildir. Gerçek ad, e-posta ve telefon istenmez. E-posta doğrulaması, SMTP, otomatik e-posta kurtarma, okuldan okula tam veri taşıma bu sürümde yoktur.
+
+Misafir kullanıcı hesap açmadan dersleri ve demo okulu deneyebilir. Eğitim kayıtları hesabın kişisel ve okul çalışma alanlarında ayrı tutulur. Turnuva sistemi lig, İsviçre veya eleme; yüz yüze veya çevrimiçi maç, zaman kontrolü, hamle doğrulama, sonuç ve analiz sunar. 2–100 katılımcı. Resmî federasyon derecesi veya onayı iddia edilmez.
 
 ## 2. Eğitim ve ortak veri yapısı
 
@@ -65,7 +71,7 @@ Ana uygulama duyarlı web arayüzü ve kurulum manifesti içerir. `mobile/` alt�
 
 `npm test`: satranç kuralları, 6.103 kanonik içerik, V19 kontrolleri, canlı WebSocket maçları, kurtarma, okul sınırları, turnuva algoritmaları, Stockfish, Pro kayıt/eşitleme/çakışma, veli kısıtları ve platform yetkilendirme. `npm run test:cluster` yalnız ayrılmış TEST_DB ve TEST_REDIS ile çalıştırılır.
 
-Bu teslim bağımsız pilot sürümdür; gerçek öğrencilerle eğitim etkisi, Türkçe seslerin tüm cihazlarda dinlenmesi, erişilebilirlik, farklı tarayıcı/telefonlarda kullanıcı kabul, bağımsız güvenlik denetimi, PostgreSQL/Redis yük ve yedekten dönüş testleri yapılmadan ticari üretim ortamına hazır olduğu iddia edilmemelidir. Üyelik, çocuk verisi işleme, saklama ve kurumsal şartlar gerçek dağıtım öncesinde ayrıca değerlendirilmelidir. Resmî satranç antrenörü içerik onayı ve bilimsel geçerlik çalışması yapılmış değildir.
+v1.1’de 22 otomatik test (iki yeni kayıt/davet testi dahil), V19 kontrolleri ve derleme başarılıdır. QR matris üretimi sınandı; kamera ile QR okuma ve gerçek cihaz/tarayıcı kullanıcı kabulü ayrıca gereklidir. Bu teslim bağımsız pilot sürümdür; gerçek öğrencilerle eğitim etkisi, Türkçe seslerin tüm cihazlarda dinlenmesi, erişilebilirlik, farklı tarayıcı/telefonlarda kullanıcı kabul, bağımsız güvenlik denetimi, PostgreSQL/Redis yük ve yedekten dönüş testleri yapılmadan ticari üretim ortamına hazır olduğu iddia edilmemelidir. Üyelik, çocuk verisi işleme, saklama ve kurumsal şartlar gerçek dağıtım öncesinde ayrıca değerlendirilmelidir. Resmî satranç antrenörü içerik onayı ve bilimsel geçerlik çalışması yapılmış değildir.
 
 ## 7. Dosya yapısı
 
@@ -78,3 +84,5 @@ Bu teslim bağımsız pilot sürümdür; gerçek öğrencilerle eğitim etkisi, 
 - `mobile/`: isteğe bağlı mobil uygulama kabuğu.
 
 Stockfish 17.1 Lite ve chess.js lisansları dağıtımda korunur. Stockfish.js kaynak deposu: https://github.com/nmrugg/stockfish.js ; motor: https://github.com/official-stockfish/Stockfish . Bulmaca ve açılış verisi Lichess kaynaklıdır, kaynak bağlantıları ve CC0 bilgileri paket içindedir. Üçüncü taraf bileşenlerin dağıtım koşulları gerçek ticari yayından önce ayrıca incelenmelidir.
+
+QR kod üretimi için paketlenmiş QRCode for JavaScript (Kazuhiko Arase, MIT) ve qrcode-terminal kaynak bildirimleri `vendor/qr/` altındadır.

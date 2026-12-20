@@ -1,0 +1,2 @@
+QRCode for JavaScript, copyright 2009 Kazuhiko Arase (MIT), as distributed with qrcode-terminal 0.12.0 (Apache-2.0). Source: https://github.com/gtanner/qrcode-terminal/tree/v0.12.0/vendor/QRCode
+Original notices retained in each file. See LICENSE-qrcode-terminal.txt.

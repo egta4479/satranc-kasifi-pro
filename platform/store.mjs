@@ -147,7 +147,7 @@ export async function store(file, pool) {
   }
   async function command(uid, a, now = Date.now()) {
     if (a.op === 'list')
-      return { list: await stmt('SELECT id,name FROM schools JOIN members ON id=school WHERE k=?').all(uid) }
+      return { list: (await stmt('SELECT id,name,data FROM schools JOIN members ON id=school WHERE k=?').all(uid)).map(({id,name,data})=>({id,name,role:JSON.parse(data).role})) }
     return tx(async () => {
       if (a.op === 'create') {
         const s = create(a.name, uid, a.nick)

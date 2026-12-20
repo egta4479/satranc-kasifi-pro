@@ -9,6 +9,7 @@ import { WebSocketServer } from 'ws'
 import { store, ensure } from './store.mjs'
 import { createProgress, ProError, MAX_STATE } from './progress-pro.mjs'
 import {isOperator,operatorAction} from './operator.mjs'
+import {normalizeAdmission} from '../lib/onboarding.mjs'
 const digest = (x) => createHash('sha256').update(x).digest('hex')
 const derive = (pw, salt) => promisify(scrypt)(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
 const types = {
@@ -216,6 +217,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
           'Kullanıcı adını ve parolayı kontrol edin.',
         )
         await limit('name:' + name, 8)
+        const admission = normalizeAdmission(a)
         const account = await stmt('SELECT * FROM accounts WHERE handle=?').get(name)
         const salt = (a.op === 'reset' ? null : account?.salt) || randomBytes(16).toString('hex')
         pending++
@@ -227,7 +229,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         }
         const recovery = randomBytes(20).toString('hex')
         const raw = randomBytes(32).toString('hex')
-        let id = account?.id
+        let id = account?.id, admitted = null
         await state.tx(async () => {
           if (a.op === 'register') {
             ensure(!account, 'Bu kullanıcı adı alınmış.')
@@ -262,6 +264,8 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
               if (a.op === 'rotate') ensure(uid === id)
             }
           }
+          // A failed or mismatched invitation rolls back account creation, recovery and session.
+          if (admission) admitted = await command(id, admission)
           if (a.op !== 'login')
             await stmt(
               'INSERT INTO recovery VALUES(?,?) ON CONFLICT(account) DO UPDATE SET proof=excluded.proof',
@@ -271,7 +275,9 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         })
         if (a.op === 'reset') for (const ws of sockets.clients) if (ws.uid === id) ws.close(4001)
         cookie(raw, 43200)
-        return reply({ logged: true, operator:isOperator(id), recovery: a.op === 'login' ? undefined : recovery })
+        if (admitted) notify(admitted.id)
+        return reply({ logged: true, operator:isOperator(id), recovery: a.op === 'login' ? undefined : recovery,
+          school: admitted ? {id:admitted.id,name:admitted.name,role:admitted.me.role} : undefined })
       }
       if (!uid) return reply({ error: 'Oturum sona erdi. Tekrar giriş yapın.' }, 401)
       if (path.startsWith('/api/pro/')) {

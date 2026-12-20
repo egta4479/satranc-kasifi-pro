@@ -13,7 +13,7 @@ function Tile({icon:Icon,title,description,href,action,tone='mint'}) {
   return href?<a className="pro-tile" href={href}>{body}</a>:<button className="pro-tile" onClick={action}>{body}</button>
 }
 const empty={attempts:0,weekly:0,accuracy:null,levels:0}
-export function ProHome({logged,operator,openSchool,exit}) {
+export function ProHome({logged,operator,openSchool,joinSchool,exit}) {
   const [summary,S]=useState(null),[schools,L]=useState([]),[err,E]=useState(''),[settings,Q]=useState(false),[admin,A]=useState(false)
   const scope=logged?'personal':'guest'
   useEffect(()=>{
@@ -34,6 +34,8 @@ export function ProHome({logged,operator,openSchool,exit}) {
       {err&&<p role="alert">{err}</p>}
       {admin&&operator&&<OperatorPanel/>}
       {settings&&logged&&<section className="pro-account"><h2>Hesap güvenliği</h2><Recovery/><Account/></section>}
+      {logged&&schools.length>0&&<section className="pro-school-block"><div><span className="pro-section-icon"><School/></span><h2>Okullarım ve kulüplerim</h2></div><div className="pro-school-list">{schools.map(s=><Tile key={s.id} icon={GraduationCap} title={s.name} description={s.role==='Oyuncu'?'Öğrenci · Ödev ve turnuvalarım':s.role==='Veli'?'Veli · Çocuğumun gelişimi':(s.role||'Üye')+' · Okul yönetimi'} action={()=>openSchool(s.id)}/>)}</div><button onClick={joinSchool}>Başka okula davetle katıl <ArrowRight/></button></section>}
+      {logged&&!schools.length&&<div className="entry-note line"><span><b>Okulundan davet aldın mı?</b><small>Hesabını öğretmeninin sınıfına bağla.</small></span><button onClick={joinSchool}>Davet koduyla katıl <ArrowRight/></button></div>}
       <div className="pro-hero-grid">
         <section className="pro-hero"><div className="pro-hero-content"><span className="pro-hero-kicker"><Compass/> KİŞİSEL ANTRENÖR</span><h2>Bugün ne öğrenelim?</h2><p>Seviyene uygun çalışmalar, sesli dersler ve aralıklı tekrarlarla kendi eğitim yolunu izle.</p><a className="pro-start" href={trainingURL(scope)}>Antrenmana başla <ArrowRight/></a></div><div className="pro-chess-art" aria-hidden="true">{Array.from({length:16},(_,i)=><span key={i} className={(i+Math.floor(i/4))%2?'dark':'light'}>{['','','♞','','','♜','','','','','♘','','♖','','',''][i]}</span>)}</div></section>
         <section className="pro-progress-card"><div className="pro-section-title"><ChartNoAxesCombined/><h2>Gelişimim</h2></div><p>{logged?'Hesabındaki bireysel çalışmalar':'Ücretsiz deneyim. Kalıcı hesap kaydı için üye ol.'}</p><div className="pro-metrics"><div><b>{logged&&summary?stats.attempts:'—'}</b><small>Deneme</small></div><div><b>{logged&&summary?stats.weekly:'—'}</b><small>Son 7 gün</small></div><div><b>{logged&&summary&&stats.accuracy!==null?'%'+stats.accuracy:'—'}</b><small>Yardımsız başarı</small></div><div><b>{logged&&summary?stats.levels+'/6':'—'}</b><small>Geçilen seviye</small></div></div><a href={trainingURL(scope,'skills')} className="pro-text-link">Beceri haritamı aç <ArrowRight/></a></section>
@@ -48,8 +50,8 @@ export function ProHome({logged,operator,openSchool,exit}) {
         <Tile icon={Trophy} title="Turnuva hazırlığı" description="Bilgisayara karşı oyun ve kamp" href={trainingURL(scope,'camp')} tone="amber"/>
       </div>
       <section className="pro-school-block"><div><span className="pro-section-icon"><School/></span><h2>Okul ve kulüp merkezi</h2><p>Sınıflar, öğretmenler, veli bağlantıları, sunucuda doğrulanan ödevler, canlı maçlar ve turnuvalar.</p></div>
-        {logged&&schools.length>0?<div className="pro-school-list">{schools.map(s=><Tile key={s.id} icon={GraduationCap} title={s.name} description="Okul panelini aç" action={()=>openSchool(s.id)}/>)}</div>:<p>{logged?'Okul kurabilir veya öğretmeninin verdiği davet kodu ile katılabilirsin.':'Örnek okulda turnuva ve sınıf ekranlarını incele.'}</p>}
-        <button className="primary" onClick={()=>openSchool()}>{logged?'Okul paneline geç':'Örnek okulu dene'} <ArrowRight/></button></section>
+        {logged&&schools.length>0?<p>Yukarıdaki okul listesinden eğitim alanına geçebilirsin.</p>:<p>{logged?'Okul kurabilir veya öğretmeninin verdiği davet kodu ile katılabilirsin.':'Örnek okulda turnuva ve sınıf ekranlarını incele.'}</p>}
+        <button className="primary" onClick={()=>openSchool()}>{logged?'Okul ve kulüp ayarları':'Örnek okulu dene'} <ArrowRight/></button></section>
       <footer>Satranç Kaşifi Pro · Bireysel gelişim ve okul eğitimi aynı hesapta.</footer>
     </main>
   </div>

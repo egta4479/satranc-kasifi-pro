@@ -27,6 +27,8 @@ import { run, view, scores, done, ready, win } from '../lib/school.mjs'
 import { remaining } from '../lib/clock.mjs'
 import { demo } from '../lib/demo.mjs'
 import { Chess } from '../lib/chess.mjs'
+import {InviteCard, exportInvitations} from '../platform/invitations.jsx'
+import {rosterNames} from '../lib/roster-import.mjs'
 const nav = ['Genel bakış', 'Turnuvalar', 'Sınıflar', 'Öğrenciler', 'Üyelikler'],
   icons = [LayoutDashboard, Trophy, School, Users, KeyRound]
 const phase = (e) => (done(e) ? 2 : e.rounds.length ? 1 : 0)
@@ -68,7 +70,7 @@ export default function Panel({ logged, auth, features, exit, home }) {
     [round, H] = useState(-1),
     [idx, I] = useState(null),
     [busy, B] = useState(false),
-    [big, Z] = useState(false)
+    [big, Z] = useState(false), [kidDraft, KD] = useState(''), [selectedKid, SK] = useState('')
   const raw = useRef(null),
     dialog = useRef(null)
   function sample() {
@@ -91,6 +93,8 @@ export default function Panel({ logged, auth, features, exit, home }) {
   function show(m) {
     F('')
     M(m)
+    if(m==='kid')KD('')
+    if(m==='invite')R(s?.me.role==='Yönetici'?'Öğretmen':'Oyuncu')
     O(false)
     G('')
   }
@@ -301,7 +305,8 @@ export default function Panel({ logged, auth, features, exit, home }) {
       if (a.op === 'transfer') go(0)
       if (a.op === 'group') go(2)
       if (a.op === 'kid') go(3)
-      if (a.op === 'invite') go(4)
+      if (['invite','batchInvite'].includes(a.op)) go(4)
+      if(a.op==='moveKid')go(3)
       if (a.op === 'start') {
         H(-1)
         I(null)
@@ -351,7 +356,7 @@ export default function Panel({ logged, auth, features, exit, home }) {
   const actions = [
     ['Öğrenci ekle', GraduationCap, s.groups.length ? 'kid' : 'group'],
     ['Sınıf oluştur', School, 'group'],
-    ...(admin ? [['Üye davet et', KeyRound, 'invite']] : []),
+    ...(staff ? [['Üye davet et', KeyRound, 'invite']] : []),
   ]
   let warning = err && <p role="alert">{err}</p>,
     rn = round === -1 ? e?.rounds.length : round,
@@ -388,7 +393,7 @@ export default function Panel({ logged, auth, features, exit, home }) {
         {nav.map((x, i) => {
           let Icon = icons[i]
           return (
-            (i < 2 || (i === 4 && admin) || (i < 4 && staff)) && (
+            (i < 2 || (i === 4 && staff) || (i < 4 && staff)) && (
               <button key={x} className={page === i ? 'on' : ''} onClick={() => go(i)}>
                 <Icon />
                 {x}
@@ -502,6 +507,13 @@ export default function Panel({ logged, auth, features, exit, home }) {
                   </div>
                 </div>
               </section>
+              {features&&!test&&s.me.role==='Oyuncu'&&<div className="student-start-grid">
+                <a className="primary" href={trainingURL(s.id)}><GraduationCap/> Antrenmana başla<small>Bugünkü eğitimini tamamla.</small></a>
+                <button onClick={()=>go(5)}><BookOpen/> Ödevlerim<small>Öğretmeninin verdiği görevler.</small></button>
+                <button onClick={()=>go(1)}><Trophy/> Turnuvalarım<small>Maçlarını ve puanlarını gör.</small></button>
+              </div>}
+              {features&&!test&&s.me.role==='Veli'&&<div className="student-start-grid"><button className="primary" onClick={()=>go(6)}><Activity/> Çocuğumun gelişimi</button><button onClick={()=>go(5)}><BookOpen/> Ödevleri</button><button onClick={()=>go(1)}><Trophy/> Turnuvaları</button></div>}
+              {staff&&!test&&(!s.groups.length||!s.kids.length||!s.linked?.some(x=>x.role==='Oyuncu'))&&<section className="school-setup"><h2>Okulunu hazırla</h2><p>{!s.groups.length?'İlk sınıfını oluştur.':!s.kids.length?'Sınıfına öğrenci ekle.':'Öğrenci hesaplarını davetlerle sınıfına bağla.'}</p><button className="primary" onClick={()=>show(!s.groups.length?'group':!s.kids.length?'kid':'batchInvite')}>{!s.groups.length?'Sınıf oluştur':!s.kids.length?'Öğrenci ekle':'Sınıfa toplu davet oluştur'}</button></section>}
               {staff && (
                 <div className="stats">
                   {[
@@ -765,16 +777,18 @@ export default function Panel({ logged, auth, features, exit, home }) {
                   <span className="avatar">{x.name[0]}</span>
                   <b className="grow">{x.name}</b>
                   {x.group}
-                  <small>{s.events.filter((v) => v.players.some((p) => p.id === x.id)).length} turnuva</small>
+                  <small>{s.linked?.some(m=>m.kid===x.id&&m.role==='Oyuncu')?'Hesap bağlı':'Hesap bekleniyor'}</small>
+                  <button onClick={()=>{SK(x.id);show('moveKid')}}>Sınıf değiştir</button>
+                  <button onClick={()=>{SK(x.id);show('invite');R('Oyuncu')}}>Davet et</button>
                 </div>
               ))}
             </section>
           )}
-          {page === 4 && admin && (
+          {page === 4 && staff && (
             <>
               <section>
                 <div className="line">
-                  <h2>Okul üyeleri</h2>
+                  <h2>{admin?'Okul üyeleri':'Öğrenci ve veli davetleri'}</h2>
                   <button className="primary" onClick={() => show('invite')}>
                     Üye davet et
                   </button>
@@ -794,38 +808,15 @@ export default function Panel({ logged, auth, features, exit, home }) {
                 ))}
               </section>
               <section>
-                <h2>Bekleyen davetler</h2>
+                <div className="line"><h2>Bekleyen davetler</h2><button disabled={!s.kids.length} onClick={()=>show('batchInvite')}>Sınıfa toplu davet</button>{!test&&<button disabled={!s.invites.length} onClick={()=>exportInvitations(s.invites,s.kids)}><Download/> Excel CSV</button>}</div>
                 <p>
                   {test
                     ? 'Deneme kodları başka hesaplarda çalışmaz.'
-                    : 'Üye, giriş yaptıktan sonra Okuluna geç menüsünden kodla katılabilir.'}{' '}
+                    : 'Davet bağlantısını veya QR kodunu öğrenciye ya da velisine özel olarak gönderin. Hesap açarken doğrudan okula katılabilir.'}{' '}
                   Kodlar tek kullanımlıktır ve 7 gün geçerlidir.
                 </p>
-                {s.invites.map((x) => (
-                  <div className="match" key={x.code}>
-                    {x.role} {kid(x.kid)}
-                    <input
-                      aria-label="Davet kodu"
-                      readOnly
-                      value={x.code}
-                      onFocus={(ev) => ev.target.select()}
-                    />
-                    <button
-                      onClick={async (ev) => {
-                        let b = ev.currentTarget
-                        try {
-                          await navigator.clipboard.writeText(x.code)
-                          b.textContent = 'Kopyalandı'
-                        } catch {
-                          F('Kodu seçip kopyalayın.')
-                        }
-                      }}
-                    >
-                      <Copy /> Kopyala
-                    </button>
-                    <button onClick={() => act({ op: 'revoke', code: x.code })}>İptal et</button>
-                  </div>
-                ))}
+                {!s.invites.length&&<p>Bekleyen davet yok.</p>}
+                {s.invites.map(x=><InviteCard key={x.code} invite={x} name={kid(x.kid)} test={test} onCancel={()=>act({op:'revoke',code:x.code})}/>)}
               </section>
             </>
           )}
@@ -842,6 +833,8 @@ export default function Panel({ logged, auth, features, exit, home }) {
                 kid: 'Öğrenci ekle',
                 group: 'Sınıf oluştur',
                 invite: 'Üye davet et',
+                batchInvite: 'Sınıfa toplu davet',
+                moveKid: 'Sınıf değiştir',
                 event: 'Turnuva oluştur',
               }[modal]
             }
@@ -909,17 +902,21 @@ export default function Panel({ logged, auth, features, exit, home }) {
                 </label>
                 <label>
                   Her satıra bir takma ad yazın
-                  <textarea name="name" required rows="5" placeholder="Örnek: Mavi At" />
+                  <textarea name="name" required rows="5" placeholder="Örnek: Mavi At" value={kidDraft} onChange={e=>KD(e.target.value)}/>
                 </label>
                 <small>Öğrencilerin tam adını veya iletişim bilgilerini girmeyin.</small>
+                <label>Excel'den CSV içe aktar<input type="file" accept=".csv,text/csv" onChange={async e=>{try{const file=e.target.files?.[0];if(!file)return;if(file.size>150000)throw Error('Dosya çok büyük.');KD(rosterNames(await file.text()).join('\n'));F('')}catch(err){F(err.message)}finally{e.target.value=''}}}/></label>
+                <small>Excel'de yalnızca “Takma ad” sütununu içeren listeyi CSV UTF-8 olarak kaydedin (en fazla 250 öğrenci).</small>
               </>
             )}
+            {modal==='moveKid'&&<><input type="hidden" name="kid" value={selectedKid}/><p>{kid(selectedKid)}</p><label>Hedef sınıf<select name="group" required defaultValue={s.kids.find(x=>x.id===selectedKid)?.group}>{s.groups.map(g=><option key={g}>{g}</option>)}</select></label><small>Öğrencinin hesabı, maçları ve önceki çalışma kayıtları korunur.</small></>}
+            {modal==='batchInvite'&&<><label>Sınıf<select name="group" required>{s.groups.map(g=><option key={g}>{g}</option>)}</select></label><label>Davet türü<select name="role"><option value="Oyuncu">Öğrenci</option><option>Veli</option></select></label><small>Hesabı bağlı veya bekleyen daveti olan öğrenciler atlanır. Her öğrenci için ayrı tek kullanımlık kod oluşturulur.</small></>}
             {modal === 'invite' && (
               <>
                 <label>
                   Yetki
                   <select name="role" value={role} onChange={(v) => R(v.target.value)}>
-                    <option>Öğretmen</option>
+                    {admin&&<option>Öğretmen</option>}
                     <option>Veli</option>
                     <option>Oyuncu</option>
                   </select>
@@ -927,7 +924,7 @@ export default function Panel({ logged, auth, features, exit, home }) {
                 {role !== 'Öğretmen' && (
                   <label>
                     Öğrenci
-                    <select name="kid" required>
+                    <select name="kid" required defaultValue={selectedKid}>
                       {s.kids.map((x) => (
                         <option value={x.id} key={x.id}>
                           {x.name}
@@ -939,7 +936,7 @@ export default function Panel({ logged, auth, features, exit, home }) {
                 <small>
                   {role === 'Öğretmen'
                     ? 'Öğretmen tüm sınıfları ve turnuvaları yönetebilir.'
-                    : 'Küçük çocukların oyuncu profilini bir yetişkin kendi hesabından yönetmelidir. Veli rolü yalnızca izleyebilir.'}{' '}
+                    : 'Öğrenci ayrı bir hesap kullanır; küçük çocuklarda kayıt veli gözetiminde yapılır. Veli rolü yalnızca bağlı öğrenciyi izler.'}{' '}
                   Her hesap aynı okulda tek rol alabilir.
                 </small>
               </>
@@ -1014,7 +1011,7 @@ export default function Panel({ logged, auth, features, exit, home }) {
               </>
             )}
             <button disabled={busy} className="primary">
-              {modal === 'invite' ? 'Davet kodu üret' : modal === 'join' ? 'Katıl' : 'Kaydet'}
+              {modal === 'invite' ? 'Davet kodu üret' : modal === 'batchInvite' ? 'Davetleri oluştur' : modal === 'join' ? 'Katıl' : 'Kaydet'}
             </button>
           </form>
         )}
