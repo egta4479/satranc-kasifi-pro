@@ -5,14 +5,17 @@ export function studyHref(scope='personal',route='learn'){
  const safe=scope==='guest'||scope==='personal'||schoolId(scope)?scope:'personal'
  return '/learn/'+encodeURIComponent(safe)+'/coach6.html#'+route
 }
-export function rootHref({guest=false,view='home',section='',school=''}={}){
+export function rootHref({guest=false,view='home',section='',school='',assignment='',returnScope=''}={}){
  const q=new URLSearchParams()
  if(guest)q.set('guest','1')
  if(view!=='home')q.set('view',view)
  if(section)q.set('section',section)
  if(view==='school'&&schoolId(school))q.set('school',school)
+ if(view==='school'&&section==='assignments'&&schoolId(assignment))q.set('assignment',assignment)
+ if(view==='school'&&section==='assignments'&&schoolId(returnScope))q.set('return',returnScope)
  return '/'+(q.size?'?'+q.toString():'')
 }
+export const assignmentHref=(school,assignment='',returnScope='personal')=>rootHref({view:'school',section:'assignments',school,assignment,returnScope})
 export function shellLinks({logged=false,role='',scope='',school=''}={}){
  const guest=!logged,staff=logged&&role==='staff',parent=logged&&role==='parent'
  const context=parent||staff?'personal':schoolId(scope)|| (scope==='guest'?'guest':'personal')

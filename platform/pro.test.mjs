@@ -103,10 +103,22 @@ test('Pro accounts, consent boundaries, revisions, school reports, assignment se
  assert.equal((await report(player,'personal')).data.summary.attempts,1)
  const assigned=(await schoolOp('assign',{task:'film-0',due:'2099-01-01'})).assignments[0]
  assert.equal(school.attempts.length,0)
+ const homework=async cookie=>{const r=await get('/api/student/assignments',cookie);return {status:r.status,data:await r.json()}}
+ assert.equal((await homework('')).status,401)
+ assert.equal((await homework(owner)).status,403)
+ assert.equal((await homework(parent)).status,403)
+ assert.deepEqual((await homework(other)).data,{schools:[],assignments:[]})
+ const before=(await homework(player)).data
+ assert.deepEqual(before.schools,[{id:school.id,name:school.name,live:false}])
+ assert.deepEqual(before.assignments,[{id:assigned.id,school:school.id,schoolName:school.name,title:tasks.get('film-0').title,due:'2099-01-01',completed:false}])
+ assert.equal((await get('/api/student/assignments',player)).headers.get('cache-control'),'no-store')
  await schoolOp('answer',{assignment:assigned.id,moves:['c4d6','d6b7']},player)
  assert.ok(school.attempts[0].ok)
+ assert.equal((await homework(player)).data.assignments[0].completed,true)
+ assert.equal((await homework(second)).data.assignments[0].completed,false)
  await schoolOp('erase',{kid:a.id})
  assert.equal((await report(parent,school.id)).status,403)
+ assert.deepEqual((await homework(player)).data,{schools:[],assignments:[]})
  assert.equal((await state.stmt('SELECT * FROM pro_learning WHERE school=? AND kid=?').all(school.id,a.id)).length,0)
  assert.equal((await report(player,'personal')).data.summary.attempts,1)
 })

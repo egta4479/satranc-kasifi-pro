@@ -21,3 +21,9 @@
 ## 1.10.0 — Seçilebilir taş temaları
 - Önceki 40 test ve V19 kontrolleri başarılı; üç yeni test: 52 orijinal dosya karması, dört tam SVG seti, tüm dosyaların HTTP sunumu, hesap bazlı tema kayıtları, profil silme, yetkisiz/kapsam dışı istekler, önizleme ve tahta bağlantıları.
 - SVG dosyalarında komut, dış referans veya olay işleyicisi bulunmadığı doğrulandı. Gerçek tarayıcıda görsel kabul testi bu ortamda yapılmadı.
+
+## 1.11.0 — Eğitimim ve ödevler
+- 45/45 Node testi, derleme ve V19 kontrol betiği başarılı.
+- Öğrenciye özel ödev API'sinin oturum, rol ve okul yetkisi; diğer öğrencinin tamamlanma durumundan ayrım; üyeliğin kaldırılması ve önbellek kontrolü sınandı.
+- Eğitimim ve Gelişimim ekranlarının gerçek ödev render fonksiyonları DOM benzetiminde çalıştırıldı. Ödev açma bağlantısı, geri dönüş kapsamı, bekleyen/tamamlanan ayrımı ve misafir kısıtı doğrulandı.
+- Gerçek tarayıcıda ve hedef sunucuda görsel kabul testi yapılmadı.

@@ -229,7 +229,7 @@ function LiveLesson({ s, staff, act, task, onSelect }) {
         </>
       ) : (
         <>
-          <p>Seçilen dersin hamlelerini sınıfla paylaş. Öğrenciler Akademi sayfasından takip edebilir.</p>
+          <p>Seçilen dersin hamlelerini sınıfla paylaş. Öğrenciler Eğitimim ekranındaki canlı sınıf bağlantısından takip edebilir.</p>
           <button className="primary" disabled={!group || !task.steps} onClick={() => update(0)}>
             Canlı dersi başlat
           </button>
@@ -351,13 +351,15 @@ export function Recovery() {
   )
 }
 
-function Academy({ s, staff, test, act }) {
+function Academy({ s, staff, test, act, initialAssignment='' }) {
+  const student=s.me.role==='Oyuncu'&&!test
+  const initial=student?(s.assignments||[]).find(x=>x.id===initialAssignment&&x.ids.includes(s.me.kid)&&tasks.has(x.task)):null
   const [find, F] = useState(''),
-    [id, T] = useState(library[0].id),
-    [aid, H] = useState(''),
+    [id, T] = useState(initial?.task||(student?'':library[0].id)),
+    [aid, H] = useState(initial?.id||''),
     [page, P] = useState(0),
     [kind, K] = useState('ders')
-  const task = tasks.get(id),
+  const task = tasks.get(id)||library[0],
     results = library.filter(
       (t) =>
         (kind === 'ders' ? !!t.steps : !t.steps) &&
@@ -369,8 +371,9 @@ function Academy({ s, staff, test, act }) {
   const solved = attempts.some((x) => x.assignment === aid && x.ok)
   const personal = s.me.role === 'Oyuncu' ? recommend(s, s.me.kid, library) : null
   return (
-    <div className="cols">
+    <div className={'cols'+(student?' student-homework-cols':'')}>
       <div>
+        {student&&<section><h2>Ödevlerim</h2><p>Öğretmeninin verdiği çalışmayı seç. Tamamlandığında hesabına kaydedilir.</p>{initialAssignment&&!initial&&<p role="alert">Bu ödev bulunamadı veya artık sana atanmamış.</p>}</section>}
         {!test && (
           <LiveLesson
             {...{ s, staff, act, task }}
@@ -380,7 +383,7 @@ function Academy({ s, staff, test, act }) {
             }}
           />
         )}
-        {personal && (
+        {personal && !student && (
           <section>
             <h2>Sıradaki çalışman</h2>
             <p>{personal.why}</p>
@@ -395,13 +398,13 @@ function Academy({ s, staff, test, act }) {
             </button>
           </section>
         )}
-        <Lesson
+        {(!student||id)&&<Lesson
           practice={!!personal && !!task.rating && !attempts.some((x) => x.task === id && x.ok)}
           key={id + aid}
           task={task}
           assignment={assignment}
           act={solved ? () => {} : act}
-        />
+        />}
         {solved && <p role="status">Ödevin tamamlandı ve kaydedildi.</p>}
         {staff && !test && (
           <section>
@@ -439,7 +442,7 @@ function Academy({ s, staff, test, act }) {
       </div>
       <div>
         <section>
-          <h2>Ödevler</h2>
+          <h2>{student?'Atanan çalışmalar':'Ödevler'}</h2>
           {!jobs.length && (
             <p>{test ? 'Kendi okulunuzda sınıflara ödev verebilirsiniz.' : 'Atanmış ödev yok.'}</p>
           )}
@@ -458,7 +461,7 @@ function Academy({ s, staff, test, act }) {
                 <span>
                   {tasks.get(x.task).title}
                   <small>
-                    {x.due} · {n}/{x.ids.length} tamamlandı{' '}
+                    {x.due} · {student?(n?'Tamamlandı':'Bekliyor'):n+'/'+x.ids.length+' tamamlandı'}{' '}
                     {x.due < day() && n < x.ids.length ? '· Süresi geçti' : ''}
                   </small>
                 </span>
@@ -466,8 +469,9 @@ function Academy({ s, staff, test, act }) {
             )
           })}
         </section>
-        <section>
-          <h2>Çalışma kitaplığı</h2>
+        <details open={!student}>
+          <summary>Ek çalışma kitaplığı</summary>
+          {student&&personal&&<div><p>{personal.why}</p><button onClick={()=>{H(personal.job?.id||'');T(personal.task)}}>Önerilen çalışmayı aç</button></div>}
           <div className="line">
             <button
               className={kind === 'ders' ? 'on' : ''}
@@ -521,7 +525,7 @@ function Academy({ s, staff, test, act }) {
               Sonraki
             </button>
           </div>
-        </section>
+        </details>
       </div>
     </div>
   )

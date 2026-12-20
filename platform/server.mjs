@@ -13,6 +13,7 @@ import {normalizeAdmission} from '../lib/onboarding.mjs'
 import {createPlay} from './play-store.mjs'
 import {access,pinMode,modeForRegistration} from './access.mjs'
 import {validTheme,licensedFile} from './piece-theme-model.mjs'
+import {tasks} from './tasks.mjs'
 const digest = (x) => createHash('sha256').update(x).digest('hex')
 const derive = (pw, salt) => promisify(scrypt)(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
 const types = {
@@ -146,6 +147,24 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         token = session(req),
         uid = await user(token)
       if (req.method === 'GET') {
+        // A student-facing projection, not the full school roster or answer keys.
+        if(path==='/api/student/assignments'){
+          if(!uid)return reply({error:'Önce giriş yapın.'},401)
+          if((await access(state.db,uid)).mode!=='student')return reply({error:'Bu bölüm öğrenci hesabına aittir.'},403)
+          await limit('student-assignments:'+uid,120)
+          const {list}=await command(uid,{op:'list'})
+          const schools=[],assignments=[]
+          for(const member of list.filter(x=>x.role==='Oyuncu')){
+            const school=await command(uid,{op:'read',school:member.id})
+            if(school.me.role!=='Oyuncu'||!school.me.kid)continue
+            const own=new Map((school.attempts||[]).filter(x=>x.kid===school.me.kid&&x.assignment).map(x=>[x.assignment,x]))
+            const jobs=(school.assignments||[]).filter(x=>x.ids.includes(school.me.kid)&&tasks.has(x.task))
+            schools.push({id:school.id,name:school.name,live:(school.lessons||[]).length>0})
+            for(const job of jobs)assignments.push({id:job.id,school:school.id,schoolName:school.name,title:tasks.get(job.task).title,due:job.due,completed:!!own.get(job.id)?.ok})
+          }
+          assignments.sort((a,b)=>Number(a.completed)-Number(b.completed)||a.due.localeCompare(b.due))
+          return reply({schools,assignments})
+        }
         if(path==='/api/piece-theme'){
           const row=uid?await stmt('SELECT theme FROM piece_preferences WHERE account=?').get(uid):null
           return reply({logged:!!uid,theme:validTheme(row?.theme)?row.theme:'classic'})

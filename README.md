@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 1.10.0
+# Satranç Kaşifi Pro 1.11.0
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -152,3 +152,6 @@ Taş çizimleri orijinal dosyalar olarak (değiştirmeden) korunmuştur.
 - Chessnut — Alexis Luengas, [Apache 2.0](https://github.com/LexLuengas/chessnut-pieces), SVG dosyaları [Lichess kaynak deposundan](https://github.com/lichess-org/lila/tree/master/public/piece/chessnut).
 - Sahne — BarioIsCoding, [MIT No Attribution](https://github.com/BarioIsCoding/Sahne-Chess-Checkers-Pieces).
 Her setin kendi lisans dosyası `public/piece-assets/` altında yer alır. `platform/piece-asset-hashes.json` menşe dosyaların Git blob karmalarını kaydeder.
+
+### 1.11.0 — Eğitimim ve öğretmen ödevleri
+Öğrencinin Eğitimim ekranında bağlı okullardan gelen bekleyen ve tamamlanan ödevler listelenir. Ödev doğrudan çözüm tahtasına açılır; okul antrenmanı öğrenci menüsünden kaldırılmıştır. Gelişimim ekranı öğretmen ödevlerinin tamamlanma durumunu da gösterir. Canlı sınıf dersleri, ek çalışmalar ve önceki okul eğitim kayıtları Eğitimim içindeki isteğe bağlı bağlantılarda korunur. Bireysel ve okul çalışma kayıtları yetki sınırları nedeniyle birleştirilmez; öğretmen ve veli raporları mevcut okul kayıtlarına dayanır. Sunucu yalnızca oturum açmış öğrenciye ait ödevleri ve sınıf dersinin açık olup olmadığını iletir.

@@ -51,7 +51,7 @@ const field = (title, name = 'name') => (
     <input name={name} required maxLength={54} minLength={2} />
   </label>
 )
-export default function Panel({ logged, auth, features, exit, home, play, accountMode,canCreate,joinSchool,createSchool,entryPage=0,requestedSchool='',onSchoolChange,onSectionChange }) {
+export default function Panel({ logged, auth, features, exit, home, play, accountMode,canCreate,joinSchool,createSchool,entryPage=0,requestedSchool='',requestedAssignment='',returnScope='personal',onSchoolChange,onSectionChange }) {
   const { SchoolTools, GameTools, ProSchoolLearning, trainingURL } = features || {}
   const channel = useRef(null),
     [online, connected] = useState(false),
@@ -59,7 +59,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
 
   const [s, set] = useState(null),
     [list, L] = useState([]),
-    [page, P] = useState(entryPage===1?1:0),
+    [page, P] = useState([1,5].includes(entryPage)?entryPage:0),
     [event, E] = useState(''),
     [modal, M] = useState(''),
     [err, F] = useState(''),
@@ -113,6 +113,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
         if (logged) {
           let { list } = await api({ op: 'list' })
           L(list)
+          if(entryPage===5&&requestedSchool&&!list.some(x=>x.id===requestedSchool)){F('Bu okulun ödevlerine erişimin yok.');return}
           let id = list.some(x=>x.id===requestedSchool)?requestedSchool:localStorage.getItem('kasif-active')
           if (features && list.length&&!list.some(x=>x.id===id)) id=list[0].id
           if (list.some((x) => x.id === id)) {
@@ -379,8 +380,9 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
           .map((x) => x.name)
           .join(', ')
     : ''
+  const studentAssignments=features&&!test&&s.me.role==='Oyuncu'&&page===5
   return (
-    <div className={(big ? 'large ' : '')+(features?'unified-school':'')}>
+    <div className={(big ? 'large ' : '')+(features?'unified-school':'')+(studentAssignments?' student-assignment-view':'')}>
       {open && <button className="shade" aria-label="Kapat" onClick={() => O(false)} />}
       <aside className={open ? 'opened' : ''}>
         <div className="brand">
@@ -389,7 +391,6 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
         </div>
         {home&&!features&&<button onClick={home}><LayoutDashboard/> Ana sayfa</button>}
         {play&&!features&&<button onClick={play}><Trophy/> Oyun merkezi</button>}
-        {trainingURL&&<a href={trainingURL(test?'guest':s.me.role==='Oyuncu'?s.id:'personal')}><GraduationCap/> Okul eğitimim</a>}
         <button className="school" onClick={() => show('schools')}>
           <School />
           <span className="grow">
@@ -411,7 +412,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
           )
         })}
         {features ? (
-          ['Okul antrenmanı', 'Gelişim', 'Sezonlar', ...(admin ? ['Yönetim'] : [])].map((x, i) => (
+          [s.me.role==='Veli'?'Ödevler':'Ödevler ve sınıf dersleri', 'Gelişim', 'Sezonlar', ...(admin ? ['Yönetim'] : [])].map((x, i) => s.me.role==='Oyuncu'&&i===0?null:(
             <button key={x} className={page === i + 5 ? 'on' : ''} onClick={() => go(i + 5)}>
               <BookOpen />
               {x}
@@ -455,7 +456,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
           <button className="mobile" aria-label="Menü" onClick={() => O(true)}>
             <Menu />
           </button>
-          <b>{nav[page] || ['Okul antrenmanı', 'Gelişim', 'Sezonlar', 'Yönetim'][page - 5]}</b>
+          {studentAssignments?<a href={trainingURL(list.some(x=>x.id===returnScope)?returnScope:'personal','learn:odevler')} className="btn"><ArrowRight style={{transform:'rotate(180deg)'}}/> Eğitimime dön</a>:<b>{nav[page] || ['Ödevler ve sınıf dersleri', 'Gelişim', 'Sezonlar', 'Yönetim'][page - 5]}</b>}
           <span className="grow" />
           <span className="date">
             <CalendarDays />
@@ -489,7 +490,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
           )}
           {ProSchoolLearning && (page===5||page===6) && <ProSchoolLearning {...{s,test,logged,page}}/>}
           {features && page>=5 && (page<8||admin) && (
-            <SchoolTools key={s.id + page} {...{ s, page, admin, staff, test, act, go, logged }} />
+            <SchoolTools key={s.id + page} initialAssignment={s.id===requestedSchool?requestedAssignment:''} {...{ s, page, admin, staff, test, act, go, logged }} />
           )}
 
           {page === 0 && (
@@ -518,8 +519,8 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
                 </div>
               </section>
               {features&&!test&&s.me.role==='Oyuncu'&&<div className="student-start-grid">
-                <a className="primary" href={trainingURL(s.id)}><GraduationCap/> Antrenmana başla<small>Bugünkü eğitimini tamamla.</small></a>
-                <button onClick={()=>go(5)}><BookOpen/> Ödevlerim<small>Öğretmeninin verdiği görevler.</small></button>
+                <a className="primary" href={trainingURL(s.id)}><GraduationCap/> Eğitimime devam et<small>Bugünkü eğitimini tamamla.</small></a>
+                <a href={trainingURL(s.id,'learn:odevler')}><BookOpen/> Ödevlerim<small>Öğretmeninin verdiği görevler.</small></a>
                 <button onClick={()=>go(1)}><Trophy/> Turnuvalarım<small>Maçlarını ve puanlarını gör.</small></button>{play&&<button onClick={play}><Users/> Arkadaşlarımla oyna<small>Serbest maç merkezi</small></button>}
               </div>}
               {features&&!test&&s.me.role==='Veli'&&<div className="student-start-grid"><button className="primary" onClick={()=>go(6)}><Activity/> Çocuğumun gelişimi</button><button onClick={()=>go(5)}><BookOpen/> Ödevleri</button><button onClick={()=>go(1)}><Trophy/> Turnuvaları</button></div>}

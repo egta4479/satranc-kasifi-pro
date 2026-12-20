@@ -55,3 +55,10 @@
 .pro-person-report summary{min-height:44px;cursor:pointer;font-weight:700;align-content:center}
 .pro-person-report summary:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .pro-person-report caption{text-align:left;font-weight:700;padding:8px 0}
+
+.student-assignment-view{display:block;max-width:1180px}
+.student-assignment-view aside,.student-assignment-view .shade,.student-assignment-view main>header .mobile{display:none!important}
+.student-assignment-view main{margin:0}
+.student-assignment-view .student-homework-cols details{background:white;border:1px solid #dbe5df;border-radius:14px;padding:14px}
+.student-assignment-view .student-homework-cols details summary{font-weight:700;cursor:pointer;min-height:44px;align-content:center}
+.student-assignment-view .student-homework-cols details summary:focus-visible{outline:3px solid currentColor;outline-offset:2px}

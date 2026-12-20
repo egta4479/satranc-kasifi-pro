@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {readFileSync,readdirSync} from 'node:fs'
 import {launch} from './server.mjs'
-import {shellLinks,academyLinks,academyActive,isProgress,studyHref,rootHref} from './shell.mjs'
+import {shellLinks,academyLinks,academyActive,isProgress,studyHref,rootHref,assignmentHref} from './shell.mjs'
 
 const school='2d6a9deb-6397-4666-b64a-ec1c3c5e8d01'
 test('Shared shell navigation is role-safe and preserves academy scope',()=>{
@@ -23,6 +23,10 @@ test('Shared shell navigation is role-safe and preserves academy scope',()=>{
  assert.equal(guest.find(x=>x.id==='academy').href,studyHref('guest'))
  assert.equal(guest.find(x=>x.id==='home').href,'/?guest=1')
  assert.equal(rootHref({view:'school',school:'../../secret'}),'/?view=school')
+ const assignment='12345678-1234-4321-8123-123456789123'
+ assert.equal(assignmentHref(school,assignment),'/?view=school&section=assignments&school='+school+'&assignment='+assignment)
+ assert.match(assignmentHref(school,assignment,school),/return=/)
+ assert.equal(assignmentHref(school,'../../secret'),'/?view=school&section=assignments&school='+school)
  assert.equal(studyHref('../staff'),' /learn/personal/coach6.html#learn'.trim())
  assert.equal(academyActive('film'),'library');assert.equal(academyActive('quest'),'library')
  assert.equal(isProgress('skills'),true)
@@ -39,13 +43,13 @@ test('Academy documents and root serve the same shell assets; original study rou
  const url='http://127.0.0.1:'+server.address().port
  const get=(path,opts)=>fetch(url+path,opts)
  const main=await (await get('/')).text()
- assert.match(main,/href="\/shell\.css(?:\?v=1.10.0)?"/)
+ assert.match(main,/href="\/shell\.css(?:\?v=1.11.0)?"/)
  const files=readdirSync('academy-v19').filter(f=>f.endsWith('.html'))
  assert.equal(files.length,7)
  for(const file of files){
   const r=await get('/learn/guest/'+file);assert.equal(r.status,200)
-  const html=await r.text();assert.match(html,/src="\/shell\.mjs(?:\?v=1.10.0)?"/);assert.match(html,/href="\/shell\.css(?:\?v=1.10.0)?"/)
-  assert.match(html,/src="profiles14\.js(?:\?v=1.10.0)?"/)
+  const html=await r.text();assert.match(html,/src="\/shell\.mjs(?:\?v=1.11.0)?"/);assert.match(html,/href="\/shell\.css(?:\?v=1.11.0)?"/)
+  assert.match(html,/src="profiles14\.js(?:\?v=1.11.0)?"/)
  }
  const module=await get('/shell.mjs');assert.equal(module.status,200);assert.match(await module.text(),/customElements\.define\('kasif-navigation'/)
  const css=await get('/shell.css');assert.equal(css.status,200);assert.match(await css.text(),/\.kasif-top-nav/)
@@ -56,12 +60,12 @@ test('Academy documents and root serve the same shell assets; original study rou
  assert.equal(register.status,200);const cookie=register.headers.get('set-cookie').split(';')[0]
  const boot=await (await get('/learn/personal/profiles14.js',{headers:{cookie}})).text();assert.match(boot,/"mode":"student"/);assert.match(boot,/"logged":true/)
  assert.match(boot,/kasif-navigation/)
- for(const file of ['coach6.html','coach6-app.mjs?v=1.10.0','library-index.mjs?v=1.10.0','pro-training.css?v=1.10.0','profiles14.js?v=1.10.0']){
+ for(const file of ['coach6.html','coach6-app.mjs?v=1.11.0','library-index.mjs?v=1.11.0','pro-training.css?v=1.11.0','profiles14.js?v=1.11.0']){
   const response=await get('/learn/guest/'+file);assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store',file)
  }
  const entry=await (await get('/learn/guest/coach6.html')).text()
- assert.match(entry,/coach6-app\.mjs\?v=1\.10\.0/)
- const library=await (await get('/learn/guest/library-index.mjs?v=1.10.0')).text()
+ assert.match(entry,/coach6-app\.mjs\?v=1\.11\.0/)
+ const library=await (await get('/learn/guest/library-index.mjs?v=1.11.0')).text()
  assert.match(library,/Temel kurallar/);assert.match(library,/Taktik ve mat/)
  const rootCSS=readFileSync('platform/shell.css','utf8');assert.match(rootCSS,/focus-visible/)
 })

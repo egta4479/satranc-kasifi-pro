@@ -124,3 +124,13 @@ body.guided-basics .road-basic-retry[hidden]{display:none!important}
 #view details.card>summary{cursor:pointer;font-weight:700;min-height:44px;align-content:center}
 #view details.card>summary:focus-visible{outline:3px solid currentColor;outline-offset:3px}
 @media(max-width:650px){.simple-settings,.simple-progress{grid-template-columns:1fr}}
+
+.homework-section{display:block;scroll-margin-top:16px}
+.homework-list{display:grid;gap:8px;margin-top:12px}
+.homework-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin:8px 0;flex-wrap:wrap}
+.homework-card h3,.homework-card p{margin:2px 0}
+.homework-card .btn{min-height:44px}
+.homework-archive{margin-top:12px}
+.homework-archive summary{font-weight:700;cursor:pointer;min-height:44px;align-content:center}
+.homework-archive summary:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+@media(max-width:600px){.homework-card{align-items:flex-start;flex-direction:column}}

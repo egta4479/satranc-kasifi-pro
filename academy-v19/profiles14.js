@@ -84,7 +84,7 @@
   if(new Blob([JSON.stringify(next)]).size>5*1024*1024)throw Error('Birleşik kayıt 5 MB sınırını aştı.')
   data=next;schedule();await sync();return true
  }
- window.proTraining={scope:boot.scope,guest,sync,download,importBackup}
+ window.proTraining={scope:boot.scope,mode:boot.mode,guest,sync,download,importBackup}
  function mount(){
   document.body.classList.add('kasif-academy-page')
   const nav=document.createElement('kasif-navigation')
