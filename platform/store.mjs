@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { create, run, view, done } from '../lib/school.mjs'
 import { flag } from '../lib/clock.mjs'
 import { tasks } from './tasks.mjs'
+import {access,roleAllowed,setupAccess} from './access.mjs'
 export function ensure(ok, message = 'Bu işlem için yetkiniz yok.') {
   if (!ok) throw new Error(message)
 }
@@ -42,7 +43,7 @@ export async function store(file, pool) {
   await db.exec(`CREATE TABLE IF NOT EXISTS recovery(account TEXT PRIMARY KEY,proof TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS licenses(school TEXT PRIMARY KEY,seats INTEGER NOT NULL,expires TEXT NOT NULL,plan TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS redeemed(serial TEXT PRIMARY KEY,school TEXT NOT NULL);
- 
+
  CREATE TABLE IF NOT EXISTS accounts(id TEXT PRIMARY KEY,handle TEXT UNIQUE,salt TEXT,digest TEXT);
  CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,account TEXT REFERENCES accounts ON DELETE CASCADE,until BIGINT);
  CREATE TABLE IF NOT EXISTS schools(id TEXT PRIMARY KEY,name TEXT,groups_json TEXT,rev INTEGER);
@@ -55,6 +56,7 @@ export async function store(file, pool) {
       `CREATE TABLE IF NOT EXISTS ${type}(${postgres ? 'rowid BIGSERIAL,' : ''}school TEXT REFERENCES schools ON DELETE CASCADE,k TEXT,data TEXT NOT NULL,PRIMARY KEY(school,k))`,
     )
   await db.exec('CREATE INDEX IF NOT EXISTS memberships ON members(k)')
+  await setupAccess(db)
   async function load(id) {
     const row = await stmt('SELECT * FROM schools WHERE id=?' + lock).get(id)
     ensure(row, 'Okul veya davet bulunamadı.')
@@ -143,13 +145,19 @@ export async function store(file, pool) {
     return out
   }
   async function authorized(uid, id) {
-    return !!(await stmt('SELECT 1 FROM members WHERE school=? AND k=?').get(id, uid))
+    const member=await stmt('SELECT data FROM members WHERE school=? AND k=?').get(id,uid)
+    return !!member&&roleAllowed((await access(db,uid)).mode,JSON.parse(member.data).role)
   }
   async function command(uid, a, now = Date.now()) {
-    if (a.op === 'list')
-      return { list: (await stmt('SELECT id,name,data FROM schools JOIN members ON id=school WHERE k=?').all(uid)).map(({id,name,data})=>({id,name,role:JSON.parse(data).role})) }
+    if (a.op === 'list'){
+      const {mode,canCreate}=await access(db,uid)
+      return {list:(await stmt('SELECT id,name,data FROM schools JOIN members ON id=school WHERE k=?').all(uid)).map(({id,name,data})=>({id,name,role:JSON.parse(data).role})).filter(x=>roleAllowed(mode,x.role)),mode,canCreate}
+    }
     return tx(async () => {
+      const account=await access(db,uid)
+      ensure(account.mode,'Geçerli hesap gerekli.')
       if (a.op === 'create') {
+        ensure(account.canCreate,'Bu hesap okul oluşturamaz. Kurum yöneticisi hesabı gerekir.')
         const s = create(a.name, uid, a.nick)
         await save(s, null, s.members[0].id, 'create')
         return present(s, uid)
@@ -183,6 +191,22 @@ export async function store(file, pool) {
         detail.before = g.result
       }
       switch (a.op) {
+        case 'enroll': {
+          ensure(staff,'Öğrenci eklemek için öğretmen veya yönetici yetkisi gerekir.')
+          const group=String(a.group||'').trim()
+          if(a.newGroup===true||a.newGroup==='on')run(s,uid,{op:'group',name:group},now)
+          const prior=new Set(s.kids.map(k=>k.id))
+          run(s,uid,{op:'kid',group,name:a.name},now)
+          const added=s.kids.filter(k=>!prior.has(k.id))
+          ensure(added.length>0,'En az bir öğrenci ekleyin.')
+          for(const k of added){
+            run(s,uid,{op:'invite',role:'Oyuncu',kid:k.id},now)
+            if(a.withParent===true||a.withParent==='on')run(s,uid,{op:'invite',role:'Veli',kid:k.id},now)
+          }
+          detail.count=added.length
+          detail.kids=added.map(k=>k.id)
+          break
+        }
         case 'license': {
           ensure(admin)
           const p = verify(a.code, id)
@@ -236,7 +260,7 @@ export async function store(file, pool) {
         }
         case 'transfer': {
           const target = s.members.find((x) => x.id === a.member && x.role === 'Öğretmen')
-          ensure(admin && target)
+          ensure(admin && target && roleAllowed((await access(db,target.uid)).mode,'Yönetici'),'Yalnızca yetkili kurum hesabına yönetim devredilebilir.')
           me.role = 'Öğretmen'
           target.role = 'Yönetici'
           s.invites = []
@@ -326,8 +350,8 @@ export async function store(file, pool) {
           if (a.op === 'join') {
             const v = s.invites.find((x) => x.code === a.code)
             ensure(
-              v && (v.role !== 'Oyuncu' || !s.members.some((x) => x.role === 'Oyuncu' && x.kid === v.kid)),
-              'Geçersiz davet veya oyuncu zaten bağlı.',
+              v && roleAllowed(account.mode,v.role) && (v.role !== 'Oyuncu' || !s.members.some((x) => x.role === 'Oyuncu' && x.kid === v.kid)),
+              'Bu davet hesap türünüze ait değil, geçersiz veya oyuncu zaten bağlı.',
             )
           }
           if (a.op === 'result' && e?.online) ensure(admin, 'Çevrimiçi hakem kararı yöneticiye aittir.')
@@ -347,7 +371,7 @@ export async function store(file, pool) {
           run(s, uid, a, now)
       }
       if (['result', 'start', 'finish', 'move', 'resign'].includes(a.op) && e && done(e)) e.closed = now
-      if (['kid', 'event'].includes(a.op)) {
+      if (['kid', 'event','enroll'].includes(a.op)) {
         const license = await stmt('SELECT * FROM licenses WHERE school=?').get(id)
         if (license) {
           ensure(
@@ -361,7 +385,9 @@ export async function store(file, pool) {
         s.lessons = s.lessons.filter((x) => s.members.some((m) => m.id === x.owner))
       if (g && Number.isInteger(a.index)) detail.after = g.result
       await save(s, before, me?.id || s.members.at(-1).id, a.op, detail)
-      return present(s, uid)
+      const out=await present(s,uid)
+      if(a.op==='enroll')out.enrollment={kids:out.kids.filter(k=>detail.kids.includes(k.id)),invites:out.invites.filter(i=>detail.kids.includes(i.kid))}
+      return out
     })
   }
   // WebSocket moves lock only the school sequence and consult one event and game.
@@ -375,7 +401,7 @@ export async function store(file, pool) {
           (await stmt('SELECT data FROM ' + table + ' WHERE school=? AND k=?').get(id, k))?.data || 'null',
         )
       const me = await read('members', uid)
-      ensure(root && me?.role === 'Oyuncu')
+      ensure(root && me?.role === 'Oyuncu' && (await access(db,uid)).mode==='student')
       const e = await read('events', a.event)
       const last = e?.rounds.at(-1)
       ensure(e?.online && !e.closed && last && e.rounds.length === a.round && last[a.index] === a.game)

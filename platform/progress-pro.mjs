@@ -1,6 +1,7 @@
 // Unified, account-scoped V19 study records. School assignments remain server-verified.
 import { sanitizeV6 } from '../academy-v19/coach6-store.mjs'
 import { createHash } from 'node:crypto'
+import {access,roleAllowed} from './access.mjs'
 export const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
 export const MAX_STATE = 5 * 1024 * 1024
 const allow = /^(sk-[a-z0-9-]+|satranc-kasifi[-a-z0-9]+|pace14|goal16|home14|errors15|guess15|transfer15|depth18|tale18|coach18)$/i
@@ -62,7 +63,7 @@ export async function createProgress(db) {
     if (typeof requested !== 'string' || !uuid.test(requested)) throw new ProError('Geçersiz eğitim alanı.')
     const member = await stmt('SELECT data FROM members WHERE school=? AND k=?').get(requested,uid)
     const m = member && JSON.parse(member.data)
-    if (m?.role !== 'Oyuncu' || !m.kid) throw new ProError('Bu öğrenci alanında çalışma yetkiniz yok.',403)
+    if (m?.role !== 'Oyuncu' || !m.kid || (await access(db,uid)).mode!=='student') throw new ProError('Bu öğrenci alanında çalışma yetkiniz yok.',403)
     const row = await stmt('SELECT data FROM kids WHERE school=? AND k=?').get(requested,m.kid)
     if (!row) throw new ProError('Öğrenci kaydı bulunamadı.',403)
     return { scope:requested+':'+m.kid, key:uid+':'+requested+':'+m.kid, name:JSON.parse(row.data).name, account:uid, school:requested,kid:m.kid }
@@ -102,6 +103,7 @@ export async function createProgress(db) {
     const r=await stmt('SELECT data FROM members WHERE school=? AND k=?').get(requested,uid)
     if(!r) throw new ProError('Bu okula erişemezsiniz.',403)
     const m=JSON.parse(r.data),staff=['Yönetici','Öğretmen'].includes(m.role)
+    if(!roleAllowed((await access(db,uid)).mode,m.role))throw new ProError('Bu hesap türü bu rapora erişemez.',403)
     if(!staff&&!['Oyuncu','Veli'].includes(m.role)) throw new ProError('Rapor erişimi yok.',403)
     const roster=(await stmt('SELECT k,data FROM kids WHERE school=?').all(requested)).filter(x=>staff||x.k===m.kid)
     // Only currently linked players are included, not personal-account study.

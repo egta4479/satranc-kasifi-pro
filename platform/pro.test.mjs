@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {launch} from './server.mjs'
+import {fixtureMode} from './test-fixture.mjs'
 import {realPuzzles} from '../academy-v19/real-puzzles.mjs'
 import {films} from '../academy-v19/lessons12.mjs'
 import {tasks} from './tasks.mjs'
@@ -27,7 +28,11 @@ test('Pro accounts, consent boundaries, revisions, school reports, assignment se
  }
  async function account(handle){
   const r=await post('/api/auth',{op:'register',handle,password:'test-only-'+crypto.randomUUID()})
-  assert.equal(r.status,200);return r.cookie
+  assert.equal(r.status,200)
+  const id=(await state.stmt('SELECT id FROM accounts WHERE handle=?').get(handle)).id
+  if(handle==='pro-owner')await fixtureMode(state,id,'staff',true)
+  if(handle==='pro-parent')await fixtureMode(state,id,'parent')
+  return r.cookie
  }
  const cookies=[];for(const handle of ['pro-owner','pro-player','pro-parent','pro-other','pro-second'])cookies.push(await account(handle));const [owner,player,parent,other,second]=cookies
  async function get(path,cookie=''){return fetch(origin+path,{headers:{cookie},redirect:'manual'})}

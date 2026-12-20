@@ -1,8 +1,9 @@
 import {issue} from './license.mjs'
 import {ProError,uuid} from './progress-pro.mjs'
+import {access} from './access.mjs'
 export const isOperator=uid=>typeof uid==='string'&&uuid.test(process.env.PRO_ADMIN_ACCOUNT_ID||'')&&uid===process.env.PRO_ADMIN_ACCOUNT_ID
 export async function operatorAction(db,uid,a){
- if(!isOperator(uid))throw new ProError('Platform yöneticisi yetkisi gerekli.',403)
+ if(!isOperator(uid)||(await access(db,uid)).mode!=='staff')throw new ProError('Platform yöneticisi yetkisi gerekli.',403)
  const {stmt}=db
  if(a.op==='overview'){
   const counts={}

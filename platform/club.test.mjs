@@ -8,8 +8,10 @@ import { done, run, create, view } from '../lib/school.mjs'
 import { initial, update, ratings, review } from '../lib/ratings.mjs'
 import { library, tasks } from './tasks.mjs'
 import { Chess } from '../lib/chess.mjs'
+import {fixtureAccount} from './test-fixture.mjs'
 async function setup(db, owner = 'owner', title = 'Okul', count = 4) {
   db ??= await store(':memory:')
+  await fixtureAccount(db,owner,'staff',true)
   let s = await db.command(owner, { op: 'create', name: title, nick: 'Yönetim' })
   async function send(op, extra = {}, user = owner) {
     const data = await db.command(user, { op, school: s.id, rev: s.rev, ...extra })
@@ -18,7 +20,8 @@ async function setup(db, owner = 'owner', title = 'Okul', count = 4) {
   }
   await send('group', { name: '2A' })
   await send('kid', { name: ['Ada', 'Bora', 'Cem', 'Ece'].slice(0, count).join('\n'), group: '2A' })
-  async function attach(role, user, kid) {
+  async function attach(role,user,kid){
+    await fixtureAccount(db,user,role==='Oyuncu'?'student':role==='Veli'?'parent':'staff')
     const code = (await send('invite', { role, kid })).invites[0].code
     const out = await send('join', { code, name: 'Kullanıcı' }, user)
     await assert.rejects(async () => await send('join', { code, name: 'Yeni' }, 'other'))

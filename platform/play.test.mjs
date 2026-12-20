@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {WebSocket} from 'ws'
 import {launch} from './server.mjs'
+import {fixtureMode} from './test-fixture.mjs'
 import {controls,messages} from '../lib/play-rules.mjs'
 const password='synthetic-play-test-2026!'
 async function setup(t){
@@ -16,7 +17,11 @@ async function setup(t){
  }
  async function account(handle){
   const r=await post('/api/auth',{op:'register',handle,password});assert.equal(r.status,200,JSON.stringify(r.data))
-  return {cookie:r.cookie,id:(await state.stmt('SELECT id FROM accounts WHERE handle=?').get(handle)).id,handle}
+  const id=(await state.stmt('SELECT id FROM accounts WHERE handle=?').get(handle)).id
+  if(handle.startsWith('owner-'))await fixtureMode(state,id,'staff',true)
+  if(handle.startsWith('parent-'))await fixtureMode(state,id,'parent')
+  if(handle==='test-teacher')await fixtureMode(state,id,'staff')
+  return {cookie:r.cookie,id,handle}
  }
  const play=(user,op,extra={})=>post('/api/play',{op,...extra},user?.cookie)
  const ok=async(user,op,extra={})=>{const r=await play(user,op,extra);assert.equal(r.status,200,JSON.stringify(r.data));return r.data}

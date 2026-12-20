@@ -3,6 +3,7 @@ import {Chess} from '../lib/chess.mjs'
 import {initial,update} from '../lib/ratings.mjs'
 import {remaining} from '../lib/clock.mjs'
 import {ensure} from './store.mjs'
+import {access,roleAllowed} from './access.mjs'
 
 import {controls,messages} from '../lib/play-rules.mjs'
 const byControl=new Map(controls.map(x=>[x.id,x]))
@@ -42,7 +43,8 @@ export async function createPlay(db){
  }
  const publicProfile=(p,now)=>({id:p.id,alias:p.alias,online:now-Number(p.seen)<onlineMs,rating:clamp(json(p).rating.rating),games:json(p).rating.games})
  async function memberships(uid){
-  return (await stmt('SELECT school,data FROM members WHERE k=?').all(uid)).map(x=>({school:x.school,...JSON.parse(x.data)}))
+  const {mode}=await access(db,uid)
+  return (await stmt('SELECT school,data FROM members WHERE k=?').all(uid)).map(x=>({school:x.school,...JSON.parse(x.data)})).filter(x=>roleAllowed(mode,x.role))
  }
  async function schoolPolicy(school){
   return (await stmt('SELECT enabled,cross_school FROM play_school_policy WHERE school=?').get(school))||{enabled:1,cross_school:0}

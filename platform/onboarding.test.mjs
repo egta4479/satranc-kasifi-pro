@@ -74,7 +74,8 @@ test('Atomic onboarding, role-scoped one-use admissions, teacher bulk invitation
  const parentCode=school.invites.find(i=>i.role==='Veli'&&i.kid===kale.id).code
  const parent=await auth('existing-parent',{kind:'personal',adultConfirmed:true})
  assert.equal(parent.status,200)
- const linked=await auth('existing-parent',join('Veli',parentCode),'login')
+ assert.equal((await auth('existing-parent',join('Veli',parentCode),'login')).status,400)
+ const linked=await auth('new-parent',join('Veli',parentCode))
  assert.equal(linked.status,200);assert.equal(linked.data.school.role,'Veli')
  const parentView=(await post('/api/school',{op:'read',school:id},linked.cookie)).data
  assert.equal(parentView.kids.length,1);assert.equal(parentView.kids[0].id,kale.id);assert.equal(parentView.invites.length,0)

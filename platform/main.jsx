@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import Panel from '../app/panel'
 import { SchoolTools, GameTools } from './tools'
 import { ProHome, ProSchoolLearning, trainingURL } from './pro-home'
-import { Entry, JoinExisting } from './onboarding'
+import { Entry, JoinExisting, CreateSchoolExisting } from './onboarding'
 import {PlayCenter} from './play.jsx'
 import { parseInvitation } from '../lib/onboarding.mjs'
 import './pro.css'
@@ -15,12 +15,13 @@ const features = { SchoolTools, GameTools, ProSchoolLearning, trainingURL }
 function Root() {
   const [invite, I] = useState(()=>parseInvitation(location.hash))
   const [code, C] = useState(''), [logged, L] = useState(null), [operator, U] = useState(false),
+    [accountMode,AM]=useState(null),[canCreate,CC]=useState(false),[creating,CR]=useState(false),
     [guest, G] = useState(new URLSearchParams(location.search).get('guest')==='1'&&!invite),
     [mode, M] = useState(['school','play'].includes(new URLSearchParams(location.search).get('view'))?new URLSearchParams(location.search).get('view'):'home'),
     [err, F] = useState(''), [busy, B] = useState(false), [join, J] = useState(!!invite)
   useEffect(() => {
     if(invite) history.replaceState(null,'',location.pathname+location.search)
-    fetch('/api/session').then(x=>x.json()).then(x=>{L(!!x.logged);U(!!x.operator)})
+    fetch('/api/session').then(x=>x.json()).then(x=>{L(!!x.logged);U(!!x.operator);AM(x.mode||null);CC(!!x.canCreate);if(x.logged)G(false)})
       .catch(()=>{L(false);F('Sunucuya bağlanılamadı. Yeniden deneyebilir veya misafir derslerini açabilirsin.')})
   }, [])
   function openSchool(id) {
@@ -34,7 +35,7 @@ function Root() {
       const data=await res.json()
       if(!res.ok)throw Error(data.error||'İşlem tamamlanamadı.')
       if(a.op==='logout'){localStorage.removeItem('kasif-active');sessionStorage.clear()}
-      C(data.recovery||'');L(!!data.logged);U(!!data.operator);G(false);I(null);J(false)
+      C(data.recovery||'');L(!!data.logged);U(!!data.operator);AM(data.mode||null);CC(!!data.canCreate);G(false);I(null);J(false);CR(false)
       if(data.school)openSchool(data.school.id)
       else M('home')
     }catch(e){F(e.message)}finally{B(false)}
@@ -44,7 +45,7 @@ function Root() {
     try{
       const r=await fetch('/api/school',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)})
       const data=await r.json();if(!r.ok)throw Error(data.error)
-      I(null);J(false);openSchool(data.id)
+      I(null);J(false);CR(false);openSchool(data.id)
     }catch(e){F(e.message)}finally{B(false)}
   }
   function exitApp() {
@@ -56,10 +57,13 @@ function Root() {
   }
   if(logged===null)return <center>Oturum kontrol ediliyor…</center>
   if(code)return <main className="recovery"><section><h1>Hesabın hazır!</h1><p>Parolanı unutursan bu tek kullanımlık kurtarma koduna ihtiyacın olacak. Kod yalnızca bir kez gösterilir. Varsa velinle güvenli bir yerde sakla.</p><code>{code}</code><button type="button" onClick={()=>navigator.clipboard?.writeText(code)}>Kodu kopyala</button><button className="primary" onClick={()=>C('')}>Kaydettim, devam et</button></section></main>
-  if(logged&&join)return <JoinExisting invite={invite} onJoin={joinSchool} onCancel={()=>{J(false);I(null);F('')}} busy={busy} error={err}/>
-  if((logged||guest)&&mode==='home')return <ProHome logged={logged} operator={operator} openSchool={openSchool} openPlay={()=>M('play')} joinSchool={()=>{F('');J(true)}} exit={exitApp}/>
-  if((logged||guest)&&mode==='play')return <PlayCenter logged={logged} home={()=>M('home')} exit={exitApp}/>
-  if(logged||guest)return <><Panel logged={logged} features={features} play={()=>M('play')} exit={exitApp} home={()=>M('home')}/>{err&&<p role="alert">{err}</p>}</>
+  const startJoin=()=>{F('');J(true)}
+  const startCreate=()=>{if(canCreate&&accountMode==='staff'){F('');CR(true)}}
+  if(logged&&creating&&canCreate&&accountMode==='staff')return <CreateSchoolExisting onCreate={joinSchool} onCancel={()=>{CR(false);F('')}} busy={busy} error={err}/>
+  if(logged&&join)return <JoinExisting accountMode={accountMode} invite={invite} onJoin={joinSchool} onCancel={()=>{J(false);I(null);F('')}} busy={busy} error={err}/>
+  if((logged||guest)&&mode==='home')return <ProHome logged={logged} accountMode={accountMode} canCreate={canCreate} operator={operator} openSchool={openSchool} openPlay={()=>M('play')} joinSchool={startJoin} createSchool={startCreate} exit={exitApp}/>
+  if((logged||guest)&&mode==='play')return <PlayCenter logged={logged} accountMode={accountMode} home={()=>M('home')} exit={exitApp}/>
+  if(logged||guest)return <><Panel logged={logged} accountMode={accountMode} canCreate={canCreate} joinSchool={startJoin} createSchool={startCreate} features={features} play={()=>M('play')} exit={exitApp} home={()=>M('home')}/>{err&&<p role="alert">{err}</p>}</>
   return <Entry invite={invite} onAuth={auth} busy={busy} error={err} setError={F} onGuest={()=>{G(true);M('home');I(null);J(false)}}/>
 }
 createRoot(document.getElementById('root')).render(<Root/>)

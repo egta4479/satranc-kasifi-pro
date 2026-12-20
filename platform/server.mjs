@@ -11,6 +11,7 @@ import { createProgress, ProError, MAX_STATE } from './progress-pro.mjs'
 import {isOperator,operatorAction} from './operator.mjs'
 import {normalizeAdmission} from '../lib/onboarding.mjs'
 import {createPlay} from './play-store.mjs'
+import {access,pinMode,modeForRegistration} from './access.mjs'
 const digest = (x) => createHash('sha256').update(x).digest('hex')
 const derive = (pw, salt) => promisify(scrypt)(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
 const types = {
@@ -143,7 +144,10 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         token = session(req),
         uid = await user(token)
       if (req.method === 'GET') {
-        if (path === '/api/session') return reply({ logged: !!uid, operator:isOperator(uid) })
+        if (path === '/api/session'){
+          const rights=await access(state.db,uid)
+          return reply({logged:!!uid,...rights,operator:rights.mode==='staff'&&isOperator(uid)})
+        }
         const study = path.match(/^\/learn\/([^/]+)\/(.*)$/)
         if (study) {
           const [,scope,raw] = study
@@ -252,6 +256,8 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
             ensure(!account, 'Bu kullanıcı adı alınmış.')
             id = randomUUID()
             await stmt('INSERT INTO accounts VALUES(?,?,?,?)').run(id, name, salt, value.toString('hex'))
+            const {mode,createSchool}=modeForRegistration(admission)
+            await pinMode(state.db,id,mode,createSchool)
           } else {
             const current = await stmt(
               'SELECT * FROM accounts WHERE handle=?' + (state.db.postgres ? ' FOR UPDATE' : ''),
@@ -281,6 +287,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
               if (a.op === 'rotate') ensure(uid === id)
             }
           }
+          if(a.op==='login'&&a.expectedMode!=null)ensure((await access(state.db,id)).mode===a.expectedMode,'Bu hesap seçtiğiniz giriş türüne ait değil.')
           // A failed or mismatched invitation rolls back account creation, recovery and session.
           if (admission) admitted = await command(id, admission)
           if (a.op !== 'login')
@@ -293,7 +300,8 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         if (a.op === 'reset') for (const ws of sockets.clients) if (ws.uid === id) ws.close(4001)
         cookie(raw, 43200)
         if (admitted) notify(admitted.id)
-        return reply({ logged: true, operator:isOperator(id), recovery: a.op === 'login' ? undefined : recovery,
+        const rights=await access(state.db,id)
+        return reply({ logged:true,...rights,operator:rights.mode==='staff'&&isOperator(id), recovery:a.op==='login'?undefined:recovery,
           school: admitted ? {id:admitted.id,name:admitted.name,role:admitted.me.role} : undefined })
       }
       if (!uid) return reply({ error: 'Oturum sona erdi. Tekrar giriş yapın.' }, 401)

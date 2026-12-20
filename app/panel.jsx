@@ -51,7 +51,7 @@ const field = (title, name = 'name') => (
     <input name={name} required maxLength={54} minLength={2} />
   </label>
 )
-export default function Panel({ logged, auth, features, exit, home, play }) {
+export default function Panel({ logged, auth, features, exit, home, play, accountMode,canCreate,joinSchool,createSchool }) {
   const { SchoolTools, GameTools, ProSchoolLearning, trainingURL } = features || {}
   const channel = useRef(null),
     [online, connected] = useState(false),
@@ -70,10 +70,11 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
     [round, H] = useState(-1),
     [idx, I] = useState(null),
     [busy, B] = useState(false),
-    [big, Z] = useState(false), [kidDraft, KD] = useState(''), [selectedKid, SK] = useState('')
+    [big, Z] = useState(false), [kidDraft, KD] = useState(''), [selectedKid, SK] = useState(''),[loaded,LD]=useState(false),[newGroup,NG]=useState(false),[enrollment,EN]=useState(null)
   const raw = useRef(null),
     dialog = useRef(null)
   function sample() {
+    if(logged&&features)return
     raw.current = JSON.parse(sessionStorage.getItem('kasif-demo') || 'null') || demo()
     set(view(raw.current, 'demo'))
     localStorage.removeItem('kasif-active')
@@ -92,8 +93,11 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
   }
   function show(m) {
     F('')
+    if(features&&logged&&m==='kid')m='enroll'
+    if(features&&logged&&m==='create'){if(canCreate&&accountMode==='staff')createSchool?.();return}
+    if(features&&logged&&m==='join'){joinSchool?.();return}
     M(m)
-    if(m==='kid')KD('')
+    if(m==='kid'||m==='enroll'){KD('');NG(!s?.groups.length)}
     if(m==='invite')R(s?.me.role==='Yönetici'?'Öğretmen':'Oyuncu')
     O(false)
     G('')
@@ -109,18 +113,17 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
           let { list } = await api({ op: 'list' })
           L(list)
           let id = localStorage.getItem('kasif-active')
-          if (!id && features && list.length) id = list[0].id
+          if (features && list.length&&!list.some(x=>x.id===id)) id=list[0].id
           if (list.some((x) => x.id === id)) {
             set(await api({ op: 'read', school: id }))
             return
           }
         }
-        sample()
-        if (features && logged) M('schools')
+        if(!logged||!features)sample()
       } catch (x) {
-        sample()
+        if(!logged||!features)sample()
         F(x.message)
-      }
+      } finally {LD(true)}
     })()
   }, [])
   let e = s?.events.find((x) => x.id === event),
@@ -266,9 +269,9 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
       clearInterval(t)
     }
   }, [s, test, e, modal, busy])
-  if (!s) return <center>Satranç kulübü açılıyor…</center>
-  let admin = s.me.role === 'Yönetici',
-    staff = admin || s.me.role === 'Öğretmen',
+  if(!s)return loaded?<main className="entry-join-overlay" style={{marginLeft:0}}><section className="entry-join"><h2>Okulum</h2>{err?<p role="alert">{err}</p>:<p>{accountMode==='student'?'Henüz bir okula bağlı değilsin. Davet kodunla katıl.':'Henüz bağlı bir kurum hesabı bulunmuyor.'}</p>}<button className="primary" onClick={joinSchool}>Davet koduyla katıl</button>{accountMode==='staff'&&canCreate&&<button onClick={createSchool}>Okul oluştur</button>}<button onClick={home}>Ana sayfaya dön</button></section></main>:<center>Satranç kulübü açılıyor…</center>
+  let admin = s.me.role === 'Yönetici'&&(!logged||accountMode==='staff'||!features),
+    staff = admin || s.me.role === 'Öğretmen'&&(!logged||accountMode==='staff'||!features),
     name = (id) => e?.players.find((x) => x.id === id)?.name || 'Bay',
     kid = (id) => s.kids.find((x) => x.id === id)?.name,
     active = s.events.filter((x) => phase(x) === 1),
@@ -300,11 +303,12 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
       }
       set((old) => (old?.id === data.id && old.rev > data.rev ? old : data))
       M('')
-      if (['create', 'read', 'join'].includes(a.op) && data.id !== s.id) go(0)
+      if (['create', 'read', 'join'].includes(a.op) && data.id !== s.id){EN(null);go(0)}
       if (a.op === 'event') go(1, data.events[0].id)
       if (a.op === 'transfer') go(0)
       if (a.op === 'group') go(2)
       if (a.op === 'kid') go(3)
+      if(a.op==='enroll'){EN(data.enrollment);go(3)}
       if (['invite','batchInvite'].includes(a.op)) go(4)
       if(a.op==='moveKid')go(3)
       if (a.op === 'start') {
@@ -320,7 +324,9 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
   function submit(ev) {
     ev.preventDefault()
     let f = new FormData(ev.target)
-    act({ op: modal, ...Object.fromEntries(f), ids: f.getAll('ids') })
+    let fields=Object.fromEntries(f)
+    if(modal==='enroll')fields={...fields,group:newGroup?fields.newClass:fields.group,newGroup,withParent:f.has('withParent')}
+    act({ op: modal, ...fields, ids: f.getAll('ids') })
   }
   const addEvent = staff && (
     <button
@@ -354,7 +360,7 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
     </button>
   ))
   const actions = [
-    ['Öğrenci ekle', GraduationCap, s.groups.length ? 'kid' : 'group'],
+    ['Öğrenci ekle ve davet oluştur', GraduationCap, 'kid'],
     ['Sınıf oluştur', School, 'group'],
     ...(staff ? [['Üye davet et', KeyRound, 'invite']] : []),
   ]
@@ -424,7 +430,7 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
             <span className="avatar">{s.me.name[0]}</span>
             <span>
               {s.me.name}
-              <small>{s.me.role}</small>
+              <small>{s.me.role==='Oyuncu'?'Öğrenci':s.me.role}</small>
             </span>
           </button>
           {features ? (
@@ -467,7 +473,7 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
             </button>
           )}
           <button className="tag" onClick={() => show('schools')}>
-            {test ? 'Demo · Okuluna geç' : s.me.role}
+            {test?'Demo · Okuluna geç':s.me.role==='Oyuncu'?'Öğrenci':s.me.role}
             <ChevronRight />
           </button>
         </header>
@@ -479,7 +485,7 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
             </div>
           )}
           {ProSchoolLearning && (page===5||page===6) && <ProSchoolLearning {...{s,test,logged,page}}/>}
-          {features && page >= 5 && (
+          {features && page>=5 && (page<8||admin) && (
             <SchoolTools key={s.id + page} {...{ s, page, admin, staff, test, act, go, logged }} />
           )}
 
@@ -514,7 +520,7 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
                 <button onClick={()=>go(1)}><Trophy/> Turnuvalarım<small>Maçlarını ve puanlarını gör.</small></button>{play&&<button onClick={play}><Users/> Arkadaşlarımla oyna<small>Serbest maç merkezi</small></button>}
               </div>}
               {features&&!test&&s.me.role==='Veli'&&<div className="student-start-grid"><button className="primary" onClick={()=>go(6)}><Activity/> Çocuğumun gelişimi</button><button onClick={()=>go(5)}><BookOpen/> Ödevleri</button><button onClick={()=>go(1)}><Trophy/> Turnuvaları</button></div>}
-              {staff&&!test&&(!s.groups.length||!s.kids.length||!s.linked?.some(x=>x.role==='Oyuncu'))&&<section className="school-setup"><h2>Okulunu hazırla</h2><p>{!s.groups.length?'İlk sınıfını oluştur.':!s.kids.length?'Sınıfına öğrenci ekle.':'Öğrenci hesaplarını davetlerle sınıfına bağla.'}</p><button className="primary" onClick={()=>show(!s.groups.length?'group':!s.kids.length?'kid':'batchInvite')}>{!s.groups.length?'Sınıf oluştur':!s.kids.length?'Öğrenci ekle':'Sınıfa toplu davet oluştur'}</button></section>}
+              {staff&&!test&&(!s.kids.length||!s.linked?.some(x=>x.role==='Oyuncu'))&&<section className="school-setup"><h2>Okulunu hazırla</h2><p>{!s.groups.length?'İlk sınıfını oluştur.':!s.kids.length?'Sınıfına öğrenci ekle.':'Öğrenci davetlerini paylaş; hesapları kayıt sırasında sınıfa bağlanır.'}</p><button className="primary" onClick={()=>show(!s.kids.length?'kid':'batchInvite')}>{!s.kids.length?'Öğrenci ekle ve davet oluştur':'Sınıfa toplu davet oluştur'}</button></section>}
               {staff && (
                 <div className="stats">
                   {[
@@ -738,7 +744,7 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
               </div>
             </>
           )}
-          {page === 2 && (
+          {page === 2 && staff && (
             <section>
               <div className="line">
                 <h2>Sınıflar</h2>
@@ -764,23 +770,26 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
               ))}
             </section>
           )}
-          {page === 3 && (
+          {page === 3 && staff && (
             <section>
               <div className="line">
                 <h2>Öğrenciler</h2>
                 {groups}
-                <button className="primary" onClick={() => show(s.groups.length ? 'kid' : 'group')}>
-                  {s.groups.length ? 'Öğrenci ekle' : 'Sınıf oluştur'}
+                <button className="primary" onClick={()=>show('kid')}>
+                  {features&&logged?'Öğrenci ekle ve davet oluştur':'Öğrenci ekle'}
                 </button>
               </div>
+              {enrollment&&<section className="enrollment-result"><div className="line"><h2>{enrollment.kids.length} öğrenci eklendi</h2><button onClick={()=>EN(null)}>Kapat</button></div><p>Davet bağlantısını öğrenciye veya velisine özel olarak gönder. Hesabını açınca otomatik sınıfına katılır.</p>{s.invites.some(i=>enrollment.kids.some(k=>k.id===i.kid))?<><button onClick={()=>exportInvitations(s.invites.filter(i=>enrollment.kids.some(k=>k.id===i.kid)),enrollment.kids)}><Download/> Davet listesini indir</button>{s.invites.filter(i=>enrollment.kids.some(k=>k.id===i.kid)).map(i=><InviteCard key={i.code} invite={i} name={enrollment.kids.find(k=>k.id===i.kid)?.name} test={test} onCancel={()=>act({op:'revoke',code:i.code})}/>)}</>:<p>Bu öğrenciler için bekleyen davet kalmadı.</p>}</section>}
+              {!roster.length&&<p>Öğrenci ekleyip davetini göndererek başla.</p>}
               {roster.map((x) => (
                 <div className="row" key={x.id}>
                   <span className="avatar">{x.name[0]}</span>
                   <b className="grow">{x.name}</b>
                   {x.group}
-                  <small>{s.linked?.some(m=>m.kid===x.id&&m.role==='Oyuncu')?'Hesap bağlı':'Hesap bekleniyor'}</small>
+                  <small>{s.linked?.some(m=>m.kid===x.id&&m.role==='Oyuncu')?'Hesap bağlı':s.invites.some(i=>i.kid===x.id&&i.role==='Oyuncu')?'Davet hazır':'Davet gerekiyor'}</small>
                   <button onClick={()=>{SK(x.id);show('moveKid')}}>Sınıf değiştir</button>
-                  <button onClick={()=>{SK(x.id);show('invite');R('Oyuncu')}}>Davet et</button>
+                  {!s.linked?.some(m=>m.kid===x.id&&m.role==='Oyuncu')&&<button onClick={()=>{if(s.invites.some(i=>i.kid===x.id&&i.role==='Oyuncu'))go(4);else act({op:'invite',role:'Oyuncu',kid:x.id})}}>{s.invites.some(i=>i.kid===x.id&&i.role==='Oyuncu')?'Daveti göster':'Öğrenci daveti oluştur'}</button>}
+                  <button onClick={()=>{SK(x.id);show('invite');R('Veli')}}>Veli daveti</button>
                 </div>
               ))}
             </section>
@@ -832,6 +841,7 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
                 create: 'Okul oluştur',
                 join: 'Kodla katıl',
                 kid: 'Öğrenci ekle',
+                enroll:'Öğrenci ekle ve davet oluştur',
                 group: 'Sınıf oluştur',
                 invite: 'Üye davet et',
                 batchInvite: 'Sınıfa toplu davet',
@@ -846,9 +856,7 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
         </div>
         {modal === 'schools' ? (
           <>
-            <button className="row" onClick={sample}>
-              Çınar İlkokulu · Demo
-            </button>
+            {!logged&&<button className="row" onClick={sample}>Çınar İlkokulu · Demo</button>}
             {list.map((x) => (
               <button className="row" key={x.id} onClick={() => act({ op: 'read', school: x.id })}>
                 {x.name}
@@ -857,9 +865,7 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
             ))}
             {logged ? (
               <div className="line">
-                <button className="primary" onClick={() => show('create')}>
-                  Okul oluştur
-                </button>
+                {accountMode==='staff'&&canCreate&&<button className="primary" onClick={()=>show('create')}>Okul oluştur</button>}
                 <button onClick={() => show('join')}>Kodla katıl</button>
               </div>
             ) : features ? (
@@ -891,6 +897,14 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
               </>
             )}
             {modal === 'group' && field('Sınıf adı')}
+            {modal==='enroll'&&<>
+              <div className="entry-note"><b>Tek işlemde kayıt ve davet</b><small>Sınıf seç, takma adları yaz ve öğrenci davetlerini al. Parolalarını öğrenciler veya velileri belirleyecek.</small></div>
+              <label className="check"><input type="checkbox" checked={newGroup} onChange={e=>NG(e.target.checked)} disabled={!s.groups.length}/> Yeni sınıf oluştur</label>
+              {newGroup?<label>Sınıf adı<input name="newClass" placeholder="Örnek: 2-A" required minLength={2} maxLength={54}/></label>:<label>Sınıf<select name="group" required>{s.groups.map(g=><option key={g}>{g}</option>)}</select></label>}
+              <label>Öğrenci takma adları<textarea name="name" rows="5" required placeholder={'Mavi At\nBeyaz Kale'} value={kidDraft} onChange={e=>KD(e.target.value)}/><small>Her satıra bir öğrenci. Gerçek isim veya iletişim bilgisi girmeyin.</small></label>
+              <label>Excel CSV ile toplu ekle<input type="file" accept=".csv,text/csv" onChange={async e=>{try{const f=e.target.files?.[0];if(!f)return;if(f.size>150000)throw Error('Dosya çok büyük.');KD(rosterNames(await f.text()).join('\n'));F('')}catch(err){F(err.message)}finally{e.target.value=''}}}/><small>Tek sütun: Takma ad. CSV UTF-8, en fazla 250 öğrenci.</small></label>
+              <label className="check"><input name="withParent" type="checkbox"/> Her öğrenci için ayrıca veli daveti oluştur</label>
+            </>}
             {modal === 'kid' && (
               <>
                 <label>
@@ -1012,7 +1026,7 @@ export default function Panel({ logged, auth, features, exit, home, play }) {
               </>
             )}
             <button disabled={busy} className="primary">
-              {modal === 'invite' ? 'Davet kodu üret' : modal === 'batchInvite' ? 'Davetleri oluştur' : modal === 'join' ? 'Katıl' : 'Kaydet'}
+              {modal==='enroll'?'Öğrencileri ekle ve davetleri oluştur':modal === 'invite' ? 'Davet kodu üret' : modal === 'batchInvite' ? 'Davetleri oluştur' : modal === 'join' ? 'Katıl' : 'Kaydet'}
             </button>
           </form>
         )}

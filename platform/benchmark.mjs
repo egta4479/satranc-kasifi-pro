@@ -1,5 +1,6 @@
 // Run only against a disposable test database. Uses synthetic, expiring sessions.
 import { launch } from './server.mjs'
+import {fixtureAccount} from './test-fixture.mjs'
 import { once } from 'node:events'
 import { randomUUID, randomBytes, createHash } from 'node:crypto'
 import { WebSocket } from 'ws'
@@ -17,6 +18,7 @@ try {
   }
   const { command, stmt } = servers[0].state,
     owner = randomUUID()
+  await fixtureAccount(servers[0].state,owner,'staff',true)
   let s = await command(owner, { op: 'create', name: 'Yük testi', nick: 'Deneme' })
   async function send(a) {
     s = await command(owner, { school: s.id, rev: s.rev, ...a })

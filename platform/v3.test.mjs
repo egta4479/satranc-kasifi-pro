@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { next, done } from '../lib/school.mjs'
 import { store } from './store.mjs'
+import {fixtureAccount} from './test-fixture.mjs'
 import { launch } from './server.mjs'
 import { issue } from './license.mjs'
 import { library, tasks } from './tasks.mjs'
@@ -77,6 +78,7 @@ test('Lisans kontenjanı, ikinci kullanım ve yanlış okul', async (t) => {
     else delete process.env.LICENSE_KEY
     db.db.close()
   })
+  await fixtureAccount(db,'u','staff',true)
   let s = await db.command('u', { op: 'create', name: 'Deneme', nick: 'Yetkili' })
   const send = async (a) => (s = await db.command('u', { school: s.id, rev: s.rev, ...a }))
   const code = issue(s.id, 2, '2099-12-31')
@@ -91,6 +93,7 @@ test('Lisans kontenjanı, ikinci kullanım ve yanlış okul', async (t) => {
 test('Sınıf yayını yalnızca ilgili sınıfta görünür ve öğrenci dersi değiştiremez', async (t) => {
   const db = await store(':memory:')
   t.after(() => db.db.close())
+  await fixtureAccount(db,'u','staff',true)
   let s = await db.command('u', { op: 'create', name: 'Okul', nick: 'Öğretmen' })
   async function send(user, a) {
     const data = await db.command(user, { school: s.id, rev: s.rev, ...a })
@@ -101,6 +104,7 @@ test('Sınıf yayını yalnızca ilgili sınıfta görünür ve öğrenci dersi 
     await send('u', { op: 'group', name: group })
     await send('u', { op: 'kid', name: 'Sporcu ' + group, group })
     await send('u', { op: 'invite', kid: s.kids.at(-1).id, role: 'Oyuncu' })
+    await fixtureAccount(db,group,'student')
     await send(group, { op: 'join', name: 'Oyuncu', code: s.invites[0].code })
   }
   const lesson = { op: 'classroom', task: 'film-0', step: 1, group: '2A' }

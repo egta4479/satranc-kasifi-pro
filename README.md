@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 1.2.0
+# Satranç Kaşifi Pro 1.3.0
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -16,16 +16,18 @@ GitHub kopyasında 585 ses dosyası, Stockfish WASM motoru ve iki PNG görseli `
 
 Tarayıcıda **http://127.0.0.1:8787** adresini açın. Gelişmiş ses kayıtları, dersler ve Stockfish 17.1 Lite motoru paketin içindedir; ilk npm kurulumu dışında bunlar için dış servis veya LLM API anahtarı gerekmez. `npm run pro:build` ile istemciyi derledikten sonra `npm start` ile başlatmak da mümkündür.
 
-### Yeni kayıt ve okul katılımı (v1.1)
+### Hesap türleri ve sadeleştirilmiş okul katılımı (v1.3)
 
-1. İlk ekranda Öğrenciyim, Öğretmenim, Veliyim veya Okul yöneticisiyim seçeneklerinden birini seçin.
-2. Bireysel öğrenci yalnız kullanıcı adı ve parola ile hesap açabilir. Okula bağlı öğrenci ve öğretmen/veli davet kodunu kayıt esnasında yazar; doğru davet kullanılırsa doğrudan ilgili okul açılır. Mevcut hesapla davet kabulü de mümkündür.
-3. Okul yöneticisi aynı formda yeni okulunu oluşturur. Okul panelindeki “Okulunu hazırla” adımlarıyla sınıf açar, öğrencileri ekler ve davetleri üretir.
-4. Öğretmen veya yönetici, Öğrenciler → Öğrenci ekle ekranında satır satır takma ad girebilir ya da Excel'den tek sütunlu UTF-8 CSV aktarabilir (başlık “Takma ad”, azami 250 kayıt). Doğrudan XLSX desteği yoktur. Üyelikler → Sınıfa toplu davet, sınıftaki bağlantısız öğrencilere ayrı oyuncu veya veli davetleri üretir. Giriş parolaları kullanıcı veya veli tarafından belirlenir; öğretmen parola görmez.
-5. Davet kartında kod, katılım bağlantısı ve yerelde üretilen indirilebilir QR bulunur. CSV davet listesi yalnızca yetkili personel tarafından güvenli ve özel şekilde paylaşılmalıdır. QR bağlantıları mobil cihazdan erişilebilen HTTPS adresinde kullanılmalıdır; localhost başka cihazlardan erişilemez. QR kodu için dış hizmet kullanılmaz.
-6. Kodlar tek kullanımlık, yedi gün geçerli ve rol sınırına bağlıdır. Geçersiz davet, hesap/okul kaydı işlemini geri alır. Bir hesabın aynı okulda tek rolü vardır. Öğretmen öğrenci ve veli daveti oluşturabilir; öğretmen daveti ve okul yönetimi yetkisi yöneticiye aittir.
-7. Öğrenci panelinde Antrenmana başla, Ödevlerim, Turnuvalarım; veli panelinde çocuğunun gelişimi, ödevleri ve turnuvaları gösterilir. Öğrenci sınıfı değiştirildiğinde aynı okul içindeki kimliği ve önceki kayıtları korunur. Başka okula davetle katılmak mümkündür; önceki okulun özel eğitim kayıtları kopyalanmaz.
+1. İlk ekranda Öğrenciyim, Öğretmenim, Veliyim veya Okul yöneticisiyim seçeneklerinden birini seçin. Mevcut hesaplar kullanıcı adı ve parolayla kendi ekranlarına yönlendirilir.
+2. Bireysel öğrenci davet olmadan hesap açabilir. Okul öğrencisi öğretmeninin davet koduyla kayıt olur. Veli ve öğretmen hesapları yalnız kendi rollerine ait davetle kaydedilir. Yeni okul yöneticisi okulunu kayıt sırasında oluşturur. Kurumsal hesap açarken yetişkin beyanı alınır; yetişkinin/kurumun kimliği bağımsız doğrulanmaz.
+3. Okul yöneticisi **Üyelikler** ekranından öğretmeni için davet üretir. Öğretmen davetiyle kaydolur; ayrıca okul oluşturması gerekmez.
+4. Öğretmen veya yönetici okul panelinden **Öğrenciler → Öğrenci ekle ve davet oluştur** düğmesine basar. Mevcut sınıfı seçer veya yeni bir sınıf açar, öğrencilerin takma adlarını satır satır girer ya da tek sütunlu UTF-8 CSV yükler (başlık “Takma ad”, azami 250 kayıt). İsterse her öğrenciye veli daveti de üretir. Tek işlemde sınıf, öğrenci kayıtları ve kişiye özel davetler oluşturulur; işlem başarısızsa hiçbir kayıt yarım kalmaz. Doğrudan XLSX desteği yoktur.
+5. Öğretmen oluşan davet kartlarını (özel kod, bağlantı, indirilebilir QR) tek tek paylaşabilir veya CSV olarak indirebilir. Öğrenci bağlantıyı açıp kendi kullanıcı adı ve parolasını belirler ya da mevcut öğrenci hesabıyla daveti kabul eder. Öğretmen parolayı görmez; öğrenci listesinde hesap bağlantısının durumunu takip eder. Davetler yalnız ilgili kişiye güvenli biçimde gönderilmelidir. QR için mobil cihazdan erişilebilen HTTPS adresi gerekir; localhost başka cihazlardan erişilemez.
+6. Davetler tek kullanımlık, yedi gün geçerli ve rol sınırına bağlıdır. Hesap ailesi kayıt anında sabitlenir: öğrenci, veli veya kurum personeli. Öğrenci/veli hesabı personel rolüne yükseltilemez; öğretmen/yönetici yetkileri ise gerçek okul üyeliği üzerinden belirlenir. Öğretmen öğrenci ve veli daveti oluşturabilir; öğretmen daveti ve kurum yönetimi yöneticiye aittir. Öğrenci yalnız kendi eğitimini, sınıfını, ödevlerini, maçlarını ve turnuvalarını görür. Yönetim ekranları, personel davetleri ve platform yönetimi öğrenci hesabına kapalıdır; API'lerde de hesap türü ve üyelik denetlenir.
+7. Öğrenci sınıfı değiştirildiğinde aynı okul içindeki kimliği ve önceki kayıtları korunur. Başka okula uygun rol davetiyle katılmak mümkündür; önceki okulun özel eğitim kayıtları kopyalanmaz.
 8. Hesap kurtarma tek kullanımlık kodla yapılır. Çocuk hesabı oluştururken yetişkin gözetimi beyanı alınır; bu bağımsız doğrulanmış veli kimliği değildir. Gerçek ad, e-posta ve telefon istenmez. E-posta doğrulaması, SMTP, otomatik e-posta kurtarma, okuldan okula tam veri taşıma bu sürümde yoktur.
+
+**Önceki Pro veritabanından yükseltme:** Sunucu başlangıcında mevcut hesap türleri üyeliklerden belirlenir. Öğrenci ve personel rollerini birlikte taşıyan eski hesaplar en az yetkiyle öğrenci olarak, veli/personel karışımı veli olarak sabitlenir; eski üyelik ve ilerleme kayıtları silinmez, ancak uyuşmayan yetkiler kullanılamaz. Okulsuz eski hesaplar öğrenci kabul edilir. Karışık rol taşıyan eski yönetici hesaplarında okul yönetiminin güvenilir sunucu işletmecisi tarafından ayrı kurumsal hesaba aktarılması gerekebilir. Yükseltmeden önce veritabanını yedekleyin.
 
 Misafir kullanıcı hesap açmadan dersleri ve demo okulu deneyebilir. Eğitim kayıtları hesabın kişisel ve okul çalışma alanlarında ayrı tutulur. Turnuva sistemi lig, İsviçre veya eleme; yüz yüze veya çevrimiçi maç, zaman kontrolü, hamle doğrulama, sonuç ve analiz sunar. 2–100 katılımcı. Resmî federasyon derecesi veya onayı iddia edilmez.
 
@@ -70,7 +72,7 @@ Gelişmiş akademi için 5 MB hesap kaydı sınırı ve revizyon kontrolü bulun
 
 ## 4. Platform yöneticisi ve lisans
 
-Platform yöneticiliği varsayılan olarak kapalıdır. İlk olarak normal hesap oluşturun. Güvenilir sunucu terminalinde:
+Platform yöneticiliği varsayılan olarak kapalıdır. İlk olarak ayrı bir kurumsal (öğretmen veya okul yöneticisi) hesap oluşturun; öğrenci ve veli hesapları platform yöneticisi olamaz. Güvenilir sunucu terminalinde:
 
 ```sh
 npm run pro:operator-id -- KULLANICI_ADI
@@ -86,7 +88,7 @@ Ana uygulama duyarlı web arayüzü ve kurulum manifesti içerir. `mobile/` alt�
 
 `npm test`: satranç kuralları, 6.103 kanonik içerik, V19 kontrolleri, canlı WebSocket maçları, kurtarma, okul sınırları, turnuva algoritmaları, Stockfish, Pro kayıt/eşitleme/çakışma, veli kısıtları ve platform yetkilendirme. `npm run test:cluster` yalnız ayrılmış TEST_DB ve TEST_REDIS ile çalıştırılır.
 
-v1.2’de 24 otomatik test (kayıt/davet ve Oyun Merkezi dahil), V19 kontrolleri ve derleme başarılıdır. Oyun Merkezi testleri iki hesap, gerçek WebSocket bildirimleri, yasal/yasa dışı hamleler, mat, saat, Glicko-2, rövanş, hazır mesaj, engel, öğretmen/veli/okul izinleri ve dereceli eşleşmeleri kapsar. Gerçek tarayıcı ve cihaz uçtan uca testi bu ortamda tamamlanmadı. QR matris üretimi sınandı; kamera ile QR okuma ve gerçek cihaz/tarayıcı kullanıcı kabulü ayrıca gereklidir. Bu teslim bağımsız pilot sürümdür; gerçek öğrencilerle eğitim etkisi, Türkçe seslerin tüm cihazlarda dinlenmesi, erişilebilirlik, farklı tarayıcı/telefonlarda kullanıcı kabul, bağımsız güvenlik denetimi, PostgreSQL/Redis yük ve yedekten dönüş testleri yapılmadan ticari üretim ortamına hazır olduğu iddia edilmemelidir. Üyelik, çocuk verisi işleme, saklama ve kurumsal şartlar gerçek dağıtım öncesinde ayrıca değerlendirilmelidir. Resmî satranç antrenörü içerik onayı ve bilimsel geçerlik çalışması yapılmış değildir.
+v1.3’te 26 otomatik test (kayıt/davet, hesap türü, yetkisiz API istekleri, toplu öğrenci kaydı ve Oyun Merkezi dahil), V19 kontrolleri ve derleme başarılıdır. Oyun Merkezi testleri iki hesap, gerçek WebSocket bildirimleri, yasal/yasa dışı hamleler, mat, saat, Glicko-2, rövanş, hazır mesaj, engel, öğretmen/veli/okul izinleri ve dereceli eşleşmeleri kapsar. Gerçek tarayıcı ve cihaz uçtan uca testi bu ortamda tamamlanmadı. QR matris üretimi sınandı; kamera ile QR okuma ve gerçek cihaz/tarayıcı kullanıcı kabulü ayrıca gereklidir. Bu teslim bağımsız pilot sürümdür; gerçek öğrencilerle eğitim etkisi, Türkçe seslerin tüm cihazlarda dinlenmesi, erişilebilirlik, farklı tarayıcı/telefonlarda kullanıcı kabul, bağımsız güvenlik denetimi, PostgreSQL/Redis yük ve yedekten dönüş testleri yapılmadan ticari üretim ortamına hazır olduğu iddia edilmemelidir. Üyelik, çocuk verisi işleme, saklama ve kurumsal şartlar gerçek dağıtım öncesinde ayrıca değerlendirilmelidir. Resmî satranç antrenörü içerik onayı ve bilimsel geçerlik çalışması yapılmış değildir.
 
 ## 7. Dosya yapısı
 
