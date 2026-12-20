@@ -31,3 +31,29 @@ body.kasif-academy-page>header #tabs{position:static;inset:auto;z-index:auto;box
 body.kasif-academy-page>header #tabs .kasif-nav-link{min-width:0;max-width:none;flex-direction:row;white-space:normal;line-height:1.3}
 html[data-type]:not([data-type=normal]) body.kasif-academy-page>header #tabs .kasif-nav-link{max-width:none}
 @media print{body.kasif-academy-page>header,body.kasif-academy-page>.pro-study-bar{display:none!important}}
+
+/* Guided learning journey -- readable in every palette and at larger text sizes. */
+.road-next,.road-stage{background:var(--kasif-surface);color:var(--kasif-ink);border:1px solid var(--kasif-border);border-radius:20px;padding:clamp(16px,3vw,28px);min-width:0;overflow-wrap:anywhere}
+.road-next{border:2px solid var(--kasif-accent);margin:14px 0 24px;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+.road-next h2,.road-next h3,.road-next p,.road-head h2,.road-head p{margin:0}
+.road-next progress{width:min(100%,440px);height:14px;accent-color:var(--kasif-accent)}
+.road-kicker,.road-status{color:var(--kasif-ink);font-weight:800;font-size:.9em}
+.road-muted{color:var(--kasif-muted)}
+.road-map{list-style:none;padding:0;margin:0 0 25px;display:grid;gap:16px}
+.road-stage.road-current{border:2px solid var(--kasif-accent)}
+.road-head{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:start;gap:16px}
+.road-head>div{display:grid;gap:5px}
+.road-mark{display:grid;place-items:center;border:1px solid var(--kasif-border);background:var(--kasif-selected);color:var(--kasif-ink);font-weight:800;font-size:1.25em;width:48px;height:48px;border-radius:14px}
+.road-stage.road-later .road-mark{background:var(--kasif-bg)}
+.road-steps{display:grid;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid var(--kasif-border)}
+.road-steps h3{margin:18px 0 0}
+.road-steps h3:first-child{margin:0}
+.road-steps p{margin:0}
+.road-task{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;background:var(--kasif-bg);border:1px solid var(--kasif-border);border-radius:12px}
+.road-task .btn,.road-next .btn,.road-steps .btn{min-height:44px;white-space:normal}
+.road-task>span{flex:1 1 190px}
+.road-current .road-status{font-weight:900}
+.dash10 .road-compact{grid-column:1/-1}
+@media(max-width:550px){.road-head{grid-template-columns:36px minmax(0,1fr);gap:10px}.road-mark{width:36px;height:36px}.road-task .btn{width:100%}.road-task>span{flex-basis:100%}.road-next .row{width:100%}.road-next .row .btn{flex:1 1 140px}}
+.road-basic-return{display:flex;align-items:center;justify-content:center;text-align:center;text-decoration:none;min-height:44px;margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--kasif-accent);color:var(--kasif-ink);background:var(--kasif-selected);font-weight:750}
+.road-basic-return.road-basic-done{margin-bottom:10px;font-weight:850}

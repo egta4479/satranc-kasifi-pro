@@ -26,13 +26,13 @@ export function shellLinks({logged=false,role='',scope='',school=''}={}){
  return entries
 }
 export const academyLinks=[
+ {id:'roadmap',name:'Öğrenme yolum',route:'roadmap'},
  {id:'home',name:'Günlük antrenman',route:'home'},
  {id:'films',name:'Dersler',route:'films'},
  {id:'real',name:'Bulmacalar',route:'real'},
  {id:'repertoire',name:'Açılışlar',route:'repertoire'},
  {id:'finals',name:'Oyun sonları',route:'finals'},
  {id:'adventure',name:'Macera',route:'adventure'},
- {id:'curriculum',name:'Seviyeler',route:'curriculum'},
  {id:'camp',name:'Turnuva hazırlığı',route:'camp'},
  {id:'learn',name:'Tüm çalışmalar',route:'learn'},
  {id:'parent',name:'Çalışma ayarları',route:'parent'}
@@ -42,7 +42,7 @@ export function academyActive(page){
  if(['film','tale','stories','mylesson','audit'].includes(page))return 'films'
  if(['adaptive','focus14','vision','continue19','depth','think','predict','plans16','strategy','recover'].includes(page))return 'real'
  if(['quest','boss','duel'].includes(page))return 'adventure'
- if(['test','exam','course','level','quiz'].includes(page))return 'curriculum'
+ if(['curriculum','theory','test','exam','course','level','quiz','guided'].includes(page))return 'roadmap'
  if(['weekly','vault','device','profiles','studio','pace','measure','offline','validate','report','sync','tools'].includes(page))return 'parent'
  if(['mind','calm','tournament','review','games','analysis'].includes(page))return 'camp'
  return 'learn'
