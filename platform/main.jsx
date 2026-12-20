@@ -6,6 +6,7 @@ import { ProHome, ProSchoolLearning, trainingURL } from './pro-home'
 import { Entry, JoinExisting, CreateSchoolExisting } from './onboarding'
 import {PlayCenter} from './play.jsx'
 import {rootHref} from './shell.mjs'
+import {loadPieceTheme} from './piece-themes.mjs'
 import { parseInvitation } from '../lib/onboarding.mjs'
 import './pro.css'
 import '../app/globals.css'
@@ -38,6 +39,7 @@ function Root() {
       const data=await res.json()
       if(!res.ok)throw Error(data.error||'İşlem tamamlanamadı.')
       if(a.op==='logout'){localStorage.removeItem('kasif-active');sessionStorage.clear();SS('');history.replaceState(null,'','/')}
+      loadPieceTheme()
       C(data.recovery||'');L(!!data.logged);U(!!data.operator);AM(data.mode||null);CC(!!data.canCreate);G(false);I(null);J(false);CR(false)
       if(data.school)openSchool(data.school.id)
       else {Sec('');M('home')}

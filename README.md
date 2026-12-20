@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 1.9.0
+# Satranç Kaşifi Pro 1.10.0
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -143,3 +143,12 @@ Oyun Merkezi kaynakları: `platform/play-store.mjs` (izinler, otoritatif oyun, d
 
 ### 1.9.0 — Sade öğrenci deneyimi
 Öğrenci menüsü: Ana Sayfa, Eğitimim, Maç Yap, Turnuvalar, Gelişimim, Ayarlar. Ders kütüphanesi altı konuya ayrılır; 1.9.0 sürümlü giriş dosyaları ve önbellek kontrolü eski kodun gösterilmesini önler. Eski #parent adresi Ayarlar ekranına açılır. Gelişimim gerçek eğitim kayıtlarından aşama, aktif gün, tekrar ve rozet durumunu gösterir. Kişisel analiz araçları açılır bölümde korunur. Okulun ayrıntılı 7/30/90 günlük raporları yalnızca yetkili okul personeline ve bağlı veliye gösterilir; bireysel çalışma alanı okul raporuna aktarılmaz. Mevcut veri şeması ve kayıt anahtarları değişmez.
+
+### 1.10.0 — Seçilebilir taş temaları
+Klasik set varsayılandır. Ayarlar > Görünüm ve erişilebilirlik > Taş temasını seç yolu ile Şahî fildişi/kahverengi, Şahî beyaz/gri, Chessnut ve Sahne setleri önizlenebilir. Kaydetmeden mevcut görünüm değişmez. Üye tercihi ayrı, hesap kapsamlı bir tabloda saklanır; eğitim kayıtları etkilenmez. Misafir tercihi oturum sekmesindedir. Tüm tema görselleri yerel sunucuda sunulur; yüklenemeyen set yerine klasik gösterim korunur. Çocuklar, öğretmenler ve veliler aynı seçiciyi kullanabilir.
+
+Taş çizimleri orijinal dosyalar olarak (değiştirmeden) korunmuştur.
+- Şahî (Shahi) — Tamer Karatekin / DeepSeaChess LLC, [kaynak ve lisans](https://github.com/TamerKaratekin/shahi-chess-shatranj-font), iki renk seti. Lisans şartları gereği dosya adları ve metadata korunur.
+- Chessnut — Alexis Luengas, [Apache 2.0](https://github.com/LexLuengas/chessnut-pieces), SVG dosyaları [Lichess kaynak deposundan](https://github.com/lichess-org/lila/tree/master/public/piece/chessnut).
+- Sahne — BarioIsCoding, [MIT No Attribution](https://github.com/BarioIsCoding/Sahne-Chess-Checkers-Pieces).
+Her setin kendi lisans dosyası `public/piece-assets/` altında yer alır. `platform/piece-asset-hashes.json` menşe dosyaların Git blob karmalarını kaydeder.

@@ -1,0 +1,210 @@
+[
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Shah White.svg",
+    "sha": "33c9c4dba67110146c44a6994e087df75291b2a3"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Shah Black.svg",
+    "sha": "7022fc60589a8762e49a18a98a1c7e36c3045c82"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Vizier White.svg",
+    "sha": "9a8c9ad8afb6799c94d6d4a5738005dc94284229"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Vizier Black.svg",
+    "sha": "2f146f6430091eadaa744d76dac50a722e668313"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Rook White.svg",
+    "sha": "39391a82d9e053307bca5fe4b87d36f7941f8b44"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Rook Black.svg",
+    "sha": "fcb4d919ff49f266d9b75d1460e3a589cdd75ffa"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Elephant White.svg",
+    "sha": "75a056991029e7920d5f4f5c37385607838c18f3"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Elephant Black.svg",
+    "sha": "2469ab2b1c9953ff51964098851e9793b0f8fbbb"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Horse White.svg",
+    "sha": "7836b4c6f9e73560509c32bd032037151821756c"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Horse Black.svg",
+    "sha": "2de7688136d58aea16f78413d5604953807e9ac5"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Pawn White.svg",
+    "sha": "3298cca8890b1988fdfebdd09c8c184c0b4233a1"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/Pawn Black.svg",
+    "sha": "68fb422a7f5321a5c17506b53ccba9fcaa458510"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Shah White.svg",
+    "sha": "45017ff487943f9c5763ad85140e32ca19c002f9"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Shah Black.svg",
+    "sha": "e647e65e79e87c0663d969e5c40044e0911607da"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Vizier White.svg",
+    "sha": "e70b05f830e1ac7b616b947968194a9a7747adc1"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Vizier Black.svg",
+    "sha": "231b30197673625999d969b8e6a960e2fba685e2"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Rook White.svg",
+    "sha": "64051daff4457126dda3a23d4e93b4a0644256d8"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Rook Black.svg",
+    "sha": "6b60db7adf3725f48179dbe1cf17ad15d8f7c31b"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Elephant White.svg",
+    "sha": "34d3d4e69d92ccb66f56ca4c118a6a7bfd7cf1d0"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Elephant Black.svg",
+    "sha": "cb7cd47f6bf42646216b5d8f5e25bce625aa44cf"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Horse White.svg",
+    "sha": "ed4e68478f903cb69fa2e8855bef0d08de6a3b57"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Horse Black.svg",
+    "sha": "1c7edacf8a7681667e6a836f60a52f984df3fa55"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Pawn White.svg",
+    "sha": "c280ca94ecd9cd126155e5ded646641365988f49"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/Pawn Black.svg",
+    "sha": "8b31cc5736feb0928aff5da38abb89a2ee0abb39"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/wK.svg",
+    "sha": "de4bc2906d01f315ff7ae32ce28762cb373adea0"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/bK.svg",
+    "sha": "a231ff2517c37779eea3e0bf392b57c59d7dc1d7"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/wQ.svg",
+    "sha": "f748b8591896a8a15d21f11d775e841fab0c050b"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/bQ.svg",
+    "sha": "89b1902ec3e9d366c1100ca642f49c900fac9415"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/wR.svg",
+    "sha": "66484063755b46619dd9fe7cfb19bd4d7816bb23"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/bR.svg",
+    "sha": "3b3d47d3fe62e29ba11ce94f5fb491429df547d0"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/wB.svg",
+    "sha": "7a2fb6cee8cba0ad7582f133f0b841a0f44798dc"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/bB.svg",
+    "sha": "894405574e484714e5619627961e13bd3a930640"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/wN.svg",
+    "sha": "7ccaeda6c799dfb23ad26151da574f8d0c2b17c9"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/bN.svg",
+    "sha": "39126a2507ec7d47eea4455a5f51daaf36232dc9"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/wP.svg",
+    "sha": "e27c1b94839a5adc2865b6c14205bcf9b34dd5e8"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/bP.svg",
+    "sha": "337915dd57cf22a97c8ba9189bb405d78db56023"
+  },
+  {
+    "dest": "public/piece-assets/sahne/wk.svg",
+    "sha": "14385d580bed5732e6a1ec86c509e907de94f201"
+  },
+  {
+    "dest": "public/piece-assets/sahne/bk.svg",
+    "sha": "4f4897fc39f5a99a091d12a1b479f83a203b6b78"
+  },
+  {
+    "dest": "public/piece-assets/sahne/wq.svg",
+    "sha": "da877809fac2918e9ee3cdea656dd30b105f0adb"
+  },
+  {
+    "dest": "public/piece-assets/sahne/bq.svg",
+    "sha": "ecf362021f45b7e82730448e861b05a287d94059"
+  },
+  {
+    "dest": "public/piece-assets/sahne/wr.svg",
+    "sha": "c59b5165d95fd1aa69ae0dc4975bb08fc72f3521"
+  },
+  {
+    "dest": "public/piece-assets/sahne/br.svg",
+    "sha": "36998d4febbe1c0276134b482f2e501c4c1b3693"
+  },
+  {
+    "dest": "public/piece-assets/sahne/wb.svg",
+    "sha": "3226b72cd16e925fb9ca32b2d49dc74090d5a517"
+  },
+  {
+    "dest": "public/piece-assets/sahne/bb.svg",
+    "sha": "4f3c21d3afad01e51594b2b8980200526a6e248f"
+  },
+  {
+    "dest": "public/piece-assets/sahne/wn.svg",
+    "sha": "189451e83e9cf27d26a035d0715966dfafe875fe"
+  },
+  {
+    "dest": "public/piece-assets/sahne/bn.svg",
+    "sha": "bf5bf3ab7be7ad129691ce62169115f2419d7a31"
+  },
+  {
+    "dest": "public/piece-assets/sahne/wp.svg",
+    "sha": "9b172cb2c15e73d6a8f711a394978bf706ce525e"
+  },
+  {
+    "dest": "public/piece-assets/sahne/bp.svg",
+    "sha": "548fabe3beb04d655d2e3e2eb51759f153acc533"
+  },
+  {
+    "dest": "public/piece-assets/shahi-ivory-brown/LICENSE.txt",
+    "sha": "37fe257c920b43158e12df2593e5ed0913e02c6b"
+  },
+  {
+    "dest": "public/piece-assets/shahi-white-gray/LICENSE.txt",
+    "sha": "37fe257c920b43158e12df2593e5ed0913e02c6b"
+  },
+  {
+    "dest": "public/piece-assets/chessnut/LICENSE.txt",
+    "sha": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+  },
+  {
+    "dest": "public/piece-assets/sahne/LICENSE",
+    "sha": "3d0878cf93a17b5cfde29f191f3dfd0d5f8a843a"
+  }
+]

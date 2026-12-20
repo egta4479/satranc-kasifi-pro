@@ -58,7 +58,7 @@ function draw(){
  $('board').replaceChildren();
  order.forEach((i,view)=>{let sq=document.createElement('button'), pos=C.coord(i);sq.className='sq '+((Math.floor(i/8)+i%8)%2===0?'light':'dark');if(selected===i)sq.classList.add('sel');if(last.includes(i))sq.classList.add('last');if(hintStage>0&&!finished&&(i===source||(hintStage>1&&i===dest)))sq.classList.add('hint');if(!finished&&legal.includes(i))sq.classList.add(b[i]?'capture-target':'target');
  const piece=b[i];sq.setAttribute('aria-label',pos+(piece?', '+(C.color(piece)==='w'?'beyaz ':'siyah ')+names[piece.toUpperCase()]:', boş kare')+(legal.includes(i)?', yasal hedef':''));sq.setAttribute('aria-pressed',String(selected===i));sq.dataset.square=pos;
- if(piece){const span=document.createElement('span');span.className='piece '+(C.color(piece)==='w'?'white':'black');span.textContent=glyph[piece.toUpperCase()];span.setAttribute('aria-hidden','true');sq.append(span)}
+ if(piece){const span=document.createElement('span');span.className='piece '+(C.color(piece)==='w'?'white':'black');span.textContent=glyph[piece.toUpperCase()];span.dataset.kasifPiece=C.color(piece)+piece.toUpperCase();span.setAttribute('aria-hidden','true');sq.append(span)}
  if(view%8===0){const el=document.createElement('span');el.textContent=pos[1];el.className='rank';el.setAttribute('aria-hidden','true');sq.append(el)}
  if(view>=56){const el=document.createElement('span');el.textContent=pos[0];el.className='file';el.setAttribute('aria-hidden','true');sq.append(el)}
  sq.onclick=()=>choose(i);$('board').append(sq)});

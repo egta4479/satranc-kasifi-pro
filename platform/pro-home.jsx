@@ -30,7 +30,7 @@ export function ProHome({logged,accountMode,canCreate,operator,openSchool,openPl
   const student=!logged||!['staff','parent'].includes(accountMode)
   const parent=accountMode==='parent'
   if(settings&&logged)return <div className="pro-shell role-home"><main className="pro-content">
-    <h1>Ayarlar</h1><p>Hesap güvenliği ve üyelik.</p><section className="pro-account"><Recovery/><Account/></section>
+    <h1>Ayarlar</h1><p>Hesap güvenliği ve üyelik.</p><section className="pro-account"><h2>Taş teması</h2><button onClick={()=>window.kasifPieceThemes?.open()}>Taş temasını seç</button></section><section className="pro-account"><Recovery/><Account/></section>
     {student&&<a className="link" href={trainingURL(scope,'settings')}>Çalışma ayarlarına dön <ArrowRight/></a>}
     <button onClick={exit}><LogOut/> Çıkış yap</button></main></div>
   // Signed-in learners never render institutional panels, action buttons, or empty-school demos.

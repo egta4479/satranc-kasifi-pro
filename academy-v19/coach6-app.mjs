@@ -75,7 +75,7 @@ function boardUI(game,onMove,{last='',orientation=game.turn()}={}){
  }
  function draw(){cap.textContent=game.isCheckmate()?'Şah mat!':game.isStalemate()?'Pat! Oyun berabere.':tur(game.turn())+' hamle yapacak';board.replaceChildren();promo.replaceChildren();const files=orientation==='w'?'abcdefgh':'hgfedcba',ranks=orientation==='w'?'87654321':'12345678';let targets=[];if(selected&&!locked)try{targets=game.moves({square:selected,verbose:true})}catch{}
  if(selected&&!locked)cap.textContent=selected+' · '+pieceNames[game.get(selected)?.type]+(targets.length?' seçildi. Hedefi seç.':' şu anda oynayamıyor. Başka bir taş seç.')
- for(let y=0;y<8;y++)for(let x=0;x<8;x++){const sq=files[x]+ranks[y],p=game.get(sq),isTarget=targets.some(m=>m.to===sq);const n=$('button','sq '+((x+y)%2?'dark':'light')+(selected===sq?' sel':'')+((highlight.slice(0,2)===sq||highlight.slice(2,4)===sq||forced===sq)?' last':'')+(isTarget?(p?' capture':' target'):''));n.type='button';n.setAttribute('aria-label',sq+(p?' '+tur(p.color)+' '+pieceNames[p.type]:''));if(isTarget)n.setAttribute('aria-label',n.getAttribute('aria-label')+(p?' · alınabilir':' · gidilebilir'));if(selected===sq)n.setAttribute('aria-pressed','true');n.disabled=locked;n.onclick=()=>handle(sq);if(p)n.append($('span','piece '+(p.color==='w'?'white':'black'),pieces[p.type]));if(x===0)n.append($('span','rank',ranks[y]));if(y===7)n.append($('span','file',files[x]));board.append(n)}paint()}
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){const sq=files[x]+ranks[y],p=game.get(sq),isTarget=targets.some(m=>m.to===sq);const n=$('button','sq '+((x+y)%2?'dark':'light')+(selected===sq?' sel':'')+((highlight.slice(0,2)===sq||highlight.slice(2,4)===sq||forced===sq)?' last':'')+(isTarget?(p?' capture':' target'):''));n.type='button';n.setAttribute('aria-label',sq+(p?' '+tur(p.color)+' '+pieceNames[p.type]:''));if(isTarget)n.setAttribute('aria-label',n.getAttribute('aria-label')+(p?' · alınabilir':' · gidilebilir'));if(selected===sq)n.setAttribute('aria-pressed','true');n.disabled=locked;n.onclick=()=>handle(sq);if(p){const piece=$('span','piece '+(p.color==='w'?'white':'black'),pieces[p.type]);piece.dataset.kasifPiece=p.color+p.type.toUpperCase();n.append(piece)}if(x===0)n.append($('span','rank',ranks[y]));if(y===7)n.append($('span','file',files[x]));board.append(n)}paint()}
  function handle(sq){if(locked)return;const p=game.get(sq);if(selected){let ms=[];try{ms=game.moves({square:selected,verbose:true}).filter(m=>m.to===sq)}catch{}if(ms.length){if(ms.length>1){promo.replaceChildren(txt('Terfi taşı:','board-caption'));for(const m of ms)promo.append(btn(pieceNames[m.promotion],()=>{selected=null;promo.replaceChildren();onMove(uci(m))}));return}selected=null;onMove(uci(ms[0]));return}}
  if(p?.color!==game.turn()){
  if(selected)cap.textContent='Buraya gidemezsin. İşaretli bir kare seç veya seçimi kaldır.'
@@ -495,7 +495,7 @@ function vision8(){
  const p=tiles.find(x=>x.square===sq),show=mode==='look'||mode==='end'
  const b=btn('',()=>answer(sq),'sq '+((j+(j>>3))%2?'dark':'light')+(mode==='end'&&sq===target.square?' sel':''))
  b.disabled=mode!=='ask';b.setAttribute('aria-label',sq+(p&&show?' '+tur(p.color)+' '+names8[p.type]:''))
- if(p&&show)b.append($('span','piece '+(p.color==='w'?'white':'black'),pieces[p.type]))
+ if(p&&show){const piece=$('span','piece '+(p.color==='w'?'white':'black'),pieces[p.type]);piece.dataset.kasifPiece=p.color+p.type.toUpperCase();b.append(piece)}
  if(j%8===0)b.append($('span','rank',sq[1]));if(j>=56)b.append($('span','file',sq[0]));board.append(b)
  })}
  function begin(){
@@ -888,13 +888,13 @@ function settings10(param=''){
  const update=()=>{voice.textContent=voiceOn?'Sesli koç: Açık':'Sesli koç: Kapalı';voice.setAttribute('aria-pressed',String(voiceOn))}
  update()
  add(grid,add(card('Ses ve anlatım','Dersleri sesli dinlemek ister misin?'),voice,go('Türkçe anlatım','studio')),
-  add(card('Görünüm ve erişilebilirlik','Yazı, taş boyutu, renk teması ve kontrast.'),btn('Görünümü ayarla',()=>document.querySelector('.open11')?.click())),
+  add(card('Görünüm ve erişilebilirlik','Yazı, taş boyutu, renk teması ve kontrast.'),btn('Görünümü ayarla',()=>document.querySelector('.open11')?.click()),btn('Taş temasını seç',()=>window.kasifPieceThemes?.open())),
   add(card('Günlük hedefim','Her farklı çalışma bir kez sayılır.'),field('Günlük çalışma sayısı',sel([1,2,3,4,5,6,8,10].map(n=>[n,n+' çalışma']),(globalThis.skLocal14||localStorage).getItem('sk-goal8')||3,v=>{(globalThis.skLocal14||localStorage).setItem('sk-goal8',v)})),go('Zorluk ve ders sırası','pace')),
   add(card('Hesabım ve kayıt','Profilini, bağlantını ve çalışma yedeğini yönet.'),link(window.proTraining?.guest?'Üye ol / giriş yap':'Hesap güvenliği',window.proTraining?.guest?'/':'/?section=settings','btn'),go('Çalışma verilerim','vault')))
  V.append(grid)
  const more=$('details','card');more.append($('summary','','Diğer ayarlar'))
  add(more,row(go('Çalışma profili','profiles'),go('Cihaz kontrolü','device'),go('Bağlantı ve kayıt','offline'),go('Cihazlar ve eşitleme','sync')))
- add(V,more,txt('Satranç Kaşifi Pro · 1.9.0','small muted'))
+ add(V,more,txt('Satranç Kaşifi Pro · 1.10.0','small muted'))
 }
 function skill10(k){
  const bank=practice.filter(p=>p.group===k),rows=getState().attempts

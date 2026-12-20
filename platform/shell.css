@@ -1,3 +1,4 @@
+@import url("/piece-themes.css?v=1.10.0");
 /* Shared application chrome. Local screens retain their own accessible controls. */
 :root{--kasif-surface:#fff;--kasif-bg:#f2f6f4;--kasif-ink:#173c38;--kasif-muted:#557069;--kasif-border:#dce7e1;--kasif-accent:#167d60;--kasif-selected:#dff2e7}
 kasif-navigation,kasif-academy-nav{display:block;min-width:0;width:100%;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}

@@ -64,7 +64,7 @@ function Grid({ c, select, selected, highlight = '', reverse = false }) {
             onClick={() => select?.(key)}
           >
             <span>{key}</span>
-            {p && '♔♕♖♗♘♙♚♛♜♝♞♟'[sym + (p.color === 'w' ? 0 : 6)]}
+            {p && <span data-kasif-piece={p.color+p.type.toUpperCase()} aria-hidden="true">{'♔♕♖♗♘♙♚♛♜♝♞♟'[sym + (p.color === 'w' ? 0 : 6)]}</span>}
           </button>
         )
       })}

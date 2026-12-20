@@ -1,3 +1,4 @@
+import './piece-themes.mjs'
 // Shared navigation model and web components used by both React and the original academy pages.
 const schoolId=v=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v||'')?v:''
 export function studyHref(scope='personal',route='learn'){

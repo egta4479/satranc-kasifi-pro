@@ -12,6 +12,7 @@ import {isOperator,operatorAction} from './operator.mjs'
 import {normalizeAdmission} from '../lib/onboarding.mjs'
 import {createPlay} from './play-store.mjs'
 import {access,pinMode,modeForRegistration} from './access.mjs'
+import {validTheme,licensedFile} from './piece-theme-model.mjs'
 const digest = (x) => createHash('sha256').update(x).digest('hex')
 const derive = (pw, salt) => promisify(scrypt)(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
 const types = {
@@ -31,6 +32,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   const state = await store(file),
     { stmt, command, tick, authorized } = state
   const progress = await createProgress(state.db)
+  await state.db.exec('CREATE TABLE IF NOT EXISTS piece_preferences(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, theme TEXT NOT NULL)')
   const play = await createPlay(state.db)
   const academy = resolve('academy-v19')
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32768, perMessageDeflate: false })
@@ -144,6 +146,20 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         token = session(req),
         uid = await user(token)
       if (req.method === 'GET') {
+        if(path==='/api/piece-theme'){
+          const row=uid?await stmt('SELECT theme FROM piece_preferences WHERE account=?').get(uid):null
+          return reply({logged:!!uid,theme:validTheme(row?.theme)?row.theme:'classic'})
+        }
+        const art=path.match(/^\/piece-assets\/([a-z-]+)\/([^/]+)$/)
+        if(art){
+          let file;try{file=decodeURIComponent(art[2])}catch{return reply({},404)}
+          if(!licensedFile(art[1],file))return reply({},404)
+          const target=resolve('public','piece-assets',art[1],file)
+          if(!existsSync(target)||!statSync(target).isFile())return reply({},404)
+          res.setHeader('Content-Type',types[extname(file)]||'text/plain; charset=utf-8')
+          res.setHeader('Cache-Control','public, max-age=86400')
+          return createReadStream(target).pipe(res)
+        }
         if (path === '/api/session'){
           const rights=await access(state.db,uid)
           return reply({logged:!!uid,...rights,operator:rights.mode==='staff'&&isOperator(uid)})
@@ -195,6 +211,13 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         chunks.push(x)
       }
       const a = JSON.parse(Buffer.concat(chunks).toString())
+      if(path==='/api/piece-theme'){
+        if(!uid)return reply({error:'Önce hesabınıza giriş yapın.'},401)
+        if(!validTheme(a?.theme))return reply({error:'Geçersiz taş teması.'},400)
+        await limit('piece-theme:'+uid,30)
+        await stmt('INSERT INTO piece_preferences(account,theme) VALUES(?,?) ON CONFLICT(account) DO UPDATE SET theme=excluded.theme').run(uid,a.theme)
+        return reply({theme:a.theme})
+      }
       if (path === '/api/auth') {
         const cookie = (v, age) =>
           res.setHeader(

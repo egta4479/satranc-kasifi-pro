@@ -1,0 +1,40 @@
+/* Licensed artwork is applied only when a complete theme has loaded. */
+[data-piece-theme="shahi-ivory-brown"]{--kasif-wK:url("/piece-assets/shahi-ivory-brown/Shah%20White.svg");--kasif-wQ:url("/piece-assets/shahi-ivory-brown/Vizier%20White.svg");--kasif-wR:url("/piece-assets/shahi-ivory-brown/Rook%20White.svg");--kasif-wB:url("/piece-assets/shahi-ivory-brown/Elephant%20White.svg");--kasif-wN:url("/piece-assets/shahi-ivory-brown/Horse%20White.svg");--kasif-wP:url("/piece-assets/shahi-ivory-brown/Pawn%20White.svg");--kasif-bK:url("/piece-assets/shahi-ivory-brown/Shah%20Black.svg");--kasif-bQ:url("/piece-assets/shahi-ivory-brown/Vizier%20Black.svg");--kasif-bR:url("/piece-assets/shahi-ivory-brown/Rook%20Black.svg");--kasif-bB:url("/piece-assets/shahi-ivory-brown/Elephant%20Black.svg");--kasif-bN:url("/piece-assets/shahi-ivory-brown/Horse%20Black.svg");--kasif-bP:url("/piece-assets/shahi-ivory-brown/Pawn%20Black.svg")}
+[data-piece-theme="shahi-white-gray"]{--kasif-wK:url("/piece-assets/shahi-white-gray/Shah%20White.svg");--kasif-wQ:url("/piece-assets/shahi-white-gray/Vizier%20White.svg");--kasif-wR:url("/piece-assets/shahi-white-gray/Rook%20White.svg");--kasif-wB:url("/piece-assets/shahi-white-gray/Elephant%20White.svg");--kasif-wN:url("/piece-assets/shahi-white-gray/Horse%20White.svg");--kasif-wP:url("/piece-assets/shahi-white-gray/Pawn%20White.svg");--kasif-bK:url("/piece-assets/shahi-white-gray/Shah%20Black.svg");--kasif-bQ:url("/piece-assets/shahi-white-gray/Vizier%20Black.svg");--kasif-bR:url("/piece-assets/shahi-white-gray/Rook%20Black.svg");--kasif-bB:url("/piece-assets/shahi-white-gray/Elephant%20Black.svg");--kasif-bN:url("/piece-assets/shahi-white-gray/Horse%20Black.svg");--kasif-bP:url("/piece-assets/shahi-white-gray/Pawn%20Black.svg")}
+[data-piece-theme="chessnut"]{--kasif-wK:url("/piece-assets/chessnut/wK.svg");--kasif-wQ:url("/piece-assets/chessnut/wQ.svg");--kasif-wR:url("/piece-assets/chessnut/wR.svg");--kasif-wB:url("/piece-assets/chessnut/wB.svg");--kasif-wN:url("/piece-assets/chessnut/wN.svg");--kasif-wP:url("/piece-assets/chessnut/wP.svg");--kasif-bK:url("/piece-assets/chessnut/bK.svg");--kasif-bQ:url("/piece-assets/chessnut/bQ.svg");--kasif-bR:url("/piece-assets/chessnut/bR.svg");--kasif-bB:url("/piece-assets/chessnut/bB.svg");--kasif-bN:url("/piece-assets/chessnut/bN.svg");--kasif-bP:url("/piece-assets/chessnut/bP.svg")}
+[data-piece-theme="sahne"]{--kasif-wK:url("/piece-assets/sahne/wk.svg");--kasif-wQ:url("/piece-assets/sahne/wq.svg");--kasif-wR:url("/piece-assets/sahne/wr.svg");--kasif-wB:url("/piece-assets/sahne/wb.svg");--kasif-wN:url("/piece-assets/sahne/wn.svg");--kasif-wP:url("/piece-assets/sahne/wp.svg");--kasif-bK:url("/piece-assets/sahne/bk.svg");--kasif-bQ:url("/piece-assets/sahne/bq.svg");--kasif-bR:url("/piece-assets/sahne/br.svg");--kasif-bB:url("/piece-assets/sahne/bb.svg");--kasif-bN:url("/piece-assets/sahne/bn.svg");--kasif-bP:url("/piece-assets/sahne/bp.svg")}
+html[data-piece-theme]:not([data-piece-theme="classic"]) [data-kasif-piece]:not([data-piece-preview] *),
+[data-piece-preview][data-piece-theme]:not([data-piece-theme="classic"]) [data-kasif-piece]{
+ display:inline-block!important;position:relative!important;width:1em;height:1em;line-height:1;
+ color:transparent!important;text-shadow:none!important;-webkit-text-stroke:0!important;
+ background-color:transparent!important;background-repeat:no-repeat!important;background-position:center!important;background-size:contain!important;
+ user-select:none;pointer-events:none;
+}
+[data-kasif-piece="wK"]{background-image:var(--kasif-wK,none)!important}
+[data-kasif-piece="wQ"]{background-image:var(--kasif-wQ,none)!important}
+[data-kasif-piece="wR"]{background-image:var(--kasif-wR,none)!important}
+[data-kasif-piece="wB"]{background-image:var(--kasif-wB,none)!important}
+[data-kasif-piece="wN"]{background-image:var(--kasif-wN,none)!important}
+[data-kasif-piece="wP"]{background-image:var(--kasif-wP,none)!important}
+[data-kasif-piece="bK"]{background-image:var(--kasif-bK,none)!important}
+[data-kasif-piece="bQ"]{background-image:var(--kasif-bQ,none)!important}
+[data-kasif-piece="bR"]{background-image:var(--kasif-bR,none)!important}
+[data-kasif-piece="bB"]{background-image:var(--kasif-bB,none)!important}
+[data-kasif-piece="bN"]{background-image:var(--kasif-bN,none)!important}
+[data-kasif-piece="bP"]{background-image:var(--kasif-bP,none)!important}
+[data-piece-preview][data-piece-theme="classic"]{--kasif-wK:none;--kasif-wQ:none;--kasif-wR:none;--kasif-wB:none;--kasif-wN:none;--kasif-wP:none;--kasif-bK:none;--kasif-bQ:none;--kasif-bR:none;--kasif-bB:none;--kasif-bN:none;--kasif-bP:none}
+.kasif-piece-dialog{box-sizing:border-box;width:min(92vw,550px);max-height:90dvh;overflow:auto;border:1px solid var(--kasif-border,#dce7e1);border-radius:18px;padding:clamp(16px,4vw,26px);color:var(--kasif-ink,#173c38);background:var(--kasif-surface,#fff);font:inherit}
+.kasif-piece-dialog::backdrop{background:#14232999}
+.kasif-piece-dialog h2{margin:0 0 8px}.kasif-piece-dialog p{margin:8px 0}
+.kasif-piece-dialog label{display:grid;gap:5px;font-weight:650;margin:12px 0}
+.kasif-piece-dialog select,.kasif-piece-dialog button{min-height:44px;font:inherit;border:1px solid var(--kasif-border,#dce7e1);border-radius:8px;padding:8px;color:inherit;background:var(--kasif-surface,#fff)}
+.kasif-piece-dialog button.primary{background:#176d52;color:white}
+.kasif-piece-dialog :focus-visible{outline:3px solid var(--kasif-accent,#167d60);outline-offset:2px}
+.kasif-piece-preview{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));container-type:inline-size;border-radius:8px;overflow:hidden;border:1px solid #557069}
+.kasif-piece-preview>div{display:grid;place-items:center;aspect-ratio:1;background:#e9edcf}
+.kasif-piece-preview>div.dark{background:#83a694}
+.kasif-piece-preview span{font:clamp(16px,11cqw,54px)/1 Georgia,serif;color:#142322}
+.kasif-piece-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.kasif-piece-status{min-height:1.4em}
+html[data-contrast=yes] .kasif-piece-preview>div{background:white}html[data-contrast=yes] .kasif-piece-preview>div.dark{background:#c0c0c0}
+

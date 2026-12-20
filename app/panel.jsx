@@ -466,6 +466,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
               timeZone: 'Europe/Istanbul',
             })}
           </span>
+          <button onClick={()=>window.kasifPieceThemes?.open()} aria-label="Taş temasını seç">Taş teması</button>
           <button onClick={() => Z(!big)} aria-label="Yazı boyutunu değiştir">
             Aa{big ? '−' : '+'}
           </button>
@@ -1117,7 +1118,7 @@ function Board({ g, me, name, move, resign, offset }) {
               } else S(key)
             }}
           >
-            {x && '♔♕♖♗♘♙♚♛♜♝♞♟'['kqrbnp'.indexOf(x.type) + (x.color === 'w' ? 0 : 6)]}
+            {x && <span data-kasif-piece={x.color+x.type.toUpperCase()} aria-hidden="true">{'♔♕♖♗♘♙♚♛♜♝♞♟'['kqrbnp'.indexOf(x.type) + (x.color === 'w' ? 0 : 6)]}</span>}
           </button>
         ))}
       </div>

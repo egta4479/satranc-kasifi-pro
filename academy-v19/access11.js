@@ -39,5 +39,5 @@
  const reset=document.createElement('button'),close=document.createElement('button');reset.textContent='Sıfırla';close.textContent='Tamam'
  reset.onclick=()=>{for(const k in controls)controls[k].value=defaults[k];apply()}
  close.onclick=()=>dialog.close();open.onclick=()=>dialog.showModal()
- dialog.append(reset,close);document.body.append(dialog);apply()
+ const themes=document.createElement('button');themes.type='button';themes.textContent='Taş temasını seç';themes.onclick=()=>{dialog.close();window.kasifPieceThemes?.open()};dialog.append(themes,reset,close);document.body.append(dialog);apply()
 })()

@@ -17,3 +17,7 @@
 - HTTP testleri eğitim HTML, JS, CSS ve hesap başlangıç dosyasının önbelleksiz servis edildiğini doğrular. Altı konu, alt klasörler, sayfalama ve Türkçe arama gerçek render fonksiyonlarının DOM benzetiminde çalıştırılmasıyla sınandı.
 - Yeni altı menü bağlantısı, okul kapsamı, ayar değişikliklerinin mevcut veri anahtarlarıyla kaydedilmesi, gelişim göstergeleri ve gizli ayrıntılı bölümler sınandı. Öğrencinin okul rapor API'si ayrıntılı dönem/konu verisi döndürmez; veli yalnızca bağlı çocuğunu görür.
 - Gerçek tarayıcı, telefon ve kullanıcının kurulu sunucusunda görsel kabul testi yapılmadı.
+
+## 1.10.0 — Seçilebilir taş temaları
+- Önceki 40 test ve V19 kontrolleri başarılı; üç yeni test: 52 orijinal dosya karması, dört tam SVG seti, tüm dosyaların HTTP sunumu, hesap bazlı tema kayıtları, profil silme, yetkisiz/kapsam dışı istekler, önizleme ve tahta bağlantıları.
+- SVG dosyalarında komut, dış referans veya olay işleyicisi bulunmadığı doğrulandı. Gerçek tarayıcıda görsel kabul testi bu ortamda yapılmadı.
