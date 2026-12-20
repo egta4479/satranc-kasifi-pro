@@ -10,6 +10,7 @@ import { store, ensure } from './store.mjs'
 import { createProgress, ProError, MAX_STATE } from './progress-pro.mjs'
 import {isOperator,operatorAction} from './operator.mjs'
 import {normalizeAdmission} from '../lib/onboarding.mjs'
+import {createPlay} from './play-store.mjs'
 const digest = (x) => createHash('sha256').update(x).digest('hex')
 const derive = (pw, salt) => promisify(scrypt)(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
 const types = {
@@ -29,6 +30,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   const state = await store(file),
     { stmt, command, tick, authorized } = state
   const progress = await createProgress(state.db)
+  const play = await createPlay(state.db)
   const academy = resolve('academy-v19')
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32768, perMessageDeflate: false })
   const rates = new Map()
@@ -42,8 +44,9 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   if (sub) {
     sub.on('message', (_, data) => {
       try {
-        const { school, patch } = JSON.parse(data)
-        broadcast(school, patch).catch(() => {})
+        const { school, patch, playUsers } = JSON.parse(data)
+        if(Array.isArray(playUsers))broadcastPlay(playUsers).catch(()=>{})
+        else broadcast(school, patch).catch(() => {})
       } catch {}
     })
     await sub.subscribe('kasif:v3:change')
@@ -74,6 +77,20 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         .catch(() => broadcast(school))
         .catch(() => {})
     else broadcast(school, patch).catch(() => {})
+  }
+  function notifyPlay(users){
+    if(!users.length)return
+    if(redis)redis.publish('kasif:v3:change',JSON.stringify({playUsers:users})).catch(()=>broadcastPlay(users)).catch(()=>{})
+    else broadcastPlay(users).catch(()=>{})
+  }
+  async function broadcastPlay(users){
+    const targets=new Set(users)
+    for(const ws of sockets.clients){
+      if(!ws.play||!targets.has(ws.uid)||ws.readyState!==1)continue
+      if(await user(ws.token)!==ws.uid){ws.close(4001);continue}
+      if(ws.bufferedAmount>262144){ws.close(4002);continue}
+      ws.send('refresh')
+    }
   }
   async function broadcast(school, patch) {
     const targets = Array.from(sockets.clients).filter((ws) => ws.school === school && ws.readyState === 1)
@@ -286,6 +303,13 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         if(path==='/api/pro/admin') return reply(await operatorAction(state.db,uid,a))
         return reply({},404)
       }
+      if(path==='/api/play'){
+        await limit('play:'+uid,240)
+        if(!['lobby','game','leaderboard','blocks'].includes(a.op))await limit('play-action:'+uid,100)
+        if(['friendRequest','challenge','rematch','queue'].includes(a.op))await limit('play-invite:'+uid,15)
+        const {result,changed}=await play.command(uid,a)
+        reply(result);notifyPlay(changed);return
+      }
       if (path !== '/api/school') return reply({}, 404)
       await limit(uid, 500)
       if (['create', 'join', 'team', 'invite'].includes(a.op)) await limit('access:' + uid, 25)
@@ -305,6 +329,16 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         uid = await user(token),
         url = new URL(req.url, 'http://localhost'),
         school = url.searchParams.get('school')
+      if(matches(req)&&url.pathname==='/play-live'&&uid){
+        sockets.handleUpgrade(req,socket,head,ws=>{
+          Object.assign(ws,{play:true,uid,token,alive:true})
+          ws.on('error',()=>ws.terminate());ws.on('pong',()=>{ws.alive=true})
+          // Gameplay mutations use authenticated HTTP; this channel sends refresh notices only.
+          ws.on('message',()=>ws.close(1008))
+          ws.send('refresh')
+        })
+        return
+      }
       if (!matches(req) || url.pathname !== '/live' || !uid || !school || !(await authorized(uid, school)))
         return socket.destroy()
       sockets.handleUpgrade(req, socket, head, (ws) => {
@@ -333,7 +367,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   const heartbeat = setInterval(async () => {
     for (let ws of sockets.clients) {
       try {
-        if (!ws.alive || !(await user(ws.token)) || !(await authorized(ws.uid, ws.school))) {
+        if (!ws.alive || (await user(ws.token))!==ws.uid || (!ws.play && !(await authorized(ws.uid, ws.school)))) {
           ws.terminate()
           continue
         }
@@ -351,6 +385,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
     ticking = true
     try {
       for (let id of await tick()) notify(id)
+      notifyPlay(await play.tick())
     } catch (e) {
       console.error('Saat hatası', e.code)
     } finally {

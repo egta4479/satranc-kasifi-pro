@@ -51,7 +51,7 @@ const field = (title, name = 'name') => (
     <input name={name} required maxLength={54} minLength={2} />
   </label>
 )
-export default function Panel({ logged, auth, features, exit, home }) {
+export default function Panel({ logged, auth, features, exit, home, play }) {
   const { SchoolTools, GameTools, ProSchoolLearning, trainingURL } = features || {}
   const channel = useRef(null),
     [online, connected] = useState(false),
@@ -380,6 +380,7 @@ export default function Panel({ logged, auth, features, exit, home }) {
           {home?'Satranç Kaşifi Pro':'Satranç Kaşifi'}
         </div>
         {home&&<button onClick={home}><LayoutDashboard/> Pro ana sayfa</button>}
+        {play&&<button onClick={play}><Trophy/> Oyun merkezi</button>}
         {trainingURL&&<a href={trainingURL(test?'guest':s.me.role==='Oyuncu'?s.id:'personal')}><GraduationCap/> Kişisel antrenör</a>}
         <button className="school" onClick={() => show('schools')}>
           <School />
@@ -510,7 +511,7 @@ export default function Panel({ logged, auth, features, exit, home }) {
               {features&&!test&&s.me.role==='Oyuncu'&&<div className="student-start-grid">
                 <a className="primary" href={trainingURL(s.id)}><GraduationCap/> Antrenmana başla<small>Bugünkü eğitimini tamamla.</small></a>
                 <button onClick={()=>go(5)}><BookOpen/> Ödevlerim<small>Öğretmeninin verdiği görevler.</small></button>
-                <button onClick={()=>go(1)}><Trophy/> Turnuvalarım<small>Maçlarını ve puanlarını gör.</small></button>
+                <button onClick={()=>go(1)}><Trophy/> Turnuvalarım<small>Maçlarını ve puanlarını gör.</small></button>{play&&<button onClick={play}><Users/> Arkadaşlarımla oyna<small>Serbest maç merkezi</small></button>}
               </div>}
               {features&&!test&&s.me.role==='Veli'&&<div className="student-start-grid"><button className="primary" onClick={()=>go(6)}><Activity/> Çocuğumun gelişimi</button><button onClick={()=>go(5)}><BookOpen/> Ödevleri</button><button onClick={()=>go(1)}><Trophy/> Turnuvaları</button></div>}
               {staff&&!test&&(!s.groups.length||!s.kids.length||!s.linked?.some(x=>x.role==='Oyuncu'))&&<section className="school-setup"><h2>Okulunu hazırla</h2><p>{!s.groups.length?'İlk sınıfını oluştur.':!s.kids.length?'Sınıfına öğrenci ekle.':'Öğrenci hesaplarını davetlerle sınıfına bağla.'}</p><button className="primary" onClick={()=>show(!s.groups.length?'group':!s.kids.length?'kid':'batchInvite')}>{!s.groups.length?'Sınıf oluştur':!s.kids.length?'Öğrenci ekle':'Sınıfa toplu davet oluştur'}</button></section>}

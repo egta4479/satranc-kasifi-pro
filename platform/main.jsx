@@ -4,17 +4,19 @@ import Panel from '../app/panel'
 import { SchoolTools, GameTools } from './tools'
 import { ProHome, ProSchoolLearning, trainingURL } from './pro-home'
 import { Entry, JoinExisting } from './onboarding'
+import {PlayCenter} from './play.jsx'
 import { parseInvitation } from '../lib/onboarding.mjs'
 import './pro.css'
 import '../app/globals.css'
 import './school.css'
 import './onboarding.css'
+import './play.css'
 const features = { SchoolTools, GameTools, ProSchoolLearning, trainingURL }
 function Root() {
   const [invite, I] = useState(()=>parseInvitation(location.hash))
   const [code, C] = useState(''), [logged, L] = useState(null), [operator, U] = useState(false),
     [guest, G] = useState(new URLSearchParams(location.search).get('guest')==='1'&&!invite),
-    [mode, M] = useState(new URLSearchParams(location.search).get('view')==='school'?'school':'home'),
+    [mode, M] = useState(['school','play'].includes(new URLSearchParams(location.search).get('view'))?new URLSearchParams(location.search).get('view'):'home'),
     [err, F] = useState(''), [busy, B] = useState(false), [join, J] = useState(!!invite)
   useEffect(() => {
     if(invite) history.replaceState(null,'',location.pathname+location.search)
@@ -55,8 +57,9 @@ function Root() {
   if(logged===null)return <center>Oturum kontrol ediliyor…</center>
   if(code)return <main className="recovery"><section><h1>Hesabın hazır!</h1><p>Parolanı unutursan bu tek kullanımlık kurtarma koduna ihtiyacın olacak. Kod yalnızca bir kez gösterilir. Varsa velinle güvenli bir yerde sakla.</p><code>{code}</code><button type="button" onClick={()=>navigator.clipboard?.writeText(code)}>Kodu kopyala</button><button className="primary" onClick={()=>C('')}>Kaydettim, devam et</button></section></main>
   if(logged&&join)return <JoinExisting invite={invite} onJoin={joinSchool} onCancel={()=>{J(false);I(null);F('')}} busy={busy} error={err}/>
-  if((logged||guest)&&mode==='home')return <ProHome logged={logged} operator={operator} openSchool={openSchool} joinSchool={()=>{F('');J(true)}} exit={exitApp}/>
-  if(logged||guest)return <><Panel logged={logged} features={features} exit={exitApp} home={()=>M('home')}/>{err&&<p role="alert">{err}</p>}</>
+  if((logged||guest)&&mode==='home')return <ProHome logged={logged} operator={operator} openSchool={openSchool} openPlay={()=>M('play')} joinSchool={()=>{F('');J(true)}} exit={exitApp}/>
+  if((logged||guest)&&mode==='play')return <PlayCenter logged={logged} home={()=>M('home')} exit={exitApp}/>
+  if(logged||guest)return <><Panel logged={logged} features={features} play={()=>M('play')} exit={exitApp} home={()=>M('home')}/>{err&&<p role="alert">{err}</p>}</>
   return <Entry invite={invite} onAuth={auth} busy={busy} error={err} setError={F} onGuest={()=>{G(true);M('home');I(null);J(false)}}/>
 }
 createRoot(document.getElementById('root')).render(<Root/>)

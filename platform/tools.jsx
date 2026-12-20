@@ -921,7 +921,7 @@ function MatchReport({ moves, show, game, staff }) {
     </div>
   )
 }
-function Analysis({ game, staff }) {
+export function Analysis({ game, staff }) {
   const [ply, P] = useState(0),
     [report, R] = useState(null),
     [busy, B] = useState(false),
