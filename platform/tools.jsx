@@ -1,5 +1,6 @@
+import {teacherPlan} from '../lib/teacher-plan.mjs'
 import {BoardAppearance,MoveAnnouncement,boardKey} from './board-access.jsx'
-import { recommend, weekly, teamScores, evidence } from '../lib/progress.mjs'
+import { recommend, weekly, teamScores, evidence, leagueSeason } from '../lib/progress.mjs'
 import { useState, useEffect } from 'react'
 import { Chess } from '../lib/chess.mjs'
 import { ratings, review } from '../lib/ratings.mjs'
@@ -373,6 +374,7 @@ function Academy({ s, staff, test, act, initialAssignment='' }) {
   const assignment = jobs.find((x) => x.id === aid)
   const solved = attempts.some((x) => x.assignment === aid && x.ok)
   const personal = s.me.role === 'Oyuncu' ? recommend(s, s.me.kid, library) : null
+  const suggestion=staff&&!test?teacherPlan(s,library,targetGroup):null
   return (
     <div className={'cols'+(student?' student-homework-cols':'')}>
       <div>
@@ -440,6 +442,7 @@ function Academy({ s, staff, test, act, initialAssignment='' }) {
                   defaultValue={day(new Date(Date.now() + 604800000))}
                 />
               </label>
+              {suggestion&&<div><h3>Haftalık çalışma önerisi</h3><p>{suggestion.reason}</p><button type="button" disabled={!suggestion.ids.length} onClick={()=>setBatch([...suggestion.ids])}>Önerilen ders ve bulmacaları seç</button></div>}
               <p>{s.kids.filter(k=>!targetGroup||k.group===targetGroup).length} öğrenciye · {batch.length||1} çalışma</p><button className="primary" disabled={sending||!s.kids.some(k=>!targetGroup||k.group===targetGroup)}>{batch.length>1?"Ödevleri gönder":"Ödevi gönder"}</button>
             </form>
           </section>
@@ -578,7 +581,7 @@ function Progress({ s, staff, admin, act, test }) {
           ★ {b}
         </span>
       ))}
-      <table>
+      <details open={staff}><summary>Ödev ve turnuva ayrıntıları</summary><table>
         <thead>
           <tr>
             <th>Konu</th>
@@ -612,7 +615,7 @@ function Progress({ s, staff, admin, act, test }) {
           {e.name} · {scores(e).find((x) => x.id === kid.id).pts} puan
         </p>
       ))}
-      {admin && !test && (
+      </details>{admin && !test && (
         <button
           className="danger"
           onClick={() =>
@@ -670,6 +673,7 @@ function Seasons({ s, staff }) {
             ))}
         </tbody>
       </table>
+      {staff&&<section><h2>Okullar arası ligler</h2><p>Ev sahibi olduğunuz tamamlanmış yüz yüze liglerin okul bazında sonuçları. Aynı okul içi maçlar takım puanına eklenmez.</p>{leagueSeason(events,s.name).length?<table><thead><tr><th>Okul</th><th>Lig</th><th>Maç</th><th>Puan</th><th>Puan oranı</th></tr></thead><tbody>{leagueSeason(events,s.name).map(t=><tr key={t.name}><td>{t.name}</td><td>{t.events}</td><td>{t.played}</td><td>{t.pts}</td><td>%{Math.round(t.pts/t.played*100)}</td></tr>)}</tbody></table>:<p>Bu sezonda tamamlanmış okullar arası lig yok.</p>}</section>}
       {!staff && <p>Bu görünüm yalnızca katıldığın turnuvaları hesaba katar.</p>}
     </section>
   )

@@ -74,7 +74,7 @@ test('Single education entry gives a clear explanation and one ordered action; o
  const ui=readFileSync('academy-v19/coach6-app.mjs','utf8')
  assert.match(ui,/page==='home'\|\|page==='learn'\)learningHome\(param\)/)
  assert.match(ui,/page==='library'\)learn10\(param\)/)
- assert.match(ui,/function nextGuided\(\)\{const href=roadmapModel\(\).next.guidedHref/)
+ assert.match(ui,/function nextGuided\(\)\{const href=coachModel\(\).next.guidedHref/)
  const basic=readFileSync('academy-v19/app.js','utf8')
  assert.match(basic,/back.href=clean&&!libraryBasic\?'coach6.html#next':basicReturn/)
 })

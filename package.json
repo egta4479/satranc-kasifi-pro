@@ -1,6 +1,6 @@
 {
   "name": "satranc-kasifi-pro",
-  "version": "1.12.0",
+  "version": "2.0.0",
   "private": true,
   "engines": {
     "node": ">=24"

@@ -134,3 +134,4 @@ body.guided-basics .road-basic-retry[hidden]{display:none!important}
 .homework-archive summary{font-weight:700;cursor:pointer;min-height:44px;align-content:center}
 .homework-archive summary:focus-visible{outline:3px solid currentColor;outline-offset:2px}
 @media(max-width:600px){.homework-card{align-items:flex-start;flex-direction:column}}
+.coach20-options{margin-top:14px}.coach20-options summary{cursor:pointer;font-weight:650;padding:10px 0}.coach20-options label{display:block;margin:8px 0}.coach20-options select{max-width:100%;min-height:44px}.coach20-options button{margin:4px 6px 4px 0}

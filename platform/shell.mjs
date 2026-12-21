@@ -41,7 +41,7 @@ export const academyLinks=[
  {id:'library',name:'Ders kütüphanesi',route:'library'}
 ]
 export function academyActive(page){
- if(['home','learn','roadmap','curriculum','theory','test','exam','course','level','quiz','guided','step','next'].includes(page))return 'learn'
+ if(['home','learn','roadmap','curriculum','theory','test','exam','course','level','quiz','guided','step','next','placement20'].includes(page))return 'learn'
  if(['settings','parent','vault','device','profiles','studio','pace','offline','sync','tools'].includes(page))return 'settings'
  return 'library'
 }

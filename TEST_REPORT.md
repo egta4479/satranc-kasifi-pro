@@ -33,3 +33,7 @@
 - Farklı konum bazlı adaptif seçim, az örneğin yetersiz sayılması, eski/ölçme konumlarının dışlanması, aynı seviye sınırı ve başarı sonrası odak güncellemesi sınandı.
 - Toplu ödevin sınıf kapsamı ve yetkisi, hatalı veya tekrarlı kimliklerin atomik reddi; Türkçe hamle metni ve yön tuşu kenar koşulları; sağlık uçlarının yanıtları ve mevcut WAL işlemlerini içeren SQLite yedeği, dosya izinleri ve üzerine yazmama sınandı.
 - Son öğretmen arayüzü düzenlemesi yeniden derlendi; odaklı altı test geçti. Gerçek cihaz, ekran okuyucu, ses motoru, PostgreSQL/Redis, Docker ve saha kabul testi yapılmadı. Yerel Chromium başlatıcısının yürütülebilir dosyası mevcut değil.
+
+## 2.0.0 — Merkezi eğitim
+- 53 Node testi başarıyla geçti; V19 kontrolleri ve 588 varlık doğrulaması başarılı. Yeni testler seviye örneklemesinin sınav/önceki pratik konumlarını elemesini, temel düzey önerisini, resmî sınav durumunun değişmemesini, hata ve tekrar önceliğini, sınıfa bağlı öğretmen önerisini, veri yokken veli özetini ve yüz yüze takım liglerinin sezon toplamını kapsar.
+- Son çevrimiçi maç bağlantısı, rapor görünümü ve seçenek stili derlendi. Gerçek tarayıcı/cihaz, kullanıcı pilotu, ses ve ekran okuyucu, PostgreSQL/Redis çoklu kullanıcı yük testi, pedagojik ve güvenlik denetimleri doğrulanmadı.
