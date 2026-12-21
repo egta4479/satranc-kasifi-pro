@@ -1,6 +1,6 @@
 {
   "name": "satranc-kasifi-pro",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -22,7 +22,10 @@
     "pretest:v19": "npm run assets:restore",
     "prestart": "npm run assets:restore",
     "backup:sqlite": "node platform/backup.mjs",
-    "config:turn": "node deploy/turn-config.mjs"
+    "config:turn": "node deploy/turn-config.mjs",
+    "test:load": "node platform/load22.mjs",
+    "test:media": "node --env-file=.env.turn deploy/media-check.mjs",
+    "test:content": "node scripts/content-check22.mjs"
   },
   "dependencies": {
     "ioredis": "5.6.1",

@@ -48,3 +48,10 @@
 - 57/57 Node testi, V19 kontrol betiği ve üretim derlemesi başarılı.
 - Tercih kaydı olmayan öğrenci/veli/yönetici/öğretmen için açık varsayılan, açıkça kapatılmış hesap ve okul/sınıf/veli kurallarının önceliği, diğer velinin kapalı izni aşamaması, yazışma izni kapalıyken emoji/hazır mesajın reddi ve aktif görüşme kaydının aynı işlemde iptali sınandı. Veli henüz bağlanmamış aynı okul arkadaş maçında serbest yazışma sınandı.
 - Canlı medya istemcisi, gerçek TURN sunucusu, PostgreSQL/Redis ve gerçek tarayıcı/cihaz üzerinde kabul testi yapılmadı. Canlı sınıf izinleri ayrı tutuldu.
+
+## 2.2.0 — Pilot hazırlığı, güvenlik ve kurumsal abonelik
+- Derleme, 60/60 Node testi ve V19 kontrol betiği başarılı; 588 eğitim varlığı doğrulandı. Son hakem ekranı düzenlemesi yeniden derlendi, 7/7 odaklı test geçti.
+- İçerik denetleme komutu 103 ders ve 6.000 bulmacanın tamamını (6.103) yeniden oynattı; yinelenen kimlik veya yasa dışı hamle bulunmadı. Katalog SHA-256: e5ae7a9167f93ea203c6aef81d153d27911354e79a0ac82fad238a3747c517f5. Bu, uzman doğruluğu/onayı değildir.
+- 240 sentetik oturum, 240 WebSocket, 120 aktif maç, 480 yasal hamle, 0 hata. Aynı yerel süreç/SQLite bellek içi testinde HTTP p95: lobi 845 ms, kuyruk 856 ms, dört hamle aşaması 467/299/259/385 ms, aktif maçlı lobi 595 ms. Üretim kapasitesi veya gerçek kullanıcı deneyimi değildir.
+- Yeni testler okul/öğrenci/operatör yetkisi, talep ve tekrar ödeme engeli, lisans uzatma/etkinleştirme, içerik hash değişiminde onayın geçersizliği, pilot eşit örneklem koşulu, yetkisiz API, iletişim moderasyonu ve acil kapatma, hakem taraması, mobil izin yaması ve medya yapılandırıcı doğrulamasını kapsar. Sentetik değerlendirme kayıtları yalnız geçici test veritabanındadır.
+- Gerçek pilot, profesyonel antrenör incelemesi, bağımsız güvenlik/erişilebilirlik denetimi, coturn TLS/relay ve gerçek kamera/mikrofon, PostgreSQL/Redis üretim yükü, native Android/iOS derleme/cihaz, online ödeme sağlayıcısı ve SFU entegrasyonu doğrulanmadı veya tamamlanmadı. Ayrıntılar docs/PILOT-AND-RELEASE.md.

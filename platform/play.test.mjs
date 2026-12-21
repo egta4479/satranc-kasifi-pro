@@ -222,6 +222,19 @@ test('Chat: default-on, explicit opt-outs, private text/voice, call signaling, r
  await good(a,'chatReport',{messageId:msg.id,reason:'Uygunsuz mesaj'})
  assert.equal((await play(a,'chatReports',{school:cls.id})).status,400)
  assert.equal((await ok(owner,'chatReports',{school:cls.id})).rows[0].excerpt,msg.text)
+ const report=(await ok(owner,'chatReports',{school:cls.id})).rows[0]
+ assert.equal(report.status,'new')
+ assert.equal((await play(a,'chatModerate',{school:cls.id,id:report.id,action:'hold24'})).status,400)
+ await ok(owner,'chatModerate',{school:cls.id,id:report.id,action:'hold24'})
+ assert.equal((await view(b)).allowed.text,false)
+ assert.equal((await view(a)).allowed.video,false)
+ assert.equal((await ok(owner,'chatReports',{school:cls.id})).rows[0].status,'reviewed')
+ await ok(owner,'chatModerate',{school:cls.id,id:report.id,action:'release'})
+ assert.equal((await view(a)).allowed.video,true)
+ const emergency=process.env.COMMUNICATION_PAUSED
+ process.env.COMMUNICATION_PAUSED='1'
+ try{assert.equal((await view(a)).allowed.text,false);assert.equal((await send(a,'chatCall',{kind:'video'})).status,400)}finally{if(emergency===undefined)delete process.env.COMMUNICATION_PAUSED;else process.env.COMMUNICATION_PAUSED=emergency}
+
  // Use a container-header fixture for transport validation; this is not a codec decoding test.
  await state.stmt('UPDATE chat_messages SET stamp=stamp-11000 WHERE game=?').run(game)
  assert.equal((await send(a,'chatSend',{kind:'voice',mime:'audio/webm',audio:Buffer.alloc(32).toString('base64')})).status,400)

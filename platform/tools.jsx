@@ -1,16 +1,18 @@
+import {Subscription} from './quality22.jsx'
 import {ClassMedia,ClassMediaPolicy} from './class-media.jsx'
 import {teacherPlan} from '../lib/teacher-plan.mjs'
 import {BoardAppearance,MoveAnnouncement,boardKey} from './board-access.jsx'
 import { recommend, weekly, teamScores, evidence, leagueSeason } from '../lib/progress.mjs'
 import { useState, useEffect } from 'react'
 import { Chess } from '../lib/chess.mjs'
-import { ratings, review } from '../lib/ratings.mjs'
+import { ratings, timingReview } from '../lib/ratings.mjs'
 import { done, scores, win } from '../lib/school.mjs'
 import { library, tasks } from './tasks.mjs'
 const pad = (n) => String(n).padStart(2, '0')
 const day = (d = new Date()) => [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate())].join('-')
 const caption = {
   classroom: 'Canlı ders',
+  chatModerate: 'İletişim bildirimi incelemesi',
   license: 'Lisans etkinleştirildi',
   review: 'Hakem incelemesi',
   practice: 'Bireysel çalışma',
@@ -683,7 +685,7 @@ function Manage({ s, act, test }) {
   if (test) return <section>Okullar arası davetler ve işlem geçmişi kendi okulunuzda kullanılabilir.</section>
   return (
     <>
-      <License s={s} act={act} /><ClassMediaPolicy school={s.id}/>
+      <License s={s} act={act} /><Subscription school={s.id}/><ClassMediaPolicy school={s.id}/>
       <section>
         <h2>Okullar arası turnuvaya katıl</h2>
         <p>
@@ -1058,7 +1060,7 @@ export function Analysis({ game, staff }) {
 }
 export function GameTools({ s, e, admin, staff, test, act, champion }) {
   const [record, R] = useState(''),
-    [person, P] = useState('')
+    [person, P] = useState(''),[screening,Screening]=useState(null)
   const invite = s.passes?.find((x) => x.event === e.id)
   const games = e.rounds
     .flat()
@@ -1099,20 +1101,20 @@ export function GameTools({ s, e, admin, staff, test, act, champion }) {
           )}
         </details>
       )}
-      {staff && games.some((g) => review(g).length) && (
+      {staff && games.length>0 && (
         <details>
           <summary>Hakem incelemesi</summary>
           <p>
-            Açılıştan sonra en az on hamlede sürelerin birbirine çok yakın olması inceleme için işaretlenir.
+            İlk 16 yarım hamle ve üçten az yasal seçeneği olan konumlar dışarıda tutulur. En az 15 kararın süreleri belirgin şekilde birbirine yakınsa yalnızca insan incelemesi için gösterilir.
             Bu tek başına hile kanıtı değildir ve yaptırım uygulanmaz.
           </p>
-          {games.flatMap((g) =>
-            review(g).map((id) => (
-              <p key={g.id + id}>
-                {name(id)} · {name(g.a)} – {name(g.b)}
+          <button onClick={()=>Screening(games.slice(-100).flatMap(g=>timingReview(g).filter(x=>x.inspect).map(x=>({g,x}))))}>Son 100 tamamlanmış maçı tara</button>
+          {screening!==null&&!screening.length&&<p>Bu taramada süre göstergesi oluşmadı.</p>}
+          {screening?.map(({g,x}) => (
+              <p key={g.id + x.id}>
+                {name(x.id)} · {name(g.a)} – {name(g.b)} · {x.count} karar · Ortanca {(x.typical/1000).toFixed(1)} sn · {x.near} yakın süre
               </p>
-            )),
-          )}
+          ))}
         </details>
       )}
       {done(e) && games.length > 0 && (

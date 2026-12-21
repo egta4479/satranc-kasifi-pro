@@ -1,6 +1,7 @@
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync, readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
+import {androidPermissions,iosPermissions} from './permissions.mjs'
 const require = createRequire(import.meta.url)
 const site = new URL(process.env.SCHOOL_ORIGIN || process.argv[2] || 'about:blank')
 if (site.protocol !== 'https:' || site.username || site.password || site.href !== site.origin + '/')
@@ -19,7 +20,11 @@ function cap(...args) {
     stdio: 'inherit',
   })
 }
-for (const os of ['android', 'ios']) {
+const target=process.argv[3]||'all'
+if(!['android','ios','all'].includes(target))throw Error('Hedef android, ios veya all olmalı.')
+for (const os of target==='all'?['android','ios']:[target]) {
   if (!existsSync(os)) cap('add', os)
-  cap('copy', os)
+  cap('sync', os)
+  const file=os==='android'?'android/app/src/main/AndroidManifest.xml':'ios/App/App/Info.plist'
+  writeFileSync(file,(os==='android'?androidPermissions:iosPermissions)(readFileSync(file,'utf8')))
 }

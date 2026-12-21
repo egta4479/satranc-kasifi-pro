@@ -137,7 +137,7 @@ test('Glicko-2 referans dönemi ve zaman işareti', async () => {
     ].map(([rating, rd, s]) => [{ rating, rd, elo: rating }, s]),
   )
   assert.ok(Math.abs(r.rating - 1464.05) < 0.01 && Math.abs(r.rd - 151.52) < 0.01)
-  assert.deepEqual(review({ a: 'A', b: 'B', result: '1-0', spent: Array(30).fill(2000) }), ['A', 'B'])
+  assert.deepEqual(review({ a: 'A', b: 'B', result: '1-0', spent: Array(30).fill(2000) }), []) // Hamle dizisi yoksa güvenilir zaman göstergesi yok.
 })
 test('103 ders ve 6000 bulmaca yasal hamlelerden oluşur', async () => {
   assert.equal(tasks.size, 6103)

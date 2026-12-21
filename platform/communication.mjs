@@ -22,15 +22,18 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
  CREATE TABLE IF NOT EXISTS chat_calls(game TEXT PRIMARY KEY REFERENCES play_games ON DELETE CASCADE,data TEXT NOT NULL,expires BIGINT NOT NULL);
  CREATE TABLE IF NOT EXISTS chat_reports(id TEXT PRIMARY KEY,school TEXT REFERENCES schools ON DELETE CASCADE,reporter TEXT REFERENCES accounts ON DELETE CASCADE,target TEXT REFERENCES accounts ON DELETE CASCADE,stamp BIGINT NOT NULL,data TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS chat_reports_school ON chat_reports(school,stamp);
+ CREATE TABLE IF NOT EXISTS chat_review(id TEXT PRIMARY KEY REFERENCES chat_reports(id) ON DELETE CASCADE,status TEXT NOT NULL,stamp BIGINT NOT NULL,reviewer TEXT REFERENCES accounts(id) ON DELETE SET NULL);
+ CREATE TABLE IF NOT EXISTS chat_holds(school TEXT REFERENCES schools(id) ON DELETE CASCADE,account TEXT REFERENCES accounts(id) ON DELETE CASCADE,until BIGINT NOT NULL,PRIMARY KEY(school,account));
  `)
  async function policy(school,owner,key){return parse((await stmt('SELECT data FROM chat_policies WHERE school=? AND owner=? AND scope=?').get(school,owner,key))?.data)}
  async function prefs(uid){return defaultChatChannels(parse((await stmt('SELECT data FROM play_profiles WHERE account=?').get(uid))?.data).chat)}
  async function rights(uid,p,now){
-  if((await access(db,uid)).mode!=='student')return off()
+  if(process.env.COMMUNICATION_PAUSED==='1'||(await access(db,uid)).mode!=='student')return off()
   const ms=(await memberships(uid)).filter(x=>x.role==='Oyuncu')
   const own=await prefs(uid)
   // Schools and linked guardians can veto any channel. Missing rules are open; stored denials win.
   for(const m of ms){
+   if(Number((await stmt('SELECT until FROM chat_holds WHERE school=? AND account=?').get(m.school,uid))?.until)>now)return off()
    const people=await stmt('SELECT k,data FROM members WHERE school=?').all(m.school)
    const admins=[],parents=[]
    for(const x of people){const r=parse(x.data);if(r.role==='Yönetici'&&(await access(db,x.k)).mode==='staff')admins.push(x.k)
@@ -80,8 +83,23 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
  async function reports(uid,school){
   ensure((await memberships(uid)).some(m=>m.school===school&&m.role==='Yönetici'),'Bildirimleri yalnız okul yöneticisi görebilir.')
   async function nickname(account){const m=(await memberships(account)).find(x=>x.school===school&&x.role==='Oyuncu');return m?parse((await stmt('SELECT data FROM kids WHERE school=? AND k=?').get(school,m.kid))?.data).name||null:null}
-  const rows=await stmt('SELECT id,stamp,data,reporter,target FROM chat_reports WHERE school=? ORDER BY stamp DESC LIMIT 100').all(school)
-  return Promise.all(rows.map(async x=>({id:x.id,at:Number(x.stamp),...parse(x.data),reporterNick:await nickname(x.reporter),targetNick:await nickname(x.target)})))
+  const rows=await stmt('SELECT r.id,r.stamp,r.data,r.reporter,r.target,v.status FROM chat_reports r LEFT JOIN chat_review v ON v.id=r.id WHERE r.school=? ORDER BY r.stamp DESC LIMIT 100').all(school)
+  return Promise.all(rows.map(async x=>({id:x.id,at:Number(x.stamp),...parse(x.data),reporterNick:await nickname(x.reporter),targetNick:await nickname(x.target),status:x.status||'new',holdUntil:Number((await stmt('SELECT until FROM chat_holds WHERE school=? AND account=?').get(school,x.target))?.until)||0})))
+ }
+ async function moderate(uid,a,now){
+  ensure((await memberships(uid)).some(m=>m.school===a.school&&m.role==='Yönetici'),'Yalnız okul yöneticisi inceleme yapabilir.')
+  ensure(['reviewed','dismissed','hold24','hold7','release'].includes(a.action),'Geçersiz inceleme kararı.')
+  const r=await stmt('SELECT * FROM chat_reports WHERE school=? AND id=?').get(a.school,a.id)
+  ensure(r,'Bildirim bulunamadı.')
+  const status=a.action==='dismissed'?'dismissed':'reviewed'
+  if(['hold24','hold7','release'].includes(a.action)){
+   ensure((await memberships(r.target)).some(m=>m.school===a.school&&m.role==='Oyuncu'),'Öğrenci artık bu okulda değil.')
+   if(a.action==='release')await stmt('DELETE FROM chat_holds WHERE school=? AND account=?').run(a.school,r.target)
+   else await stmt('INSERT INTO chat_holds VALUES(?,?,?) ON CONFLICT(school,account) DO UPDATE SET until=excluded.until').run(a.school,r.target,now+(a.action==='hold7'?7:1)*TTL)
+  }
+  await stmt('INSERT INTO chat_review VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status,stamp=excluded.stamp,reviewer=excluded.reviewer').run(r.id,status,now,uid)
+  await stmt('INSERT INTO audit(school,actor,op,stamp,detail) VALUES(?,?,?,?,?)').run(a.school,uid,'chatModerate',now,JSON.stringify({report:r.id,action:a.action}))
+  return r.target
  }
  async function execute(row,uid,a,now){
   const other=row.white===uid?row.black:row.white, r=await allowed(row,uid,now)
@@ -160,6 +178,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   await stmt('DELETE FROM chat_calls WHERE expires<=? OR game IN (SELECT id FROM play_games WHERE closed>0)').run(now)
   await stmt('DELETE FROM chat_messages WHERE stamp<=? OR game IN (SELECT id FROM play_games WHERE closed>0)').run(now-TTL)
   await stmt('DELETE FROM chat_reports WHERE stamp<=?').run(now-30*TTL)
+  await stmt('DELETE FROM chat_holds WHERE until<=?').run(now)
  }
- return {view,execute,clear,rule,savePolicy,reports,sweep,allowed,revalidateCalls}
+ return {view,execute,clear,rule,savePolicy,reports,moderate,sweep,allowed,revalidateCalls}
 }

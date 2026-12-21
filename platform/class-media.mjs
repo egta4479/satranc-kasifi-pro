@@ -4,7 +4,7 @@ import {ensure} from './store.mjs'
 import {access,roleAllowed} from './access.mjs'
 const read=x=>x?JSON.parse(x):null
 export const MEDIA_TTL=30*60000,LEAVE=12000,MAX_VIEWERS=6
-const turn=()=>{const urls=(process.env.CHAT_TURN_URLS||'').split(',').map(x=>x.trim()).filter(x=>/^turns?:[^\s]+$/.test(x));const secret=process.env.CHAT_TURN_SECRET||'';return urls.length&&secret.length>=32?{urls,secret}:null}
+const turn=()=>{if(process.env.COMMUNICATION_PAUSED==='1')return null;const urls=(process.env.CHAT_TURN_URLS||'').split(',').map(x=>x.trim()).filter(x=>/^turns?:[^\s]+$/.test(x));const secret=process.env.CHAT_TURN_SECRET||'';return urls.length&&secret.length>=32?{urls,secret}:null}
 export function classroomSDP(s,teacher){
  if(typeof s!=='string'||s.length>26000||!s.startsWith('v=0')||!/a=candidate:.*\btyp relay\b/.test(s))return false
  const lines=s.split(/\r?\n/),sections=s.split(/\r?\n(?=m=)/).slice(1)

@@ -14,6 +14,7 @@ import {createPlay} from './play-store.mjs'
 import {access,pinMode,modeForRegistration} from './access.mjs'
 import {validTheme,licensedFile} from './piece-theme-model.mjs'
 import {tasks} from './tasks.mjs'
+import {createQuality} from './quality22.mjs'
 import {createClassMedia} from './class-media.mjs'
 const digest = (x) => createHash('sha256').update(x).digest('hex')
 const derive = (pw, salt) => promisify(scrypt)(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
@@ -37,6 +38,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   await state.db.exec('CREATE TABLE IF NOT EXISTS piece_preferences(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, theme TEXT NOT NULL)')
   const play = await createPlay(state.db)
   const classMedia=await createClassMedia(state.db)
+  const quality=await createQuality(state.db)
   const academy = resolve('academy-v19')
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32768, perMessageDeflate: false })
   const rates = new Map()
@@ -377,6 +379,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         const {result,changed}=await play.command(uid,a)
         reply(result,result.error?400:200);notifyPlay(changed);return
       }
+      if(path==='/api/quality'){await limit('quality:'+uid,100);return reply(await quality.command(uid,a))}
       if(path==='/api/class-media'){await limit('class-media:'+uid,180);return reply(await classMedia.command(uid,a))}
       if(path==='/api/guest-league'){
         await limit('guest-league:'+uid,180)

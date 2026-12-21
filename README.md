@@ -195,3 +195,12 @@ Bu düzenleme otomatik DNS, sertifika, genel IP veya uzak medya sunucusu sağlam
 - Eksik tercih kayıtları açık kabul edilir, açıkça kaydedilmiş kapalı tercihler korunur. Kısıtlayıcı okul, öğretmen, veli ve öğrenci kuralları önceliklidir. Yazışma izni hazır mesaj ve emojileri de kapsar.
 - İlgili kanal kapatıldığında mevcut görüşmenin sunucu sinyal kaydı aynı işlemde silinir; iki oyuncuya yenileme bildirimi gönderilir. Normal istemciler medya akışını yenilemede kapatır. Gerçek TURN bağlantısının sunucu tarafından kesin kesilmesi merkezi medya yönetimi gerektirir.
 - Öğretmen canlı sınıf yayını (ayrı okul ve veli izinleri), okul dışı iletişim sınırları ve turnuva sohbeti kısıtları değiştirilmedi. Kamera/mikrofon hiçbir zaman otomatik açılmaz.
+
+### 2.2.0 — Pilot hazırlığı ve işletim
+- Öğretmen raporunda sınıf bazlı, en az 5 katılımcının 10 soruluk ön/son ölçüm toplamlarını kaydeden pilot alanı; gerçek kullanıcı ölçümü değildir.
+- Platform operatörüne 6.103 içerik için arama, güncel FEN/çözüm/açıklama ve hash'e bağlı antrenör inceleme kaydı; gerçek uzman onayı henüz yapılmadı. `npm run test:content` katalog ve tüm yasal hamle kontrolü.
+- Okul yönetimi iletişim bildirimlerini inceler, 24 saat veya 7 gün süreyle öğrencinin iletişimini durdurabilir; maç hakkı ve derecelendirme etkilenmez. Acil durumda `COMMUNICATION_PAUSED=1` ile iletişim/yayın sinyalleşmesi kapatılır. Bağımsız denetim ve merkezi medya iptali henüz yoktur.
+- Hakem ekranında ilk 16 yarım hamleyi ve zorunlu/az seçenekli konumları eleyen medyan ve dağılım bazlı süre göstergeleri; en az 15 karar. Otomatik suçlama veya ceza yoktur.
+- Kurumsal abonelik talebi, manuel banka/fatura ödeme doğrulaması, tekil referans ve lisans etkinleştirme/uzatma. Gerçek ödeme sağlayıcısı, kart tahsilatı ve otomatik yenileme dahil değildir.
+- 240 eşzamanlı yerel test hesabı ve 120 maçla yük testi; `npm run test:load -- 240`. TURN TLS/paket kontrolü için `npm run test:media`. Mobil Capacitor hazırlığına kamera/mikrofon izinleri ve platform seçimi eklendi; gerçek native derlemeler veya SFU entegrasyonu yapılmadı.
+- [Pilot, medya, mobil ve üretim kabul planı](docs/PILOT-AND-RELEASE.md).

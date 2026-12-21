@@ -43,13 +43,13 @@ test('Academy documents and root serve the same shell assets; original study rou
  const url='http://127.0.0.1:'+server.address().port
  const get=(path,opts)=>fetch(url+path,opts)
  const main=await (await get('/')).text()
- assert.match(main,/href="\/shell\.css(?:\?v=2.1.1)?"/)
+ assert.match(main,/href="\/shell\.css(?:\?v=2.2.0)?"/)
  const files=readdirSync('academy-v19').filter(f=>f.endsWith('.html'))
  assert.equal(files.length,7)
  for(const file of files){
   const r=await get('/learn/guest/'+file);assert.equal(r.status,200)
-  const html=await r.text();assert.match(html,/src="\/shell\.mjs(?:\?v=2.1.1)?"/);assert.match(html,/href="\/shell\.css(?:\?v=2.1.1)?"/)
-  assert.match(html,/src="profiles14\.js(?:\?v=2.1.1)?"/)
+  const html=await r.text();assert.match(html,/src="\/shell\.mjs(?:\?v=2.2.0)?"/);assert.match(html,/href="\/shell\.css(?:\?v=2.2.0)?"/)
+  assert.match(html,/src="profiles14\.js(?:\?v=2.2.0)?"/)
  }
  const module=await get('/shell.mjs');assert.equal(module.status,200);assert.match(await module.text(),/customElements\.define\('kasif-navigation'/)
  const css=await get('/shell.css');assert.equal(css.status,200);assert.match(await css.text(),/\.kasif-top-nav/)
@@ -60,12 +60,12 @@ test('Academy documents and root serve the same shell assets; original study rou
  assert.equal(register.status,200);const cookie=register.headers.get('set-cookie').split(';')[0]
  const boot=await (await get('/learn/personal/profiles14.js',{headers:{cookie}})).text();assert.match(boot,/"mode":"student"/);assert.match(boot,/"logged":true/)
  assert.match(boot,/kasif-navigation/)
- for(const file of ['coach6.html','coach6-app.mjs?v=2.1.1','library-index.mjs?v=2.1.1','pro-training.css?v=2.1.1','profiles14.js?v=2.1.1']){
+ for(const file of ['coach6.html','coach6-app.mjs?v=2.2.0','library-index.mjs?v=2.2.0','pro-training.css?v=2.2.0','profiles14.js?v=2.2.0']){
   const response=await get('/learn/guest/'+file);assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store',file)
  }
  const entry=await (await get('/learn/guest/coach6.html')).text()
- assert.match(entry,/coach6-app\.mjs\?v=2\.1\.1/)
- const library=await (await get('/learn/guest/library-index.mjs?v=2.1.1')).text()
+ assert.match(entry,/coach6-app\.mjs\?v=2\.2\.0/)
+ const library=await (await get('/learn/guest/library-index.mjs?v=2.2.0')).text()
  assert.match(library,/Temel kurallar/);assert.match(library,/Taktik ve mat/)
  const rootCSS=readFileSync('platform/shell.css','utf8');assert.match(rootCSS,/focus-visible/)
 })
