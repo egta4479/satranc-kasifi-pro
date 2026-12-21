@@ -37,3 +37,9 @@
 ## 2.0.0 — Merkezi eğitim
 - 53 Node testi başarıyla geçti; V19 kontrolleri ve 588 varlık doğrulaması başarılı. Yeni testler seviye örneklemesinin sınav/önceki pratik konumlarını elemesini, temel düzey önerisini, resmî sınav durumunun değişmemesini, hata ve tekrar önceliğini, sınıfa bağlı öğretmen önerisini, veri yokken veli özetini ve yüz yüze takım liglerinin sezon toplamını kapsar.
 - Son çevrimiçi maç bağlantısı, rapor görünümü ve seçenek stili derlendi. Gerçek tarayıcı/cihaz, kullanıcı pilotu, ses ve ekran okuyucu, PostgreSQL/Redis çoklu kullanıcı yük testi, pedagojik ve güvenlik denetimleri doğrulanmadı.
+
+## 2.1.0 — Çevrimiçi lig, canlı sınıf ve TURN
+- Derleme ve 57/57 Node testi başarılı; V19 kontrol betiği ile 588 özgün medya ve motor varlığı doğrulandı.
+- Çevrimiçi misafir lig hesabının yalnız kendi masasını görmesi ve hamle yapması, farklı okul/hesap sınırı ve üyelik iptali; ayrı sınıf yayını izinleri, tek yönlü relay sinyalleşmesi, öğrenci/öğretmen rol ayrımı, izleyici izni iptali ve oturum süresi sınandı.
+- TURN yapılandırıcı gizli anahtarı üretir ve hatalı alan adı/özel IP örneklerini reddeder; compose dosyasında TLS relay seçenekleri kontrol edildi. Yeni API'lerde oturumsuz erişimin reddi ve 20 eşzamanlı yerel sağlık isteği başarılıdır; bu bir üretim yük testi değildir.
+- Docker/coturn, farklı ağlarda gerçek kamera/mikrofon, PostgreSQL/Redis, gerçek tarayıcı ve mobil cihaz, ekran okuyucu, bağımsız güvenlik denetimi ve gerçek öğrenci pilotu doğrulanmadı. Altı izleyicili öğretmen yayını pilot kapsamındadır; merkezi SFU ile kesin akış iptali ve büyük sınıf testi ayrıca gereklidir.

@@ -50,7 +50,9 @@ export async function store(file, pool) {
  CREATE TABLE IF NOT EXISTS audit(id ${postgres ? 'BIGSERIAL' : 'INTEGER'} PRIMARY KEY,school TEXT REFERENCES schools ON DELETE CASCADE,actor TEXT,op TEXT,stamp BIGINT,detail TEXT);
  CREATE INDEX IF NOT EXISTS log_school ON audit(school,id);
  CREATE TABLE IF NOT EXISTS deadlines(school TEXT,game TEXT,at BIGINT,PRIMARY KEY(school,game));
- CREATE INDEX IF NOT EXISTS timeout_at ON deadlines(at);`)
+ CREATE INDEX IF NOT EXISTS timeout_at ON deadlines(at);
+ CREATE TABLE IF NOT EXISTS guest_league(host TEXT REFERENCES schools(id) ON DELETE CASCADE,event TEXT NOT NULL,player TEXT NOT NULL,school TEXT REFERENCES schools(id) ON DELETE CASCADE,kid TEXT NOT NULL,account TEXT REFERENCES accounts(id) ON DELETE CASCADE,PRIMARY KEY(host,event,player),UNIQUE(host,event,account));
+ CREATE INDEX IF NOT EXISTS guest_league_account ON guest_league(account);`)
   for (const type of types)
     await db.exec(
       `CREATE TABLE IF NOT EXISTS ${type}(${postgres ? 'rowid BIGSERIAL,' : ''}school TEXT REFERENCES schools ON DELETE CASCADE,k TEXT,data TEXT NOT NULL,PRIMARY KEY(school,k))`,
@@ -147,6 +149,28 @@ export async function store(file, pool) {
   async function authorized(uid, id) {
     const member=await stmt('SELECT data FROM members WHERE school=? AND k=?').get(id,uid)
     return !!member&&roleAllowed((await access(db,uid)).mode,JSON.parse(member.data).role)
+  }
+  async function guestValid(entry){
+    if(!entry)return false
+    const member=JSON.parse((await stmt('SELECT data FROM members WHERE school=? AND k=?').get(entry.school,entry.account))?.data||'null')
+    return member?.role==='Oyuncu'&&member.kid===entry.kid&&(await access(db,entry.account)).mode==='student'&&!!(await stmt('SELECT k FROM kids WHERE school=? AND k=?').get(entry.school,entry.kid))
+  }
+  async function guestLeagues(uid){
+    ensure((await access(db,uid)).mode==='student')
+    const rows=await stmt('SELECT * FROM guest_league WHERE account=?').all(uid),out=[]
+    for(const entry of rows){
+      if(!await guestValid(entry))continue
+      const e=JSON.parse((await stmt('SELECT data FROM events WHERE school=? AND k=?').get(entry.host,entry.event))?.data||'null')
+      if(!e?.online||!e.players.some(p=>p.id===entry.player))continue
+      const root=await stmt('SELECT name FROM schools WHERE id=?').get(entry.host)
+      const round=e.rounds.at(-1)||[];let game=null,index=-1
+      for(let i=0;i<round.length;i++){
+        const g=JSON.parse((await stmt('SELECT data FROM games WHERE school=? AND k=?').get(entry.host,round[i]))?.data||'null')
+        if(g&&[g.a,g.b].includes(entry.player)){game=g;index=i;break}
+      }
+      out.push({school:entry.host,event:e.id,title:e.name,host:root?.name||'Okul',closed:!!e.closed,round:e.rounds.length,limit:e.limit,index,side:game?.a===entry.player?'w':'b',game:game?{id:game.id,moves:game.moves,time:game.time,since:game.since,result:game.result,replays:game.replays||0,reason:game.reason||'',bye:!game.b}:null,now:Date.now()})
+    }
+    return out
   }
   async function command(uid, a, now = Date.now()) {
     if (a.op === 'list'){
@@ -315,7 +339,7 @@ export async function store(file, pool) {
           run(s, uid, a, now)
           break
         case 'pass':
-          ensure(admin && e && !e.online && !e.rounds.length)
+          ensure(admin && e && (!e.online||e.type==='Lig') && !e.rounds.length)
           s.passes = s.passes.filter((x) => x.until > now && x.event !== e.id)
           s.passes.push({ event: e.id, code: s.id + '.' + randomUUID(), until: now + 604800000 })
           break
@@ -326,7 +350,7 @@ export async function store(file, pool) {
           const pass = other.passes.find((x) => x.code === a.code && x.until > now)
           const cup = other.events.find((x) => x.id === pass?.event)
           ensure(
-            other.id !== s.id && cup && !cup.online && !cup.rounds.length,
+            other.id !== s.id && cup && (!cup.online||cup.type==='Lig') && !cup.rounds.length,
             'Davet geçersiz veya turnuva başlamış.',
           )
           const team = s.kids.filter((x) => a.ids.includes(x.id))
@@ -338,9 +362,16 @@ export async function store(file, pool) {
               'Lige ' + cup.players.filter((x) => !x.team).length + ' oyuncuyla katılın.',
             )
           ensure(!cup.players.some((x) => x.team === s.name), 'Bu okul adına zaten kayıt var.')
-          team.forEach((x, i) =>
-            cup.players.push({ id: randomUUID(), name: s.name + ' · ' + (i + 1), team: s.name }),
-          )
+          for(const [i,x] of team.entries()){
+            const player=randomUUID()
+            if(cup.online){
+              const member=s.members.find(m=>m.role==='Oyuncu'&&m.kid===x.id)
+              ensure(member&&(await access(db,member.uid)).mode==='student','Misafir oyuncuların bağlı öğrenci hesabı olmalıdır.')
+              ensure(!other.members.some(m=>m.role==='Oyuncu'&&m.uid===member.uid&&cup.players.some(p=>p.id===m.kid)),'Aynı hesap iki takımda oynayamaz.')
+              await stmt('INSERT INTO guest_league(host,event,player,school,kid,account) VALUES(?,?,?,?,?,?)').run(other.id,cup.id,player,s.id,x.id,member.uid)
+            }
+            cup.players.push({id:player,name:s.name+' · '+(i+1),team:s.name})
+          }
           if (cup.type === 'Lig') cup.limit = cup.players.length - 1 + (cup.players.length % 2)
           if (cup.type === 'Eleme') cup.limit = Math.ceil(Math.log2(cup.players.length))
           other.passes = other.passes.filter((x) => x !== pass)
@@ -365,11 +396,13 @@ export async function store(file, pool) {
               'Takım liginde her okul aynı sayıda oyuncu ile katılmalı.',
             )
           }
-          if (a.op === 'start' && e?.online)
-            ensure(
-              e.players.every((x) => s.members.some((m) => m.role === 'Oyuncu' && m.kid === x.id)),
-              'Her oyuncuyu ayrı bir oyuncu hesabına bağlayın.',
-            )
+          if(a.op==='start'&&e?.online){
+            for(const p of e.players){
+              const local=s.members.find(m=>m.role==='Oyuncu'&&m.kid===p.id)
+              const remote=await stmt('SELECT * FROM guest_league WHERE host=? AND event=? AND player=?').get(s.id,e.id,p.id)
+              ensure(local&&(await access(db,local.uid)).mode==='student'||await guestValid(remote),'Her oyuncuyu ayrı ve geçerli bir öğrenci hesabına bağlayın.')
+            }
+          }
           run(s, uid, a, now)
       }
       if (['result', 'start', 'finish', 'move', 'resign'].includes(a.op) && e && done(e)) e.closed = now
@@ -402,9 +435,14 @@ export async function store(file, pool) {
         JSON.parse(
           (await stmt('SELECT data FROM ' + table + ' WHERE school=? AND k=?').get(id, k))?.data || 'null',
         )
-      const me = await read('members', uid)
-      ensure(root && me?.role === 'Oyuncu' && (await access(db,uid)).mode==='student')
+      let me = await read('members', uid)
+      ensure(root&&(await access(db,uid)).mode==='student')
       const e = await read('events', a.event)
+      if(!me||me.role!=='Oyuncu'||!e?.players.some(p=>p.id===me.kid)){
+        const entry=await stmt('SELECT * FROM guest_league WHERE host=? AND event=? AND account=?').get(id,a.event,uid)
+        ensure(await guestValid(entry),'Bu turnuvada oyuncu değilsiniz.')
+        me={uid,role:'Oyuncu',kid:entry.player,id:entry.player}
+      }
       const last = e?.rounds.at(-1)
       ensure(e?.online && !e.closed && last && e.rounds.length === a.round && last[a.index] === a.game)
       const g = await read('games', a.game)
@@ -477,5 +515,5 @@ export async function store(file, pool) {
       await stmt('DELETE FROM accounts WHERE id=?').run(uid)
     })
   }
-  return { db, stmt, liveMove, command, tick, authorized, removeAccount, tx }
+  return { db, stmt, liveMove, command, guestLeagues, tick, authorized, removeAccount, tx }
 }

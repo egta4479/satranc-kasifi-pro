@@ -14,6 +14,7 @@ import {createPlay} from './play-store.mjs'
 import {access,pinMode,modeForRegistration} from './access.mjs'
 import {validTheme,licensedFile} from './piece-theme-model.mjs'
 import {tasks} from './tasks.mjs'
+import {createClassMedia} from './class-media.mjs'
 const digest = (x) => createHash('sha256').update(x).digest('hex')
 const derive = (pw, salt) => promisify(scrypt)(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
 const types = {
@@ -35,6 +36,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   const progress = await createProgress(state.db)
   await state.db.exec('CREATE TABLE IF NOT EXISTS piece_preferences(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, theme TEXT NOT NULL)')
   const play = await createPlay(state.db)
+  const classMedia=await createClassMedia(state.db)
   const academy = resolve('academy-v19')
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32768, perMessageDeflate: false })
   const rates = new Map()
@@ -375,6 +377,17 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         const {result,changed}=await play.command(uid,a)
         reply(result,result.error?400:200);notifyPlay(changed);return
       }
+      if(path==='/api/class-media'){await limit('class-media:'+uid,180);return reply(await classMedia.command(uid,a))}
+      if(path==='/api/guest-league'){
+        await limit('guest-league:'+uid,180)
+        if(a.op==='list')return reply({events:await state.guestLeagues(uid)})
+        ensure(['move','resign'].includes(a.op))
+        const own=(await state.guestLeagues(uid)).find(e=>e.school===a.school&&e.event===a.event)
+        ensure(own&&own.game?.id===a.game&&!own.closed&&!own.game.bye,'Bu masaya erişim yok.')
+        const patch=await state.liveMove(uid,a)
+        notify(a.school,patch)
+        return reply({events:await state.guestLeagues(uid)})
+      }
       if (path !== '/api/school') return reply({}, 404)
       await limit(uid, 500)
       if (['create', 'join', 'team', 'invite'].includes(a.op)) await limit('access:' + uid, 25)
@@ -444,13 +457,14 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
     }
     for (let [k, v] of rates) if (v.until < Date.now()) rates.delete(k)
   }, 20000)
-  let ticking = false
+  let ticking = false,lastMediaSweep=0
   const timer = setInterval(async () => {
     if (ticking) return
     ticking = true
     try {
       for (let id of await tick()) notify(id)
       notifyPlay(await play.tick())
+      if(Date.now()-lastMediaSweep>5000){lastMediaSweep=Date.now();await classMedia.sweep(lastMediaSweep)}
     } catch (e) {
       console.error('Saat hatası', e.code)
     } finally {

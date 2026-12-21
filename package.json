@@ -1,6 +1,6 @@
 {
   "name": "satranc-kasifi-pro",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -21,7 +21,8 @@
     "pretest": "npm run assets:restore",
     "pretest:v19": "npm run assets:restore",
     "prestart": "npm run assets:restore",
-    "backup:sqlite": "node platform/backup.mjs"
+    "backup:sqlite": "node platform/backup.mjs",
+    "config:turn": "node deploy/turn-config.mjs"
   },
   "dependencies": {
     "ioredis": "5.6.1",

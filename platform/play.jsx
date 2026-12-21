@@ -17,7 +17,7 @@ async function api(op){
  const r=await fetch('/api/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(op)})
  const data=await r.json();if(!r.ok)throw Error(data.error||'Oyun sunucusuna ulaşılamadı.');return data
 }
-function Board({moves,orientation='w',canMove,onMove}){
+export function Board({moves,orientation='w',canMove,onMove}){
  const c=useMemo(()=>makeChess(moves),[moves.join(' ')]),[sel,S]=useState(''),[promo,P]=useState('q'),[flip,F]=useState(false)
  useEffect(()=>S(''),[moves.length,canMove])
  const cells=c.board().flat().map((x,i)=>({x,key:'abcdefgh'[i%8]+(8-Math.floor(i/8))}))

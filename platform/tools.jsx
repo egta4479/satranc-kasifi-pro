@@ -1,3 +1,4 @@
+import {ClassMedia,ClassMediaPolicy} from './class-media.jsx'
 import {teacherPlan} from '../lib/teacher-plan.mjs'
 import {BoardAppearance,MoveAnnouncement,boardKey} from './board-access.jsx'
 import { recommend, weekly, teamScores, evidence, leagueSeason } from '../lib/progress.mjs'
@@ -212,7 +213,7 @@ function LiveLesson({ s, staff, act, task, onSelect }) {
             {current.title} · {active.id}
           </strong>
           <Grid c={c} highlight={current.line[active.step - 1]} />
-          <p aria-live="polite">{current.steps[active.step]}</p>
+          <p aria-live="polite">{current.steps[active.step]}</p><ClassMedia key={s.id+':'+active.id} school={s.id} group={active.id} staff={staff}/>
           {staff ? (
             <div className="line">
               <button disabled={!active.step} onClick={() => update(active.step - 1)}>
@@ -581,7 +582,7 @@ function Progress({ s, staff, admin, act, test }) {
           ★ {b}
         </span>
       ))}
-      <details open={staff}><summary>Ödev ve turnuva ayrıntıları</summary><table>
+      {s.me.role==='Veli'&&!test&&<ClassMediaPolicy school={s.id}/>}<details open={staff}><summary>Ödev ve turnuva ayrıntıları</summary><table>
         <thead>
           <tr>
             <th>Konu</th>
@@ -673,7 +674,7 @@ function Seasons({ s, staff }) {
             ))}
         </tbody>
       </table>
-      {staff&&<section><h2>Okullar arası ligler</h2><p>Ev sahibi olduğunuz tamamlanmış yüz yüze liglerin okul bazında sonuçları. Aynı okul içi maçlar takım puanına eklenmez.</p>{leagueSeason(events,s.name).length?<table><thead><tr><th>Okul</th><th>Lig</th><th>Maç</th><th>Puan</th><th>Puan oranı</th></tr></thead><tbody>{leagueSeason(events,s.name).map(t=><tr key={t.name}><td>{t.name}</td><td>{t.events}</td><td>{t.played}</td><td>{t.pts}</td><td>%{Math.round(t.pts/t.played*100)}</td></tr>)}</tbody></table>:<p>Bu sezonda tamamlanmış okullar arası lig yok.</p>}</section>}
+      {staff&&<section><h2>Okullar arası ligler</h2><p>Ev sahibi olduğunuz tamamlanmış liglerin okul bazında sonuçları. Aynı okul içi maçlar takım puanına eklenmez.</p>{leagueSeason(events,s.name).length?<table><thead><tr><th>Okul</th><th>Lig</th><th>Maç</th><th>Puan</th><th>Puan oranı</th></tr></thead><tbody>{leagueSeason(events,s.name).map(t=><tr key={t.name}><td>{t.name}</td><td>{t.events}</td><td>{t.played}</td><td>{t.pts}</td><td>%{Math.round(t.pts/t.played*100)}</td></tr>)}</tbody></table>:<p>Bu sezonda tamamlanmış okullar arası lig yok.</p>}</section>}
       {!staff && <p>Bu görünüm yalnızca katıldığın turnuvaları hesaba katar.</p>}
     </section>
   )
@@ -682,9 +683,9 @@ function Manage({ s, act, test }) {
   if (test) return <section>Okullar arası davetler ve işlem geçmişi kendi okulunuzda kullanılabilir.</section>
   return (
     <>
-      <License s={s} act={act} />
+      <License s={s} act={act} /><ClassMediaPolicy school={s.id}/>
       <section>
-        <h2>Okullar arası yüz yüze turnuvaya katıl</h2>
+        <h2>Okullar arası turnuvaya katıl</h2>
         <p>
           Ev sahibi yalnızca okul adınızı ve sıra numaralarını görür. Numaralar aşağıdaki seçim sırasına göre
           verilir. Eşleşmeleri ev sahibi yönetir.
@@ -1084,7 +1085,7 @@ export function GameTools({ s, e, admin, staff, test, act, champion }) {
           ))}
         </details>
       )}
-      {admin && !test && !e.online && !e.rounds.length && (
+      {admin && !test && (!e.online||e.type==='Lig') && !e.rounds.length && (
         <details>
           <summary>Başka okul davet et</summary>
           <p>

@@ -576,6 +576,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
               )}
             </>
           )}
+          {page===1&&!e&&logged&&accountMode==='student'&&features?.GuestLeague&&<features.GuestLeague/>}
           {page === 1 && !e && (
             <section>
               <div className="line">

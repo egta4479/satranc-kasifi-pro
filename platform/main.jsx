@@ -6,6 +6,7 @@ import { SchoolTools, GameTools } from './tools'
 import { ProHome, ProSchoolLearning, trainingURL } from './pro-home'
 import { Entry, JoinExisting, CreateSchoolExisting } from './onboarding'
 import {PlayCenter} from './play.jsx'
+import {GuestLeague} from './guest-league.jsx'
 import {rootHref} from './shell.mjs'
 import {loadPieceTheme} from './piece-themes.mjs'
 import { parseInvitation } from '../lib/onboarding.mjs'
@@ -16,7 +17,7 @@ import './onboarding.css'
 import './play.css'
 applyBoardAccess()
 const params=new URLSearchParams(location.search)
-const features = { SchoolTools, GameTools, ProSchoolLearning, trainingURL }
+const features = { SchoolTools, GameTools, ProSchoolLearning, trainingURL, GuestLeague }
 function Root() {
   const [section,Sec]=useState(params.get('section')||''),[selectedSchool,SS]=useState(params.get('school')||'')
   const [invite, I] = useState(()=>parseInvitation(location.hash))

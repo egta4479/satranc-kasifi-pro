@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 2.0.0
+# Satranç Kaşifi Pro 2.1.0
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -171,3 +171,22 @@ Her setin kendi lisans dosyası `public/piece-assets/` altında yer alır. `plat
 - Öğretmen seçili sınıfın sunucuda doğrulanan ödev/alıştırma sonuçlarından otomatik ders ve iki bulmaca önerisi alabilir; seçilen işleri kendisi onaylayıp gönderir. Öğrencinin kişisel kayıtları okula aktarılmaz. Veli haftalık özet ve açılır ayrıntılarla bağlı öğrencinin okul verisini görebilir.
 - Okullar arası mevcut yüz yüze liglerin ev sahibi okul panelinde sezon bazlı takım puanı/maç oranı gösterilir. Bu yeni merkezi çevrimiçi okullar arası lig hizmeti değildir.
 - Bilimsel öğrenci değerlendirmesi, profesyonel antrenör onayı, gerçek öğrenci pilotu ve bağımsız güvenlik/erişilebilirlik incelemesi ayrıca gereklidir.
+
+### 2.1.0 — Çevrimiçi okul ligi ve canlı sınıf yayını
+- Okul yöneticisi çevrimiçi **Lig** turnuvasına başka okulu tek kullanımlık kodla davet edebilir. Misafir okul yöneticisi bağlı öğrenci hesaplarını seçer; eşit takım büyüklüğü ve toplam 100 oyuncu sınırı korunur. Misafir öğrenci kendi Turnuvalar ekranındaki ayrı lig kartından yalnız kendi masasını görür. Host okul üyeliği, diğer öğrencilerin hesapları ve özel okul verileri paylaşılmaz. Hamle, süre ve sonuçlar mevcut sunucu hakem motoruyla doğrulanır; misafir masa yenilemesi 2,5 saniyelik HTTP sorgulamasıdır (Bullet için uygunluğu doğrulanmamıştır). Sohbet ve görüşme bu lig masalarında yoktur. Üyelik kaldırılırsa erişim kesilir; devam eden masada zaman aşımı veya ev sahibi hakem kararı uygulanır. Ev sahibi okul sonraki turları yönetir.
+- Canlı sınıfta öğretmen önce mevcut tahtalı dersi başlatır, sonra sesli veya görüntülü yayın açabilir. **Okul yönetimi ve bağlı veli**, maç sohbetinden ayrı canlı sınıf iznini kendi panellerinden açar. Sadece ilgili sınıfın izinli öğrencileri kendi istekleriyle izleyebilir. Öğrenci tarafında kamera ve mikrofon talebi yoktur. En çok altı eşzamanlı izleyici, 30 dakika; küçük grup pilotudur, SFU'dan yararlanılmaz. İzin ve üyelik yeniden denetlenir; normal istemci bağlantısı/izin kaybından sonra en geç yaklaşık 12 saniyede medya akışını kapatır. Değiştirilmiş istemcilerin mevcut medya oturumunu kesin iptal etmek için merkezi SFU ve oturum denetimi gerekir. Yayın kaydedilmez; cihazda haricen kayıt alınması engellenemez.
+- Mobil maç ve yayın düğmeleri, video boyutu ve sohbet alanı küçük ekranlara göre düzenlenmiştir. Gerçek cihaz testi yapılmadı.
+
+#### İsteğe bağlı TURN (coturn) Docker kurulumu
+Standart compose kurulumu değişmeden çalışır; görüşme için ek dosya kullanılır. Bu kurulum Linux ve doğrudan makineye atanmış ayrı genel IPv4 adresi içindir (NAT, Windows ve IPv6 sunucu topolojileri ayrıca yapılandırılmalıdır).
+1. Uygulama HTTPS adresini ve TURN için ayrı DNS kaydını hazırlayın. Geçerli TLS sertifikasının `fullchain.pem` ve `privkey.pem` dosyaları, yalnız yetkili coturn sürecinin okuyabildiği özel bir dizinde bulunmalıdır. Yenileme sonrası coturn yeniden başlatılmalıdır.
+2. Normal `.env` varsa değiştirmeyin. İlk kurulumsa `npm run config:init -- https://satranc.example.org`.
+3. Örnek yer tutucuları gerçek DNS adı, makineye atanmış genel IPv4 ve sertifika klasörüyle değiştirin:
+   `npm run config:turn -- turn.example.org GENEL_IPV4 /etc/turn-certs`
+   Komut güçlü paylaşılan gizli anahtar içeren **yeni** `.env.turn` oluşturur; mevcut dosyayı ezmez. Dosyayı Git'e eklemeyin.
+4. Sistem yöneticisi TCP 5349 ve UDP 49160–49259 portlarını yalnız TURN IP'sinde erişilebilir yapmalı; relay ağından yerel/özel ağlara, servis portlarına ve bulut metadata adreslerine çıkışı ayrıca firewall ile engellemelidir. TURN yapılandırması temel özel IP engelleri, kota, TLS ve geçici kimlik bilgisi kullanır. Genel IP üzerinden uygulama/veritabanı servislerine erişim açılmamalıdır. TURN'ü mümkünse ayrı, erişimi sınırlandırılmış VM/IP üzerinde çalıştırın.
+5. `docker compose --env-file .env --env-file .env.turn -f compose.yaml -f compose.turn.yaml up --build -d`
+6. `docker compose --env-file .env --env-file .env.turn -f compose.yaml -f compose.turn.yaml logs turn` ile sertifika ve bağlanma durumunu kontrol edin. İki gerçek HTTPS istemcisiyle farklı ağlarda kamera/mikrofon testi ve izin iptali şarttır. Uygulamanın 'yapılandırılmış' göstergesi TURN erişilebilirliğinin kanıtı değildir.
+
+Coturn resmi Docker belgeleri: https://github.com/coturn/coturn/tree/master/docker/coturn
+Bu düzenleme otomatik DNS, sertifika, genel IP veya uzak medya sunucusu sağlamaz; Docker/coturn gerçek çalıştırması bu ortamda yapılmadı.
