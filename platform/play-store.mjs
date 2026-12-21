@@ -5,7 +5,7 @@ import {remaining} from '../lib/clock.mjs'
 import {ensure} from './store.mjs'
 import {access,roleAllowed} from './access.mjs'
 
-import {createCommunication,channels} from './communication.mjs'
+import {createCommunication,channels,defaultChatChannels} from './communication.mjs'
 import {controls,messages} from '../lib/play-rules.mjs'
 const byControl=new Map(controls.map(x=>[x.id,x]))
 const json=x=>JSON.parse(x.data)
@@ -137,7 +137,7 @@ export async function createPlay(db){
   const w=await profile(row.white,now),b=await profile(row.black,now)
   const side=row.white===uid?'w':'b'
   const communication=await chat.view(row,uid,now)
-  return {id:row.id,...g,communication,side,white:publicProfile(w,now),black:publicProfile(b,now),drawOffer:g.drawOffer===uid?'mine':g.drawOffer?'theirs':null,messages:(communication.allowed.basic?g.messages:[]).map(({by,...v})=>({...v,side:by===uid?'mine':'theirs'})),now}
+  return {id:row.id,...g,communication,side,white:publicProfile(w,now),black:publicProfile(b,now),drawOffer:g.drawOffer===uid?'mine':g.drawOffer?'theirs':null,messages:(communication.allowed.preset?g.messages:[]).map(({by,...v})=>({...v,side:by===uid?'mine':'theirs'})),now}
  }
  async function rules(uid,mem){
   const out=[]
@@ -177,7 +177,7 @@ export async function createPlay(db){
    history.push({id:r.id,result:g.result,reason:g.reason,control:g.control,rated:g.rated,closed:g.closed,side:r.white===uid?'w':'b',opponent:publicProfile(await profile(await opponent(r,uid),now),now).alias})
   }
   const queued=await stmt('SELECT control,rated,until FROM play_queue WHERE account=? AND until>?').get(uid,now)
-  return {me:{...publicProfile(p,now),code:p.code,enabled:json(p).enabled,cross:json(p).cross,channels:Object.fromEntries(channels.map(k=>[k,json(p).chat?.[k]===true])),effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current?await presentGame(current,uid,now):null,history}
+  return {me:{...publicProfile(p,now),code:p.code,enabled:json(p).enabled,cross:json(p).cross,channels:defaultChatChannels(json(p).chat),effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current?await presentGame(current,uid,now):null,history}
  }
  async function leaderboard(uid,p,kind,now){
   ensure(['class','school','global'].includes(kind),'Geçersiz sıralama türü.')
@@ -215,9 +215,9 @@ export async function createPlay(db){
     case 'chatPrefs':{
      ensure(a.channels&&channels.every(k=>typeof a.channels[k]==='boolean'),'İletişim tercihi geçersiz.')
      data.chat=Object.fromEntries(channels.map(k=>[k,a.channels[k]]))
-     await stmt('UPDATE play_profiles SET data=? WHERE account=?').run(JSON.stringify(data),uid);result={ok:true};break
+     await stmt('UPDATE play_profiles SET data=? WHERE account=?').run(JSON.stringify(data),uid);for(const x of await chat.revalidateCalls(now,{account:uid}))mark(x);result={ok:true};break
     }
-    case 'chatPolicy':await chat.savePolicy(uid,a);result={ok:true};break
+    case 'chatPolicy':await chat.savePolicy(uid,a);for(const x of await chat.revalidateCalls(now,{school:a.school}))mark(x);result={ok:true};break
     case 'chatReports':result={rows:await chat.reports(uid,a.school)};changed.clear();break
     case 'chatSend':case 'chatVoice':case 'chatCall':case 'chatAccept':case 'chatEnd':case 'chatRTC':case 'chatSDP':case 'chatReport':{
      const row=await stmt('SELECT * FROM play_games WHERE id=? AND (white=? OR black=?)').get(a.game,uid,uid)
@@ -340,7 +340,7 @@ export async function createPlay(db){
       else if(a.op==='drawAccept'){ensure(g.drawOffer&&g.drawOffer!==uid,'Beraberlik teklifi yok.');await conclude(row,g,'½','Anlaşmalı beraberlik',now)}
       else if(a.op==='drawDecline'){ensure(g.drawOffer,'Beraberlik teklifi yok.');g.drawOffer=null}
       else if(a.op==='message'){
-       ensure(messages.includes(a.message)&&await compatible(uid,other,sc,await scope(other,await profile(other,now))),'Hazır mesaj dışında mesaj gönderilemez veya iletişim izni kapalı.')
+       ensure(messages.includes(a.message)&&(await chat.allowed(row,uid,now)).preset,'Hazır mesaj dışında mesaj gönderilemez veya iletişim izni kapalı.')
        ensure(!g.messages.some(m=>m.by===uid&&now-m.at<5000),'Mesaj göndermek için birkaç saniye bekle.')
        g.messages=[...g.messages,{by:uid,text:a.message,at:now}].slice(-20)
       }

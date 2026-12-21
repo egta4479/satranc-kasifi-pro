@@ -43,3 +43,8 @@
 - Çevrimiçi misafir lig hesabının yalnız kendi masasını görmesi ve hamle yapması, farklı okul/hesap sınırı ve üyelik iptali; ayrı sınıf yayını izinleri, tek yönlü relay sinyalleşmesi, öğrenci/öğretmen rol ayrımı, izleyici izni iptali ve oturum süresi sınandı.
 - TURN yapılandırıcı gizli anahtarı üretir ve hatalı alan adı/özel IP örneklerini reddeder; compose dosyasında TLS relay seçenekleri kontrol edildi. Yeni API'lerde oturumsuz erişimin reddi ve 20 eşzamanlı yerel sağlık isteği başarılıdır; bu bir üretim yük testi değildir.
 - Docker/coturn, farklı ağlarda gerçek kamera/mikrofon, PostgreSQL/Redis, gerçek tarayıcı ve mobil cihaz, ekran okuyucu, bağımsız güvenlik denetimi ve gerçek öğrenci pilotu doğrulanmadı. Altı izleyicili öğretmen yayını pilot kapsamındadır; merkezi SFU ile kesin akış iptali ve büyük sınıf testi ayrıca gereklidir.
+
+## 2.1.1 — Varsayılan iletişim tercihleri
+- 57/57 Node testi, V19 kontrol betiği ve üretim derlemesi başarılı.
+- Tercih kaydı olmayan öğrenci/veli/yönetici/öğretmen için açık varsayılan, açıkça kapatılmış hesap ve okul/sınıf/veli kurallarının önceliği, diğer velinin kapalı izni aşamaması, yazışma izni kapalıyken emoji/hazır mesajın reddi ve aktif görüşme kaydının aynı işlemde iptali sınandı. Veli henüz bağlanmamış aynı okul arkadaş maçında serbest yazışma sınandı.
+- Canlı medya istemcisi, gerçek TURN sunucusu, PostgreSQL/Redis ve gerçek tarayıcı/cihaz üzerinde kabul testi yapılmadı. Canlı sınıf izinleri ayrı tutuldu.

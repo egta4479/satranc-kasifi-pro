@@ -4,6 +4,8 @@ import {access} from './access.mjs'
 export const channels=['text','voice','audio','video']
 const off=()=>Object.fromEntries(channels.map(k=>[k,false]))
 const bools=v=>Object.fromEntries(channels.map(k=>[k,v?.[k]===true]))
+// Only a missing setting defaults to on; explicit false is never overwritten.
+export const defaultChatChannels=v=>Object.fromEntries(channels.map(k=>[k,v?.[k]===undefined||v[k]===true]))
 const parse=v=>v?JSON.parse(v):{}
 const TTL=86400000, callTTL=15*60000
 const badText=/(https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|tr|io|me)\b|[\w.+-]+@[\w.-]+|(?:\d[\s().+-]*){7,}|[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069])/iu
@@ -22,33 +24,33 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
  CREATE INDEX IF NOT EXISTS chat_reports_school ON chat_reports(school,stamp);
  `)
  async function policy(school,owner,key){return parse((await stmt('SELECT data FROM chat_policies WHERE school=? AND owner=? AND scope=?').get(school,owner,key))?.data)}
- async function prefs(uid){return bools(parse((await stmt('SELECT data FROM play_profiles WHERE account=?').get(uid))?.data).chat)}
+ async function prefs(uid){return defaultChatChannels(parse((await stmt('SELECT data FROM play_profiles WHERE account=?').get(uid))?.data).chat)}
  async function rights(uid,p,now){
   if((await access(db,uid)).mode!=='student')return off()
   const ms=(await memberships(uid)).filter(x=>x.role==='Oyuncu')
-  if(!ms.length)return off()
   const own=await prefs(uid)
-  // Every school and every linked, role-valid guardian must explicitly consent.
+  // Schools and linked guardians can veto any channel. Missing rules are open; stored denials win.
   for(const m of ms){
    const people=await stmt('SELECT k,data FROM members WHERE school=?').all(m.school)
    const admins=[],parents=[]
    for(const x of people){const r=parse(x.data);if(r.role==='Yönetici'&&(await access(db,x.k)).mode==='staff')admins.push(x.k)
     if(r.role==='Veli'&&r.kid===m.kid&&(await access(db,x.k)).mode==='parent')parents.push(x.k)}
-   if(!admins.length||!parents.length)return off()
+   if(!admins.length)return off()
    const approvals=await Promise.all([...admins.map(u=>policy(m.school,u,'school')),...parents.map(u=>policy(m.school,u,'kid:'+m.kid))])
    const kid=parse((await stmt('SELECT data FROM kids WHERE school=? AND k=?').get(m.school,m.kid))?.data)
    const teachers=people.filter(x=>parse(x.data).role==='Öğretmen')
    for(const t of teachers){if((await access(db,t.k)).mode==='staff'){const v=await policy(m.school,t.k,'class:'+kid.group);if(Object.keys(v).length)approvals.push(v)}}
-   for(const k of channels)own[k]=own[k]&&approvals.every(a=>a[k]===true)
+   for(const k of channels)own[k]=own[k]&&approvals.every(a=>defaultChatChannels(a)[k])
   }
   return own
  }
  async function allowed(row,uid,now){
   const other=row.white===uid?row.black:row.white,p=await profile(uid,now),q=await profile(other,now),sa=await scope(uid,p),sb=await scope(other,q)
   const basic=!row.closed&&await compatible(uid,other,sa,sb)
-  if(!basic||parse(row.data).rated|| (await relation(uid,other))?.status!=='accepted'||!sa.regions.some(a=>sb.regions.some(b=>a.school===b.school)))return {basic,...off()}
-  const a=await rights(uid,p,now),b=await rights(other,q,now)
-  return {basic,...Object.fromEntries(channels.map(k=>[k,a[k]&&b[k]&&(!['audio','video'].includes(k)||!!config())]))}
+  if(!basic)return {basic,preset:false,...off()}
+  const a=await rights(uid,p,now),b=await rights(other,q,now),preset=a.text&&b.text
+  if(parse(row.data).rated||(await relation(uid,other))?.status!=='accepted'||!sa.regions.some(a=>sb.regions.some(b=>a.school===b.school)))return {basic,preset,...off()}
+  return {basic,preset,...Object.fromEntries(channels.map(k=>[k,a[k]&&b[k]&&(!['audio','video'].includes(k)||!!config())]))}
  }
  async function clear(game){await stmt('DELETE FROM chat_messages WHERE game=?').run(game);await stmt('DELETE FROM chat_calls WHERE game=?').run(game)}
  async function callState(row,uid,now,r){
@@ -59,14 +61,14 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   return {...v,caller:v.caller===uid?'mine':'theirs',expires:Number(c.expires)}
  }
  async function view(row,uid,now){
-  if(row.closed)return {allowed:{basic:false,...off()},messages:[],call:null,relay:!!config()}
+  if(row.closed)return {allowed:{basic:false,preset:false,...off()},messages:[],call:null,relay:!!config()}
   const r=await allowed(row,uid,now)
-  const msgs=r.basic?(await stmt('SELECT id,sender,kind,stamp,payload FROM chat_messages WHERE game=? AND stamp>? ORDER BY stamp,id').all(row.id,now-TTL)).filter(m=>m.kind==='emoji'||r[m.kind]).map(m=>({id:m.id,side:m.sender===uid?'mine':'theirs',kind:m.kind,at:Number(m.stamp),...(m.kind==='voice'?{mime:parse(m.payload).mime}:{text:parse(m.payload).text})})):[]
+  const msgs=r.basic?(await stmt('SELECT id,sender,kind,stamp,payload FROM chat_messages WHERE game=? AND stamp>? ORDER BY stamp,id').all(row.id,now-TTL)).filter(m=>m.kind==='emoji'?r.preset:r[m.kind]).map(m=>({id:m.id,side:m.sender===uid?'mine':'theirs',kind:m.kind,at:Number(m.stamp),...(m.kind==='voice'?{mime:parse(m.payload).mime}:{text:parse(m.payload).text})})):[]
   return {allowed:r,messages:msgs,call:await callState(row,uid,now,r),relay:!!config()}
  }
  async function rule(uid,m,group){const key=m.role==='Yönetici'?'school':m.role==='Veli'?'kid:'+m.kid:'class:'+group
   const p=await policy(m.school,uid,key)
-  return {...(m.role==='Öğretmen'&&!Object.keys(p).length?Object.fromEntries(channels.map(k=>[k,true])):bools(p))}
+  return defaultChatChannels(p)
  }
  async function savePolicy(uid,a){
   const m=(await memberships(uid)).find(x=>x.school===a.school&&['Veli','Yönetici','Öğretmen'].includes(x.role))
@@ -101,7 +103,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   ensure(r.basic,'İletişim izni kapalı.')
   if(a.op==='chatSend'){
    const k=a.kind;let payload
-   if(k==='emoji'){ensure(['👍','👏','🙂','🤝','🎉','♟️','❤️','😮'].includes(a.text),'Emoji geçersiz.');payload={text:a.text}}
+   if(k==='emoji'){ensure(r.preset&&['👍','👏','🙂','🤝','🎉','♟️','❤️','😮'].includes(a.text),'Emoji geçersiz.');payload={text:a.text}}
    else if(k==='text'){ensure(r.text&&typeof a.text==='string'&&a.text.trim().length>0&&a.text.length<=240&&!badText.test(a.text),'Yazışma izni, uzunluk veya kişisel bilgi sınırı.');payload={text:a.text.trim()}}
    else if(k==='voice'){
     ensure(r.voice&&voiceTypes.includes(a.mime)&&typeof a.audio==='string'&&a.audio.length<=262144&&/^[A-Za-z0-9+/]+={0,2}$/.test(a.audio),'Sesli mesaj izni veya dosya sınırı.')
@@ -147,10 +149,17 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   }
   throw Error('Geçersiz iletişim işlemi.')
  }
+ // Delete revoked active call state during the settings transaction, not only on the next player poll.
+ async function revalidateCalls(now,{school,account}={}){
+  const rows=school?await stmt('SELECT g.* FROM play_games g JOIN chat_calls c ON c.game=g.id WHERE EXISTS (SELECT 1 FROM members m WHERE m.school=? AND (m.k=g.white OR m.k=g.black))').all(school):await stmt('SELECT g.* FROM play_games g JOIN chat_calls c ON c.game=g.id WHERE g.white=? OR g.black=?').all(account,account)
+  const affected=new Set()
+  for(const row of rows){const r=await allowed(row,row.white,now);if(!await callState(row,row.white,now,r)){affected.add(row.white);affected.add(row.black)}}
+  return affected
+ }
  async function sweep(now){
   await stmt('DELETE FROM chat_calls WHERE expires<=? OR game IN (SELECT id FROM play_games WHERE closed>0)').run(now)
   await stmt('DELETE FROM chat_messages WHERE stamp<=? OR game IN (SELECT id FROM play_games WHERE closed>0)').run(now-TTL)
   await stmt('DELETE FROM chat_reports WHERE stamp<=?').run(now-30*TTL)
  }
- return {view,execute,clear,rule,savePolicy,reports,sweep}
+ return {view,execute,clear,rule,savePolicy,reports,sweep,allowed,revalidateCalls}
 }

@@ -78,6 +78,7 @@ test('Independent friend matches, websocket refresh, legal moves, private identi
  assert.equal((await play(black,'move',{game:ga.id,ply:0,from:'e7',to:'e5'})).status,400)
  assert.equal((await play(white,'move',{game:ga.id,ply:0,from:'e2',to:'e5'})).status,400)
  assert.equal((await play(white,'message',{game:ga.id,message:'not approved'})).status,400)
+ assert.equal((await ok(white,'game',{game:ga.id})).game.communication.allowed.text,true)
  await ok(white,'message',{game:ga.id,message:messages[0]})
  assert.equal((await play(white,'message',{game:ga.id,message:messages[1]})).status,400)
  assert.equal((await ok(black,'game',{game:ga.id})).game.messages[0].side,'theirs')
@@ -161,7 +162,7 @@ test('Rated quick matching, one active game, authoritative clock, leaderboard an
  assert.equal((await ok(a,'lobby')).me.effective.cross,false)
 })
 
-test('Chat: independent consents, allowed emojis, private text/voice, call signaling, reports and immediate revocation',{timeout:20000},async t=>{
+test('Chat: default-on, explicit opt-outs, private text/voice, call signaling, reports and immediate revocation',{timeout:20000},async t=>{
  const original=[process.env.CHAT_TURN_URLS,process.env.CHAT_TURN_SECRET]
  process.env.CHAT_TURN_URLS='turn:relay.example.invalid:3478'
  process.env.CHAT_TURN_SECRET='synthetic-only-test-turn-secret-0123456789'
@@ -171,7 +172,12 @@ test('Chat: independent consents, allowed emojis, private text/voice, call signa
  const cls=await school(owner,[a,b],p1)
  const inv=await cls.act('invite',{role:'Veli',kid:cls.students[1].id})
  await cls.act('join',{code:inv.invites.find(i=>i.role==='Veli').code,name:'Veli 2'},p2)
- const channels={text:true,voice:true,audio:true,video:true}
+ const teacher=await account('test-teacher')
+ const ti=await cls.act('invite',{role:'Öğretmen'})
+ await cls.act('join',{code:ti.invites.find(i=>i.role==='Öğretmen').code,name:'Öğretmen'},teacher)
+ const channels={text:true,voice:true,audio:true,video:true},none={text:false,voice:false,audio:false,video:false}
+ assert.deepEqual((await ok(a,'lobby')).me.channels,channels)
+ for(const u of [owner,p1,p2,teacher])assert.deepEqual((await ok(u,'lobby')).rules[0].channels,channels)
  const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me
  await ok(a,'friendRequest',{code:pb.code});await ok(b,'friendAccept',{person:pa.id})
  await ok(a,'challenge',{person:pb.id,control:'free'})
@@ -179,19 +185,35 @@ test('Chat: independent consents, allowed emojis, private text/voice, call signa
  const send=(u,op,extra={})=>play(u,op,{game,...extra})
  const good=async(u,op,extra={})=>{const r=await send(u,op,extra);assert.equal(r.status,200,JSON.stringify(r.data));return r.data}
  const view=async(u)=>(await good(u,'game')).game.communication
- assert.equal((await view(a)).allowed.text,false)
+ for(const k of Object.keys(channels))assert.equal((await view(a)).allowed[k],true)
+ await ok(owner,'chatPolicy',{school:cls.id,channels:none})
+ assert.equal((await view(a)).allowed.preset,false)
  assert.equal((await send(a,'chatSend',{kind:'text',text:'Merhaba'})).status,400)
  assert.equal((await send(a,'chatCall',{kind:'video'})).status,400)
+ assert.equal((await send(a,'chatSend',{kind:'emoji',text:'👍'})).status,400)
+ assert.equal((await send(a,'message',{message:messages[0]})).status,400)
+ await ok(a,'chatPrefs',{channels});assert.equal((await view(a)).allowed.text,false)
+ await ok(owner,'chatPolicy',{school:cls.id,channels})
+ await ok(teacher,'chatPolicy',{school:cls.id,group:'2A',channels:{...channels,video:false}})
+ assert.equal((await view(a)).allowed.video,false);assert.equal((await view(a)).allowed.text,true)
+ assert.equal((await play(teacher,'chatPolicy',{school:cls.id,group:'invalid',channels:none})).status,400)
+ await ok(teacher,'chatPolicy',{school:cls.id,group:'2A',channels})
+ await ok(b,'chatPrefs',{channels:none})
+ assert.equal((await view(a)).allowed.text,false)
+ assert.deepEqual((await ok(b,'lobby')).me.channels,none)
+ await ok(b,'chatPrefs',{channels})
+ assert.equal((await view(a)).allowed.video,true)
  assert.equal((await send(outsider,'chatSend',{kind:'emoji',text:'👍'})).status,400)
  await good(a,'chatSend',{kind:'emoji',text:'👍'})
  assert.equal((await view(b)).messages[0].text,'👍')
  assert.equal((await send(a,'chatSend',{kind:'emoji',text:'👏'})).status,400)
  assert.equal((await play(a,'chatPolicy',{school:cls.id,channels})).status,400)
  await ok(a,'chatPrefs',{channels});await ok(b,'chatPrefs',{channels})
- await ok(owner,'chatPolicy',{school:cls.id,channels})
- await ok(p1,'chatPolicy',{school:cls.id,channels})
+ await ok(p1,'chatPolicy',{school:cls.id,channels:{...channels,video:false}})
  assert.equal((await view(a)).allowed.video,false)
  await ok(p2,'chatPolicy',{school:cls.id,channels})
+ assert.equal((await view(a)).allowed.video,false)
+ await ok(p1,'chatPolicy',{school:cls.id,channels})
  assert.equal((await view(a)).allowed.video,true)
  assert.equal((await send(b,'chatSend',{kind:'text',text:'email test@example.com'})).status,400)
  await good(b,'chatSend',{kind:'text',text:'Güzel bir oyun oldu!'})
@@ -223,8 +245,11 @@ test('Chat: independent consents, allowed emojis, private text/voice, call signa
  await good(b,'chatSDP',{call:call.id,type:'answer',sdp})
  assert.equal((await view(a)).call.answer,sdp)
  await ok(p2,'chatPolicy',{school:cls.id,channels:{...channels,video:false,voice:false,text:false}})
+ assert.equal(await state.stmt('SELECT game FROM chat_calls WHERE game=?').get(game),undefined)
  const revoked=await view(a);assert.equal(revoked.call,null);assert.equal(revoked.allowed.voice,false);assert.equal(revoked.allowed.text,false);assert.equal(revoked.messages.some(m=>m.kind==='voice'),false)
  assert.equal((await send(b,'chatVoice',{id:m.id})).status,400)
+ assert.equal((await send(b,'chatSend',{kind:'emoji',text:'👍'})).status,400)
+ assert.equal((await send(b,'message',{message:messages[0]})).status,400)
  assert.equal((await send(a,'chatRTC',{call:call.id})).status,400)
  await good(a,'chatCall',{kind:'audio'});call=(await view(b)).call;await good(b,'chatAccept',{call:call.id})
  await ok(b,'block',{person:pa.id})
