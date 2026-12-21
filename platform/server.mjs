@@ -129,6 +129,13 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
     }
   }
   const failure = (e) => (e.code || e.constructor !== Error ? 'İstek işlenemedi.' : e.message)
+  // Dependency probe is single-flight; slow dependencies cannot accumulate probes.
+  let probe=null
+  function ready(){
+    if(!probe)probe=Promise.all([stmt('SELECT 1 AS ok').get(),...(redis?[redis.ping()]:[])]).then(()=>true,()=>false).finally(()=>{probe=null})
+    let timer
+    return Promise.race([probe,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),1800)})]).finally(()=>clearTimeout(timer))
+  }
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Cache-Control', 'no-store')
@@ -143,8 +150,13 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
     }
     try {
       const url = new URL(req.url, 'http://localhost'),
-        path = url.pathname,
-        token = session(req),
+        path = url.pathname
+      if(req.method==='GET'&&path==='/health/live')return reply({status:'ok'})
+      if(req.method==='GET'&&path==='/health/ready'){
+        const ok=await ready()
+        return reply({status:ok?'ready':'unavailable'},ok?200:503)
+      }
+      const token = session(req),
         uid = await user(token)
       if (req.method === 'GET') {
         // A student-facing projection, not the full school roster or answer keys.

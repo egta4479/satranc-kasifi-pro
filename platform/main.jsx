@@ -1,3 +1,4 @@
+import {applyBoardAccess} from './board-access.mjs'
 import { useState, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import Panel from '../app/panel'
@@ -13,6 +14,7 @@ import '../app/globals.css'
 import './school.css'
 import './onboarding.css'
 import './play.css'
+applyBoardAccess()
 const params=new URLSearchParams(location.search)
 const features = { SchoolTools, GameTools, ProSchoolLearning, trainingURL }
 function Root() {

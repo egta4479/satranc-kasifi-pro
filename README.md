@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 1.11.0
+# Satranç Kaşifi Pro 1.12.0
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -155,3 +155,10 @@ Her setin kendi lisans dosyası `public/piece-assets/` altında yer alır. `plat
 
 ### 1.11.0 — Eğitimim ve öğretmen ödevleri
 Öğrencinin Eğitimim ekranında bağlı okullardan gelen bekleyen ve tamamlanan ödevler listelenir. Ödev doğrudan çözüm tahtasına açılır; okul antrenmanı öğrenci menüsünden kaldırılmıştır. Gelişimim ekranı öğretmen ödevlerinin tamamlanma durumunu da gösterir. Canlı sınıf dersleri, ek çalışmalar ve önceki okul eğitim kayıtları Eğitimim içindeki isteğe bağlı bağlantılarda korunur. Bireysel ve okul çalışma kayıtları yetki sınırları nedeniyle birleştirilmez; öğretmen ve veli raporları mevcut okul kayıtlarına dayanır. Sunucu yalnızca oturum açmış öğrenciye ait ödevleri ve sınıf dersinin açık olup olmadığını iletir.
+
+### 1.12.0 — Kişiselleştirme, öğretmen iş akışı ve işletim
+- Eğitimim rehberli bulmaca aşamasında son 30 gündeki farklı konumların en son sonuçlarını kullanır. En az üç örnek ve %75'in altında başarı varsa zayıf konudaki yeni alıştırmayı seçer; yakın dönem başarısı aynı seviyede hedef zorluğu etkiler. Sınav ve ölçüm konumları hariçtir. Mevcut ders, tekrar, 24 saat ve sınav koşulları değişmez. Bu davranış kural tabanlıdır; bilimsel olarak kalibre edilmiş öğrenci modeli değildir.
+- Öğretmen 20 farklı çalışmayı seçip sınıfa tek işlemde gönderebilir; öğrenci sayısı önceden gösterilir. Geçersiz çalışma veya yetkisiz hesap için tüm işlem reddedilir. Ödev takip filtresi ve tamamlamayan öğrenciler listesi yetkili personel içindir. Öğrenci ana ekranında bağlı okulu varsa doğrudan ödev bağlantısı vardır.
+- Oyun Merkezi ve okul tahtalarında cihaz bazlı büyük taş/yüksek tahta kontrastı, yön tuşları, yasal hedef etiketleri, ekran okuyucu için canlı hamle metni ve isteğe bağlı Türkçe sesli hamle bildirimi vardır. Akademinin kendi kontrast ve taş boyutu ayarları korunmuş, rehberli tahta odak koruması ve sesli hamle seçeneği eklenmiştir. Cihazda Türkçe ses yoksa görsel metin kullanılabilir. Gerçek ekran okuyucu ve cihaz testi gereklidir.
+- Kurumsal izleme: `GET /health/live` süreç yanıtını, `GET /health/ready` veritabanı ve varsa Redis bağlantı durumunu kontrol eder. Hazır değilse 503 döner; yanıt bağlantı bilgilerini veya öğrenci verilerini içermez. Compose uygulaması sağlık kontrolüne ve yeniden başlatma politikasına sahiptir.
+- SQLite çevrimiçi yedek: sunucu verisini ve WAL'daki tamamlanmış işlemleri tutarlı bir kopyaya almak için güvenilir sunucu terminalinde `npm run backup:sqlite -- /özel-yedekler/kasif-2026-12-21` kullanın. Üst dizin önceden açılmalı ve erişim kontrollü olmalıdır; hedef dizin **yeni** olmalı. Yedek bütünlüğü kontrol edilir, aynı dizinin üzerine yazılmaz. Yedeğin kendisi şifrelenmez; şifreli depolamada saklayın, Git'e koymayın. PostgreSQL için kurumun doğrulanmış pg_dump/yedekten dönüş ve saklama planını uygulayın. Otomatik zamanlama, uzak izleme/uyarı ve gerçek çok sunuculu yük testi bu sürümde kurulmamıştır.

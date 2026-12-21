@@ -27,3 +27,9 @@
 - Öğrenciye özel ödev API'sinin oturum, rol ve okul yetkisi; diğer öğrencinin tamamlanma durumundan ayrım; üyeliğin kaldırılması ve önbellek kontrolü sınandı.
 - Eğitimim ve Gelişimim ekranlarının gerçek ödev render fonksiyonları DOM benzetiminde çalıştırıldı. Ödev açma bağlantısı, geri dönüş kapsamı, bekleyen/tamamlanan ayrımı ve misafir kısıtı doğrulandı.
 - Gerçek tarayıcıda ve hedef sunucuda görsel kabul testi yapılmadı.
+
+## 1.12.0 — Kişiselleştirme, erişilebilir tahta ve kurumsal iş akışı
+- Derleme, 49/49 Node testi ve V19 kontrol betiği başarılı; 588 özgün varlık doğrulandı.
+- Farklı konum bazlı adaptif seçim, az örneğin yetersiz sayılması, eski/ölçme konumlarının dışlanması, aynı seviye sınırı ve başarı sonrası odak güncellemesi sınandı.
+- Toplu ödevin sınıf kapsamı ve yetkisi, hatalı veya tekrarlı kimliklerin atomik reddi; Türkçe hamle metni ve yön tuşu kenar koşulları; sağlık uçlarının yanıtları ve mevcut WAL işlemlerini içeren SQLite yedeği, dosya izinleri ve üzerine yazmama sınandı.
+- Son öğretmen arayüzü düzenlemesi yeniden derlendi; odaklı altı test geçti. Gerçek cihaz, ekran okuyucu, ses motoru, PostgreSQL/Redis, Docker ve saha kabul testi yapılmadı. Yerel Chromium başlatıcısının yürütülebilir dosyası mevcut değil.

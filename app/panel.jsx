@@ -318,8 +318,10 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
         H(-1)
         I(null)
       }
+      return true
     } catch (x) {
       F(x.message)
+      return false
     } finally {
       B(false)
     }

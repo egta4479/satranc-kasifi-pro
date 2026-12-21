@@ -268,14 +268,16 @@ export async function store(file, pool) {
           break
         }
         case 'assign': {
-          ensure(staff && tasks.has(a.task))
+          const selected=a.taskIds===undefined?[a.task]:a.taskIds
+          ensure(staff && Array.isArray(selected) && selected.length>=1 && selected.length<=20 && new Set(selected).size===selected.length && selected.every(t=>tasks.has(t)), '1–20 farklı çalışma seçin.')
+          ensure(a.group===undefined||typeof a.group==='string' && (!a.group||s.groups.includes(a.group)), 'Geçerli sınıf seçin.')
           const ids = s.kids.filter((x) => !a.group || x.group === a.group).map((x) => x.id)
           ensure(ids.length, 'Sınıfta öğrenci yok.')
           ensure(
             /^\d{4}-\d{2}-\d{2}$/.test(a.due) && Number.isFinite(Date.parse(a.due)),
             'Teslim tarihi seçin.',
           )
-          s.assignments.unshift({ id: randomUUID(), ids, task: a.task, due: a.due })
+          for(const task of selected)s.assignments.unshift({ id: randomUUID(), ids, task, due: a.due })
           break
         }
         case 'answer': {

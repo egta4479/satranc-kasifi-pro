@@ -1,3 +1,4 @@
+import {BoardAppearance} from './board-access.jsx'
 import {useState,useEffect} from 'react'
 import {BookOpen, GraduationCap, Trophy, Brain, Target, ChartNoAxesCombined, Clock, ArrowRight, School, LogOut, UserRound, Volume2, Compass} from 'lucide-react'
 import {Recovery,Account} from './tools.jsx'
@@ -30,7 +31,7 @@ export function ProHome({logged,accountMode,canCreate,operator,openSchool,openPl
   const student=!logged||!['staff','parent'].includes(accountMode)
   const parent=accountMode==='parent'
   if(settings&&logged)return <div className="pro-shell role-home"><main className="pro-content">
-    <h1>Ayarlar</h1><p>Hesap güvenliği ve üyelik.</p><section className="pro-account"><h2>Taş teması</h2><button onClick={()=>window.kasifPieceThemes?.open()}>Taş temasını seç</button></section><section className="pro-account"><Recovery/><Account/></section>
+    <h1>Ayarlar</h1><p>Hesap güvenliği ve üyelik.</p><section className="pro-account"><h2>Tahta görünümü</h2><BoardAppearance/><button onClick={()=>window.kasifPieceThemes?.open()}>Taş temasını seç</button></section><section className="pro-account"><Recovery/><Account/></section>
     {student&&<a className="link" href={trainingURL(scope,'settings')}>Çalışma ayarlarına dön <ArrowRight/></a>}
     <button onClick={exit}><LogOut/> Çıkış yap</button></main></div>
   // Signed-in learners never render institutional panels, action buttons, or empty-school demos.
@@ -39,7 +40,7 @@ export function ProHome({logged,accountMode,canCreate,operator,openSchool,openPl
     <main className="pro-content">
       <div className="pro-heading"><div><h1>{parent?'Çocuğumun satranç gelişimi':'Satranç Kaşifi Pro'}</h1><p>{parent?'Bağlı öğrencinin derslerini, gelişimini ve turnuvalarını izle.':'Öğren, geliş ve satranç oyna.'}</p></div><span className="pro-heading-tag"><UserRound/>{parent?'Veli':logged?'Öğrenci':'Misafir'}</span></div>
       {err&&<p role="alert">{err}</p>}{settings&&logged&&<section className="pro-account"><h2>Hesabım</h2><Recovery/><Account/></section>}
-      {student&&<><section className="student-start"><div><h2>Satranç öğren</h2><p>İlk dersten başlayarak adım adım ilerle. Daha önce çalıştıysan kaldığın yerden devam et.</p><a className="student-start-link" href={trainingURL(scope,'learn')}>Eğitime başla / devam et <ArrowRight/></a></div><GraduationCap aria-hidden="true"/></section>
+      {student&&<><section className="student-start"><div><h2>Satranç öğren</h2><p>İlk dersten başlayarak adım adım ilerle. Daha önce çalıştıysan kaldığın yerden devam et.</p><a className="student-start-link" href={trainingURL(scope,'learn')}>Eğitime başla / devam et <ArrowRight/></a></div><GraduationCap aria-hidden="true"/></section>{logged&&schools.some(s=>s.role==='Oyuncu')&&<a className="role-homework-shortcut" href={trainingURL(scope,'learn:odevler')}><BookOpen aria-hidden="true"/> Öğretmenimin ödevleri <ArrowRight aria-hidden="true"/></a>}
       <div className="role-primary-grid role-secondary-grid"><button className="role-action role-play" onClick={openPlay}><Trophy/><strong>Maç yap</strong><small>Arkadaşınla veya bilgisayarla</small><ArrowRight/></button><a className="role-action role-tactics" href={trainingURL(scope,'library')}><BookOpen/><strong>Ders kütüphanesi</strong><small>Serbest çalışma ve bulmacalar</small><ArrowRight/></a></div>
       <section className="pro-progress-card"><div className="line"><h2>Gelişimim</h2><a className="link" href={trainingURL(scope,'skills')}>Gelişimimi gör <ArrowRight/></a></div><div className="pro-metrics role-metrics"><div><b>{logged&&summary?stats.attempts:'—'}</b><small>Deneme</small></div><div><b>{logged&&summary?stats.weekly:'—'}</b><small>Son 7 gün</small></div><div><b>{logged&&summary&&stats.accuracy!==null?'%'+stats.accuracy:'—'}</b><small>Yardımsız başarı</small></div><div><b>{logged&&summary?stats.levels+'/6':'—'}</b><small>Geçilen seviye</small></div></div></section></>}
       {logged&&<section><div className="line"><h2>{parent?'Bağlı öğrencilerim':'Okulum ve sınıfım'}</h2><button onClick={joinSchool}><School/> {parent?'Veli daveti gir':'Okul koduyla katıl'}</button></div>{schools.length?<div className="pro-school-list">{schools.filter(x=>parent?x.role==='Veli':x.role==='Oyuncu').map(s=><Tile key={s.id} icon={GraduationCap} title={s.name} description={parent?'Çocuğumun gelişimi ve ödevleri':'Ödevlerim · Turnuvalarım · Sınıfım'} action={()=>openSchool(s.id)}/>)}</div>:<p>{parent?'Çocuğunun veli davetiyle bağlantı kur.':'Öğretmeninin verdiği davet kodun varsa sınıfına katılabilirsin.'}</p>}</section>}

@@ -1,3 +1,4 @@
+import {BoardAppearance,MoveAnnouncement,boardKey} from './board-access.jsx'
 import { recommend, weekly, teamScores, evidence } from '../lib/progress.mjs'
 import { useState, useEffect } from 'react'
 import { Chess } from '../lib/chess.mjs'
@@ -39,7 +40,7 @@ function Grid({ c, select, selected, highlight = '', reverse = false }) {
   if (reverse) cells.reverse()
   const targets = selected ? c.moves({ square: selected, verbose: true }).map((m) => m.to) : []
   return (
-    <div className="board gamegrid">
+    <><div className="board gamegrid" role="group" aria-label="Satranç tahtası. Yön tuşlarıyla gezin.">
       {cells.map(({ piece: p, key }, i) => {
         const sym = p ? 'kqrbnp'.indexOf(p.type) : -1
         const label = p
@@ -48,7 +49,9 @@ function Grid({ c, select, selected, highlight = '', reverse = false }) {
         return (
           <button
             type="button"
-            aria-label={key + ' ' + label}
+            aria-label={key + ' ' + label +(targets.includes(key)?' · yasal hedef':'')}
+            aria-pressed={key===selected}
+            onKeyDown={e=>boardKey(e,i)}
             key={key}
             className={
               selected === key
@@ -68,7 +71,7 @@ function Grid({ c, select, selected, highlight = '', reverse = false }) {
           </button>
         )
       })}
-    </div>
+    </div><MoveAnnouncement move={c.history({verbose:true}).at(-1)} count={c.history().length}/><details><summary>Tahta erişilebilirliği</summary><BoardAppearance/></details></>
   )
 }
 function Lesson({ task: t, assignment, act, practice }) {
@@ -358,7 +361,7 @@ function Academy({ s, staff, test, act, initialAssignment='' }) {
     [id, T] = useState(initial?.task||(student?'':library[0].id)),
     [aid, H] = useState(initial?.id||''),
     [page, P] = useState(0),
-    [kind, K] = useState('ders')
+    [kind, K] = useState('ders'), [batch, setBatch] = useState([]), [targetGroup, setTargetGroup] = useState(''), [sending, setSending] = useState(false), [jobFilter,setJobFilter] = useState('all')
   const task = tasks.get(id)||library[0],
     results = library.filter(
       (t) =>
@@ -408,17 +411,19 @@ function Academy({ s, staff, test, act, initialAssignment='' }) {
         {solved && <p role="status">Ödevin tamamlandı ve kaydedildi.</p>}
         {staff && !test && (
           <section>
-            <h2>Bu konudan ödev ver</h2>
-            <p>Öğrenci, ilk hamleyi yapan tarafın hamlelerini tahtada bulacak.</p>
+            <h2>Ödev hazırla</h2>
+            <p>Seçili çalışmayı veya kitaplıktan seçtiğin en fazla 20 çalışmayı aynı sınıfa gönder.</p>
+            <div className="line"><button type="button" disabled={batch.includes(id)||batch.length>=20} onClick={()=>setBatch(old=>[...old,id])}>Bu çalışmayı listeye ekle</button><span role="status">{batch.length} çalışma seçildi</span></div>
+            {batch.length>0&&<ul>{batch.map(t=><li key={t}>{tasks.get(t)?.title} <button type="button" onClick={()=>setBatch(old=>old.filter(x=>x!==t))} aria-label={tasks.get(t)?.title+' çalışmasını kaldır'}>Kaldır</button></li>)}</ul>}
             <form
-              onSubmit={(ev) => {
-                ev.preventDefault()
-                act({ op: 'assign', task: id, ...Object.fromEntries(new FormData(ev.currentTarget)) })
+              onSubmit={async (ev) => {
+                ev.preventDefault();if(sending)return
+                const form=Object.fromEntries(new FormData(ev.currentTarget));setSending(true);try{if(await act({ op: 'assign', taskIds:batch.length?batch:[id], ...form }))setBatch([])}finally{setSending(false)}
               }}
             >
               <label>
                 Sınıf
-                <select name="group">
+                <select name="group" value={targetGroup} onChange={e=>setTargetGroup(e.target.value)}>
                   <option value="">Tüm sınıflar</option>
                   {s.groups.map((g) => (
                     <option key={g}>{g}</option>
@@ -435,21 +440,24 @@ function Academy({ s, staff, test, act, initialAssignment='' }) {
                   defaultValue={day(new Date(Date.now() + 604800000))}
                 />
               </label>
-              <button className="primary">Ödevi gönder</button>
+              <p>{s.kids.filter(k=>!targetGroup||k.group===targetGroup).length} öğrenciye · {batch.length||1} çalışma</p><button className="primary" disabled={sending||!s.kids.some(k=>!targetGroup||k.group===targetGroup)}>{batch.length>1?"Ödevleri gönder":"Ödevi gönder"}</button>
             </form>
           </section>
         )}
       </div>
       <div>
         <section>
-          <h2>{student?'Atanan çalışmalar':'Ödevler'}</h2>
+          <h2>{student?'Atanan çalışmalar':'Ödev takibi'}</h2>
+          {staff&&!test&&<label>Duruma göre göster<select value={jobFilter} onChange={e=>setJobFilter(e.target.value)}><option value="all">Tüm ödevler</option><option value="pending">Tamamlanmamış ödevler</option><option value="late">Süresi geçen ödevler</option><option value="done">Tamamlanan ödevler</option></select></label>}
           {!jobs.length && (
             <p>{test ? 'Kendi okulunuzda sınıflara ödev verebilirsiniz.' : 'Atanmış ödev yok.'}</p>
           )}
           {jobs.map((x) => {
-            let n = attempts.filter((a) => a.assignment === x.id && a.ok).length
+            const completed=new Set(attempts.filter(a=>a.assignment===x.id&&a.ok).map(a=>a.kid))
+            const n=completed.size,done=n>=x.ids.length
+            if(staff&&(jobFilter==='done'&&!done||jobFilter==='pending'&&done||jobFilter==='late'&&(done||x.due>=day())))return null
             return (
-              <button
+              <div key={x.id}><button
                 key={x.id}
                 className="row"
                 onClick={() => {
@@ -466,6 +474,7 @@ function Academy({ s, staff, test, act, initialAssignment='' }) {
                   </small>
                 </span>
               </button>
+              {staff&&!test&&n<x.ids.length&&<details><summary>Tamamlamayan öğrenciler ({x.ids.length-n})</summary><ul>{s.kids.filter(k=>x.ids.includes(k.id)&&!completed.has(k.id)).map(k=><li key={k.id}>{k.name} · {k.group}</li>)}</ul></details>}</div>
             )
           })}
         </section>
@@ -503,18 +512,11 @@ function Academy({ s, staff, test, act, initialAssignment='' }) {
               P(0)
             }}
           />
-          {results.slice(page * 8, page * 8 + 8).map((t) => (
-            <button
-              className={'row ' + (id === t.id ? 'chosen' : '')}
-              key={t.id}
-              onClick={() => {
-                H('')
-                T(t.id)
-                window.scrollTo(0, 0)
-              }}
-            >
-              {t.title}
-            </button>
+          {results.slice(page * 8, page * 8 + 8).map(t => (
+            <div key={t.id} className="assignment-choice">
+              {staff&&!test&&<label><input type="checkbox" checked={batch.includes(t.id)} disabled={!batch.includes(t.id)&&batch.length>=20} onChange={e=>setBatch(old=>e.target.checked?[...old,t.id]:old.filter(x=>x!==t.id))}/>{t.title}</label>}
+              <button type="button" className={'row '+(id===t.id?'chosen':'')} onClick={()=>{H('');T(t.id);window.scrollTo(0,0)}}>{staff&&!test?'Önizle: ':''}{t.title}</button>
+            </div>
           ))}
           <div className="line">
             <button disabled={!page} onClick={() => P(page - 1)}>
