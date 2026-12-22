@@ -42,3 +42,6 @@ Okul yönetiminden 30/365 gün ve kontenjanla talep; platform operatörü yalnı
 - Ortak okulu olmayan, karşılıklı arkadaş iki hesapla derecesiz maç başlatın; varsayılan açık iletişimi ve tek taraflı öğrenci/veli/okul/öğretmen engelinin önceliğini doğrulayın. Okul dışı oyun için önce mevcut yetkiler sağlanmalıdır.
 - PRO_ADMIN_ACCOUNT_ID ile yetkili personel hesabını yapılandırın; ortak okulu olmayan oyuncuların bildirim kuyruğunu düzenli inceleyin. Başka normal hesaplar kuyruğa erişememelidir.
 - TURN yapılandırılmadığında görüşme düğmeleri görünür ama devre dışıdır; yapılandırıldığında uygun maçta etkinleşir. Medya yalnız açık kabul ve cihaz izniyle başlar.
+
+### 2.2.3 ek kabul adımları
+- Hızlı eşleşen iki arkadaş olmayan hesapla hem dereceli hem derecesiz maçlarda dört izin ayrı ayrı denetlenir. Sesli/görüntülü çağrı için iki tarafın açık katılımı; ret, yeniden istek hız sınırı, izin iptali, gerçek TURN ve cihaz izinleri sınanır. Sesli mesaj kaydı aynı önceki şartlara tabidir.

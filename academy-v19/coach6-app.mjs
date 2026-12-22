@@ -1,5 +1,5 @@
 import {coachPlan,coachPuzzle,placementPool,placementDecision,validPlacement,styles,styleFor} from './coach20.mjs'
-import {libraryPage,libraryChildPath,libraryParentForRoute,filmLibraryPath,searchLibrary,pageSize} from './library-index.mjs?v=2.2.2'
+import {libraryPage,libraryChildPath,libraryParentForRoute,filmLibraryPath,searchLibrary,pageSize} from './library-index.mjs?v=2.2.3'
 import {learningPath,FOUNDATION} from './roadmap.mjs'
 import {academyActive,isProgress,assignmentHref,studyHref} from '/shell.mjs'
 import {valid19,matches19,section19,cell19} from './ease19.mjs'
@@ -984,7 +984,7 @@ function settings10(param=''){
  V.append(grid)
  const more=$('details','card');more.append($('summary','','Diğer ayarlar'))
  add(more,row(go('Çalışma profili','profiles'),go('Cihaz kontrolü','device'),go('Bağlantı ve kayıt','offline'),go('Cihazlar ve eşitleme','sync')))
- add(V,more,txt('Satranç Kaşifi Pro · 2.2.2','small muted'))
+ add(V,more,txt('Satranç Kaşifi Pro · 2.2.3','small muted'))
 }
 function skill10(k){
  const bank=practice.filter(p=>p.group===k),rows=getState().attempts

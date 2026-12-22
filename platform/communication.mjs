@@ -21,6 +21,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
  CREATE TABLE IF NOT EXISTS chat_messages(id TEXT PRIMARY KEY,game TEXT REFERENCES play_games ON DELETE CASCADE,sender TEXT REFERENCES accounts ON DELETE CASCADE,kind TEXT NOT NULL,stamp BIGINT NOT NULL,payload TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS chat_messages_game ON chat_messages(game,stamp);
  CREATE TABLE IF NOT EXISTS chat_calls(game TEXT PRIMARY KEY REFERENCES play_games ON DELETE CASCADE,data TEXT NOT NULL,expires BIGINT NOT NULL);
+ CREATE TABLE IF NOT EXISTS chat_call_requests(game TEXT REFERENCES play_games ON DELETE CASCADE,caller TEXT REFERENCES accounts ON DELETE CASCADE,stamp BIGINT NOT NULL,PRIMARY KEY(game,caller));
  CREATE TABLE IF NOT EXISTS chat_reports(id TEXT PRIMARY KEY,school TEXT REFERENCES schools ON DELETE CASCADE,reporter TEXT REFERENCES accounts ON DELETE CASCADE,target TEXT REFERENCES accounts ON DELETE CASCADE,stamp BIGINT NOT NULL,data TEXT NOT NULL);
  CREATE INDEX IF NOT EXISTS chat_reports_school ON chat_reports(school,stamp);
  CREATE TABLE IF NOT EXISTS chat_review(id TEXT PRIMARY KEY REFERENCES chat_reports(id) ON DELETE CASCADE,status TEXT NOT NULL,stamp BIGINT NOT NULL,reviewer TEXT REFERENCES accounts(id) ON DELETE SET NULL);
@@ -55,14 +56,13 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   const basic=!row.closed&&await compatible(uid,other,sa,sb)
   if(!basic)return {basic,preset:false,reason:'blocked',media:{audio:false,video:false},...off()}
   const a=await rights(uid,p,now),b=await rights(other,q,now),preset=a.text&&b.text
-  // Text follows the existing game permissions for every match. Voice and live media
-  // retain the accepted-friend, unrated-match boundary for child safety.
-  if(parse(row.data).rated||(await relation(uid,other))?.status!=='accepted')return {basic,preset,reason:'friend',media:{audio:false,video:false},...off(),text:preset}
-  // compatible already enforces both accounts' school/out-of-school match permissions.
-  const media={audio:a.audio&&b.audio,video:a.video&&b.video}
-  return {basic,preset,reason:'permissions',media,...Object.fromEntries(channels.map(k=>[k,a[k]&&b[k]&&(!['audio','video'].includes(k)||!!config())]))}
+  // Live calls are available in any compatible match, with two-party consent.
+  // Recorded voice messages keep the existing friend/unrated restriction.
+  const friends=!parse(row.data).rated&&(await relation(uid,other))?.status==='accepted'
+  const media={audio:a.audio&&b.audio,video:a.video&&b.video},relay=!!config()
+  return {basic,preset,reason:'permissions',media,text:preset,voice:friends&&a.voice&&b.voice,audio:media.audio&&relay,video:media.video&&relay}
  }
- async function clear(game){await stmt('DELETE FROM chat_messages WHERE game=?').run(game);await stmt('DELETE FROM chat_calls WHERE game=?').run(game)}
+ async function clear(game){await stmt('DELETE FROM chat_messages WHERE game=?').run(game);await stmt('DELETE FROM chat_calls WHERE game=?').run(game);await stmt('DELETE FROM chat_call_requests WHERE game=?').run(game)}
  async function callState(row,uid,now,r){
   const c=await stmt('SELECT data,expires FROM chat_calls WHERE game=?').get(row.id)
   if(!c)return null
@@ -160,6 +160,12 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   const current=await callState(row,uid,now,r)
   if(a.op==='chatCall'){
    ensure(['audio','video'].includes(a.kind)&&r[a.kind]&&!current,'Görüşme izni veya medya sunucusu yok; başka görüşme açık olabilir.')
+   // Limit repeated unsolicited ringing in rated or non-friend matches.
+   if(parse(row.data).rated||(await relation(uid,other))?.status!=='accepted'){
+    const last=await stmt('SELECT stamp FROM chat_call_requests WHERE game=? AND caller=?').get(row.id,uid)
+    ensure(!last||now-Number(last.stamp)>=30000,'Yeni görüşme isteği için 30 saniye bekle.')
+    await stmt('INSERT INTO chat_call_requests VALUES(?,?,?) ON CONFLICT(game,caller) DO UPDATE SET stamp=excluded.stamp').run(row.id,uid,now)
+   }
    await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:randomUUID(),kind:a.kind,caller:uid,status:'ringing'}),now+45000);return {ok:true}
   }
   ensure(current&&a.call===current.id,'Görüşme bulunamadı.')
@@ -192,6 +198,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
  }
  async function sweep(now){
   await stmt('DELETE FROM chat_calls WHERE expires<=? OR game IN (SELECT id FROM play_games WHERE closed>0)').run(now)
+  await stmt('DELETE FROM chat_call_requests WHERE stamp<=? OR game IN (SELECT id FROM play_games WHERE closed>0)').run(now-30000)
   await stmt('DELETE FROM chat_messages WHERE stamp<=? OR game IN (SELECT id FROM play_games WHERE closed>0)').run(now-TTL)
   await stmt('DELETE FROM chat_reports WHERE stamp<=?').run(now-30*TTL)
   await stmt('DELETE FROM chat_holds WHERE until<=?').run(now)

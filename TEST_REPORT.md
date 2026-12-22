@@ -66,3 +66,8 @@
 - Arkadaş olmayan iki bireysel hesapla dereceli/derecesiz hızlı eşleşmede yazılı mesajın karşı tarafa ulaşması; öğrenci, veli, öğretmen ve yönetici engelleri, kişisel bilgi filtresi, yetkisiz üçüncü kişi, maç sonu temizlik ve medya kısıtları sınandı.
 - Sohbet kaydırma anahtarının aynı mesajlarla değişmemesi, yeni mesajla ve sabit uzunluklu geçmişle değişmesi; kaydırma işlevinin yalnız hedef kapsayıcıya uygulanması birim testlerinde sınandı.
 - Gerçek tarayıcı görsel kabul testi yapılamadı: Chromium çalıştırılabilir dosyası eksik. Gerçek TURN/kamera ve bağımsız güvenlik denetimi ayrıca gereklidir.
+
+## 2.2.3 — Canlı görüşme
+- Üretim derlemesi, 64/64 Node testi, V19 kontrol betiği ve 588 varlık doğrulaması başarılı.
+- Karşılıklı arkadaşlığı olmayan iki bireysel hesabın dereceli ve derecesiz hızlı maçında TURN yokken düğmeler için kanal izninin açık fakat medya yeteneğinin kapalı olması; sentetik TURN yapılandırmasıyla sesli ve görüntülü çağrı isteği, ret, 30 saniye yeniden arama sınırı, üçüncü kişi reddi, karşılıklı kabul, relay-only kimlik bilgisi ve aktif görüşme iptali sınandı. Veli, öğretmen, okul ve oyuncu kanal engelleri ayrıca sınandı.
+- Sesli mesaj kaydı için mevcut arkadaşlık/derecesiz maç şartı korunur. Gerçek kamera/mikrofon, TURN sunucusu, gerçek tarayıcı görsel kabulü ve çocuk güvenliği saha denetimi doğrulanmadı.
