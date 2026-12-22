@@ -60,3 +60,9 @@
 - Üretim derlemesi, 61/61 Node testi, V19 kontrol betiği ve 588 varlık doğrulaması başarılı.
 - Bireysel ve farklı okuldan izinli karşılıklı arkadaşların derecesiz maçlarında varsayılan açık iletişim; kayıtlı öğrenci/veli/öğretmen/okul engeli, dereceli maç sınırı, yetkisiz üçüncü kişi, TURN yapılandırma eşiği, görüşme kabulü ve platform bildirim kuyruğu/kısıtlaması sınandı.
 - Gerçek cihazda ekran, kamera/mikrofon ve TURN aktarımı, PostgreSQL/Redis, bağımsız güvenlik denetimi ve saha pilotu doğrulanmadı. Testte kullanılan TURN adresi ve anahtarı sentetiktir.
+
+## 2.2.2 — Varsayılan yazışma ve otomatik kaydırma
+- Üretim derlemesi, 64/64 Node testi, V19 kontrol betiği ve 588 varlık doğrulaması başarılı.
+- Arkadaş olmayan iki bireysel hesapla dereceli/derecesiz hızlı eşleşmede yazılı mesajın karşı tarafa ulaşması; öğrenci, veli, öğretmen ve yönetici engelleri, kişisel bilgi filtresi, yetkisiz üçüncü kişi, maç sonu temizlik ve medya kısıtları sınandı.
+- Sohbet kaydırma anahtarının aynı mesajlarla değişmemesi, yeni mesajla ve sabit uzunluklu geçmişle değişmesi; kaydırma işlevinin yalnız hedef kapsayıcıya uygulanması birim testlerinde sınandı.
+- Gerçek tarayıcı görsel kabul testi yapılamadı: Chromium çalıştırılabilir dosyası eksik. Gerçek TURN/kamera ve bağımsız güvenlik denetimi ayrıca gereklidir.

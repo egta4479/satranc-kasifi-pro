@@ -120,6 +120,22 @@ test('Rated quick matching, one active game, authoritative clock, leaderboard an
  assert.equal((await play(a,'queue',{control:'rapid',rated:true})).status,400)
  let game=(await ok(a,'game',{game:id})).game
  assert.deepEqual(game.time,[600000,600000]);assert.equal(game.rated,true)
+ assert.equal(game.communication.allowed.text,true)
+ assert.equal(game.communication.allowed.voice,false)
+ await ok(a,'chatSend',{game:id,kind:'text',text:'İyi maçlar!'})
+ assert.equal((await ok(b,'game',{game:id})).game.communication.messages.at(-1).text,'İyi maçlar!')
+ const allowed={text:true,voice:true,audio:true,video:true}
+ await ok(parent,'chatPolicy',{school:cls.id,channels:{...allowed,text:false}})
+ assert.equal((await ok(b,'game',{game:id})).game.communication.allowed.text,false)
+ assert.equal((await play(b,'chatSend',{game:id,kind:'text',text:'Engelli mesaj'})).status,400)
+ await ok(parent,'chatPolicy',{school:cls.id,channels:allowed})
+ await ok(teacher,'chatPolicy',{school:cls.id,group:'2A',channels:{...allowed,text:false}})
+ assert.equal((await ok(a,'game',{game:id})).game.communication.allowed.text,false)
+ await ok(teacher,'chatPolicy',{school:cls.id,group:'2A',channels:allowed})
+ await ok(owner,'chatPolicy',{school:cls.id,channels:{...allowed,text:false}})
+ assert.equal((await ok(b,'game',{game:id})).game.communication.allowed.text,false)
+ await ok(owner,'chatPolicy',{school:cls.id,channels:allowed})
+ assert.equal((await ok(b,'game',{game:id})).game.communication.allowed.text,true)
  const [white,black]=game.side==='w'?[a,b]:[b,a]
  const r1=await ok(white,'move',{game:id,ply:0,from:'e2',to:'e4'})
  assert.ok(r1.game.time[0]>590000)
@@ -321,4 +337,36 @@ test('Individual friends have default communication; TURN gating and platform mo
  assert.ok(rated)
  assert.equal((await ok(a,'game',{game:rated})).game.communication.allowed.video,false)
  assert.equal((await play(a,'chatCall',{game:rated,kind:'video'})).status,400)
+})
+
+test('Quick matches without friendship open text by default, honor opt-outs and keep media restricted',{timeout:15000},async t=>{
+ const {account,ok,play,state}=await setup(t)
+ const [a,b,out]=[await account('quick-chat-a'),await account('quick-chat-b'),await account('quick-chat-c')]
+ for(const u of [a,b,out])await ok(u,'settings',{enabled:true,cross:true,adultConfirmed:true})
+ for(const rated of [false,true]){
+  await ok(a,'queue',{control:'rapid',rated})
+  const game=(await ok(b,'queue',{control:'rapid',rated})).game
+  assert.ok(game)
+  const view=async u=>(await ok(u,'game',{game})).game.communication
+  for(const u of [a,b]){
+   const r=(await view(u)).allowed
+   assert.equal(r.text,true);assert.equal(r.preset,true);assert.equal(r.voice,false)
+   assert.deepEqual(r.media,{audio:false,video:false})
+  }
+  await ok(a,'chatSend',{game,kind:'text',text:'Merhaba!'})
+  assert.equal((await view(b)).messages.at(-1).text,'Merhaba!')
+  assert.equal((await play(out,'chatSend',{game,kind:'text',text:'Yetkisiz'})).status,400)
+  assert.equal((await play(b,'chatSend',{game,kind:'text',text:'test@example.com'})).status,400)
+  const channels={text:false,voice:true,audio:true,video:true}
+  await ok(b,'chatPrefs',{channels})
+  assert.equal((await view(a)).allowed.text,false)
+  assert.equal((await view(a)).messages.length,0)
+  assert.equal((await play(a,'chatSend',{game,kind:'text',text:'Engelli'})).status,400)
+  await ok(b,'chatPrefs',{channels:{...channels,text:true}})
+  await ok(b,'chatSend',{game,kind:'text',text:'İyi oyunlar!'})
+  assert.equal((await view(a)).messages.at(-1).text,'İyi oyunlar!')
+  assert.equal((await ok(a,'lobby')).friends.length,0)
+  await ok(b,'resign',{game})
+  assert.equal(Number((await state.stmt('SELECT COUNT(*) AS n FROM chat_messages WHERE game=?').get(game)).n),0)
+ }
 })

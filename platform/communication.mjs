@@ -55,7 +55,9 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   const basic=!row.closed&&await compatible(uid,other,sa,sb)
   if(!basic)return {basic,preset:false,reason:'blocked',media:{audio:false,video:false},...off()}
   const a=await rights(uid,p,now),b=await rights(other,q,now),preset=a.text&&b.text
-  if(parse(row.data).rated||(await relation(uid,other))?.status!=='accepted')return {basic,preset,reason:'friend',media:{audio:false,video:false},...off()}
+  // Text follows the existing game permissions for every match. Voice and live media
+  // retain the accepted-friend, unrated-match boundary for child safety.
+  if(parse(row.data).rated||(await relation(uid,other))?.status!=='accepted')return {basic,preset,reason:'friend',media:{audio:false,video:false},...off(),text:preset}
   // compatible already enforces both accounts' school/out-of-school match permissions.
   const media={audio:a.audio&&b.audio,video:a.video&&b.video}
   return {basic,preset,reason:'permissions',media,...Object.fromEntries(channels.map(k=>[k,a[k]&&b[k]&&(!['audio','video'].includes(k)||!!config())]))}
