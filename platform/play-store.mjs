@@ -177,7 +177,7 @@ export async function createPlay(db){
    history.push({id:r.id,result:g.result,reason:g.reason,control:g.control,rated:g.rated,closed:g.closed,side:r.white===uid?'w':'b',opponent:publicProfile(await profile(await opponent(r,uid),now),now).alias})
   }
   const queued=await stmt('SELECT control,rated,until FROM play_queue WHERE account=? AND until>?').get(uid,now)
-  return {me:{...publicProfile(p,now),code:p.code,enabled:json(p).enabled,cross:json(p).cross,channels:defaultChatChannels(json(p).chat),effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current?await presentGame(current,uid,now):null,history}
+  return {me:{...publicProfile(p,now),username:(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle,showUsername:json(p).showUsername===true,canShowUsername:(await access(db,uid)).mode==='student',code:p.code,enabled:json(p).enabled,cross:json(p).cross,channels:defaultChatChannels(json(p).chat),effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current?await presentGame(current,uid,now):null,history}
  }
  async function leaderboard(uid,p,kind,now){
   ensure(['class','school','global'].includes(kind),'Geçersiz sıralama türü.')
@@ -211,6 +211,19 @@ export async function createPlay(db){
      await stmt('UPDATE play_profiles SET data=? WHERE account=?').run(JSON.stringify(data),uid)
      if(!data.enabled)await stmt('DELETE FROM play_queue WHERE account=?').run(uid)
      for(const x of await chat.revalidateCalls(now,{account:uid}))mark(x)
+     result={ok:true};break
+    }
+    case 'playerName':{
+     ensure((await access(db,uid)).mode==='student'&&typeof a.show==='boolean','Oyuncu adı tercihi geçersiz.')
+     const username=(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle
+     // Only the authenticated player can authorize their own login name as the public alias.
+     // Keep the old alias for reversible opt-out; never expose account IDs or friend codes.
+     if(a.show)ensure(typeof username==='string'&&/^[a-z0-9._-]{4,32}$/.test(username)&&!/(?:\d[._-]*){7,}|(?:www\.|\.(?:com|net|org|tr|io|me)$)/i.test(username),'Bu kullanıcı adı kişisel bilgi içerebilir; gizli kalmalıdır.')
+     if(!data.showUsername)data.privateAlias=p.alias
+     data.showUsername=a.show
+     const alias=a.show?username:(data.privateAlias||'Kaşif '+randomBytes(4).toString('hex').toUpperCase())
+     await stmt('UPDATE play_profiles SET alias=?,data=? WHERE account=?').run(alias,JSON.stringify(data),uid)
+     const current=await active(uid);if(current)mark(await opponent(current,uid))
      result={ok:true};break
     }
     case 'chatPrefs':{

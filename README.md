@@ -1,8 +1,8 @@
-# Satranç Kaşifi Pro 2.3.4
+# Satranç Kaşifi Pro 2.3.5
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
-## Tek komutla Docker kurulumu (v2.3.4)
+## Tek komutla Docker kurulumu (v2.3.5)
 
 ### Windows, macOS ve Linux: yerel test
 
@@ -72,7 +72,7 @@ Misafir kullanıcı hesap açmadan dersleri ve demo okulu deneyebilir. Eğitim k
 
 Ana sayfadan **Oyun Merkezi / Satranç oyna** veya öğrenci okul panelinden **Arkadaşlarımla oyna** seçilir. Turnuva oluşturmadan maç yapılabilir. Çevrimiçi maçlar hesap ve bağlantı gerektirir; bilgisayar rakibi ve iki kişilik aynı cihaz oyununa misafir de erişebilir.
 
-- **Arkadaşlık:** Oyuncuların rastgele üretilen takma adları ve 32 karakterli özel arkadaş kodları bulunur; kodu tanıdığınız kişiye özel olarak verin. Karşı taraf arkadaşlığı kabul edince maç daveti gönderilebilir. Hesap giriş adı, gerçek ad, iletişim bilgileri ve öğrenci profili rakibe verilmez. Kod yenileme, arkadaşlıktan çıkarma ve engelleme vardır.
+- **Arkadaşlık:** Oyuncular Maç Yap ekranında “Kullanıcı adımı göster” seçeneğiyle kendi kullanıcı adını karşı tarafa ve izinli sıralamalarda gösterebilir; yeni kayıtta da aynı seçim vardır. Önceden kaydedilmiş rastgele takma adlar, oyuncu açıkça onaylayana kadar korunur. İstenirse yeniden gizlenebilir. Oyuncuların 32 karakterli özel arkadaş kodları bulunur; kodu tanıdığınız kişiye özel olarak verin. Karşı taraf arkadaşlığı kabul edince maç daveti gönderilebilir. Giriş adı yalnız oyuncunun onayıyla görünür; gerçek ad, iletişim bilgileri ve öğrenci profili ayrıca rakibe verilmez. Kod yenileme, arkadaşlıktan çıkarma ve engelleme vardır.
 - **Dostluk maçı:** Arkadaşına süre seçip maç iste; kabul edince bağımsız oyun açılır. Rövanş, beraberlik teklifi, terk, sunucu kontrollü legal hamleler, mat, beraberlik ve süre sonucu. Davet iki dakika geçerlidir.
 - **Hızlı maç:** 1+2, 3+2, 5, 10+5, 15+10 veya süresiz zaman kontrolü. İzinli rakipler arasından eşleşir; dereceli maçlarda en fazla 350 derece farkı ve süre zorunludur. Dereceli otomatik eşleşmeler Glicko-2 ile hesaplanır, en az iki yarım hamle gerekir; aynı rakiple 24 saatte en fazla üç dereceli sonuç. Dostluk maçları, bilgisayar ve yerel oyunlar puanı değiştirmez. Bu puan, federasyon derecesi değildir; hile tespit sistemi veya bilimsel eşleştirme doğrulaması yapılmış değildir.
 - **Canlı oyun:** Sunucu saati ve hamle doğrulaması otoritatiftir. Kimlik doğrulamalı WebSocket bildirimleri + yaklaşık iki saniyelik HTTP yenileme yedeği kullanılır. Bir hesap aynı anda tek çevrimiçi serbest maç oynar; bağlantı kesilirse tekrar girişte aktif maçı açabilir. Maç saati işlemeye devam eder. Kurallar pilot sunucu sınırı olarak 1.000 yarım hamlede oyunu beraberlikle kapatır. Süre dolduğunda rakipte yalnız şah varsa beraberlik kabul edilir; tam FIDE özel mat olasılığı değerlendirmesi değildir.

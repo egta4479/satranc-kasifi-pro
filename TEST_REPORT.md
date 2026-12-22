@@ -96,3 +96,8 @@
 - Gelen çağrı ve giden çağrı için özgün, tarayıcıda üretilen iki farklı kısa ses dizisi eklendi. Ses yalnız bekleyen çağrıda tekrarlanır; kabul/ret/iptal, çağrı veya maç kapanışı, bileşen kapanışı ve azami 45 saniyelik zaman aşımı sesi durdurur. Kamera, mikrofon ve sunucu izinleri değiştirilmedi.
 - Tarayıcı otomatik oynatma engelinde kullanıcı etkileşimiyle ses bağlamı açılır; bekleyen çağrıda ayrıca zil etkinleştirme düğmesi görünür.
 - 73/73 Node testi, V19 kontrolü, 588 varlık doğrulaması ve derleme başarılı. Yeni testler sahte ses bağlamı/saat ile farklı tonlar, tekrarlama, zaman aşımı, engellenen otomatik oynatma, geç açma ve durdurma; render testi ses düğmesini sınar. Gerçek tarayıcıda işitilebilir ses ve cihaz kabulü bu ortamda doğrulanamadı.
+
+## 2.3.5 — Oyuncunun kendi kullanıcı adını gösterme seçeneği
+- Maç Merkezi ve Güvenlik ekranında oyuncu kendi giriş adını görünür ad olarak açıkça seçebilir; yeni öğrenci kaydında da isteğe bağlı seçim var. Önceden gizli tutulan giriş adları otomatik yayımlanmadı. Eski takma ad geri alınabilir ve kişisel bilgiye benzeyen telefon/domain biçimleri reddedilir.
+- Sunucu yalnız oturum sahibinin kendi adını kabul eder; rakip hesap ID'si, özel arkadaş kodu ve diğer profil verileri yayımlanmaz. Mevcut maç, arkadaşlık, puan ve kayıtlar korunur.
+- 74/74 Node testi, V19 kontrolü, istemci derlemesi, 588 varlık doğrulaması başarılı. Yeni HTTP testi kayıt onayı, mevcut hesap onayı/iptali, aktif maçta ad değişikliği, başka hesabı taklit etme girişimi ve telefon biçimli ad reddini sınar. Gerçek tarayıcı görsel kabulü yapılmadı.

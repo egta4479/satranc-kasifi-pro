@@ -355,6 +355,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
           if(a.op==='login'&&a.expectedMode!=null)ensure((await access(state.db,id)).mode===a.expectedMode,'Bu hesap seçtiğiniz giriş türüne ait değil.')
           // A failed or mismatched invitation rolls back account creation, recovery and session.
           if (admission) admitted = await command(id, admission)
+          if(a.op==='register'&&a.showUsername===true&&(await access(state.db,id)).mode==='student')await play.command(id,{op:'playerName',show:true})
           if (a.op !== 'login')
             await stmt(
               'INSERT INTO recovery VALUES(?,?) ON CONFLICT(account) DO UPDATE SET proof=excluded.proof',

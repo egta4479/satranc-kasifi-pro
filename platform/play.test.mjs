@@ -15,8 +15,8 @@ async function setup(t){
   const r=await fetch(root+path,{method:'POST',headers:{origin:root,'Content-Type':'application/json',cookie},body:JSON.stringify(a)})
   return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]}
  }
- async function account(handle){
-  const r=await post('/api/auth',{op:'register',handle,password});assert.equal(r.status,200,JSON.stringify(r.data))
+ async function account(handle,showUsername){
+  const r=await post('/api/auth',{op:'register',handle,password,showUsername});assert.equal(r.status,200,JSON.stringify(r.data))
   const id=(await state.stmt('SELECT id FROM accounts WHERE handle=?').get(handle)).id
   if(handle.startsWith('owner-'))await fixtureMode(state,id,'staff',true)
   if(handle.startsWith('parent-'))await fixtureMode(state,id,'parent')
@@ -400,4 +400,27 @@ test('Quick matches without friendship open text and live calls by default; hono
   assert.equal(Number((await state.stmt('SELECT COUNT(*) AS n FROM chat_messages WHERE game=?').get(game)).n),0)
   assert.equal(Number((await state.stmt('SELECT COUNT(*) AS n FROM chat_call_requests WHERE game=?').get(game)).n),0)
  }
+})
+
+test('Players can explicitly show their own username in matches and restore the private alias, including registration opt-in',async t=>{
+ const {account,ok,play}=await setup(t)
+ const a=await account('mavi.at'),b=await account('yesil-fil',true),out=await account('other-private')
+ const initial=(await ok(a,'lobby')).me
+ assert.match(initial.alias,/^Kaşif /);assert.equal(initial.username,'mavi.at');assert.equal(initial.showUsername,false)
+ assert.equal((await ok(b,'lobby')).me.alias,'yesil-fil')
+ for(const u of [a,b])await ok(u,'settings',{enabled:true,cross:true,adultConfirmed:true})
+ await ok(a,'queue',{control:'free',rated:false})
+ const game=(await ok(b,'queue',{control:'free',rated:false})).game
+ const view=async()=>{const g=(await ok(b,'game',{game})).game;return g.side==='w'?g.black:g.white}
+ assert.equal((await view()).alias,initial.alias)
+ await ok(a,'playerName',{show:true,account:b.id,username:'fake-name'})
+ assert.equal((await view()).alias,'mavi.at')
+ assert.equal((await ok(b,'lobby')).me.alias,'yesil-fil')
+ assert.ok(!('username' in await view()));assert.ok(!('code' in await view()))
+ await ok(a,'playerName',{show:false})
+ assert.equal((await view()).alias,initial.alias)
+ assert.equal((await ok(a,'lobby')).me.showUsername,false)
+ assert.equal((await play(out,'playerName',{show:'yes'})).status,400)
+ const numeric=await account('05001234567')
+ assert.equal((await play(numeric,'playerName',{show:true})).status,400)
 })
