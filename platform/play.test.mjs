@@ -160,6 +160,13 @@ test('Rated quick matching, one active game, authoritative clock, leaderboard an
  await ok(parent,'schoolPolicy',{school:cls.id,enabled:true,cross:false})
  assert.equal((await ok(a,'lobby')).me.effective.enabled,true)
  assert.equal((await ok(a,'lobby')).me.effective.cross,false)
+ await ok(parent,'schoolPolicy',{school:cls.id,enabled:true,cross:true})
+ const crossGame=(await ok(other,'accept',{id:req.id})).game
+ assert.equal((await ok(a,'game',{game:crossGame})).game.communication.allowed.text,true)
+ await ok(parent,'chatPolicy',{school:cls.id,channels:{text:true,voice:true,audio:true,video:false}})
+ assert.equal((await ok(other,'game',{game:crossGame})).game.communication.allowed.media.video,false)
+ await ok(parent,'schoolPolicy',{school:cls.id,enabled:true,cross:false})
+ assert.equal((await ok(other,'game',{game:crossGame})).game.communication.allowed.text,false)
 })
 
 test('Chat: default-on, explicit opt-outs, private text/voice, call signaling, reports and immediate revocation',{timeout:20000},async t=>{
@@ -270,4 +277,48 @@ test('Chat: default-on, explicit opt-outs, private text/voice, call signaling, r
  await ok(a,'resign',{game})
  assert.equal(Number((await state.stmt('SELECT COUNT(*) AS n FROM chat_messages WHERE game=?').get(game)).n),0)
  assert.equal(Number((await state.stmt('SELECT COUNT(*) AS n FROM chat_calls WHERE game=?').get(game)).n),0)
+})
+
+test('Individual friends have default communication; TURN gating and platform moderation; no unsolicited or rated calls',{timeout:20000},async t=>{
+ const names=['CHAT_TURN_URLS','CHAT_TURN_SECRET','PRO_ADMIN_ACCOUNT_ID'],old=names.map(k=>process.env[k])
+ t.after(()=>names.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]))
+ delete process.env.CHAT_TURN_URLS;delete process.env.CHAT_TURN_SECRET
+ const {account,ok,play,state}=await setup(t)
+ const a=await account('individual-a'),b=await account('individual-b'),op=await account('owner-platform'),outsider=await account('individual-c')
+ process.env.PRO_ADMIN_ACCOUNT_ID=op.id
+ for(const u of [a,b,outsider])await ok(u,'settings',{enabled:true,cross:true,adultConfirmed:true})
+ const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me
+ await ok(a,'friendRequest',{code:pb.code});await ok(b,'friendAccept',{person:pa.id})
+ await ok(a,'challenge',{person:pb.id,control:'free'})
+ const game=(await ok(b,'accept',{id:(await ok(b,'lobby')).invites[0].id})).game
+ const view=async(u)=>(await ok(u,'game',{game})).game.communication
+ let v=await view(a);assert.equal(v.allowed.text,true);assert.equal(v.allowed.voice,true);assert.equal(v.allowed.media.video,true);assert.equal(v.allowed.video,false);assert.equal(v.relay,false)
+ assert.equal((await play(a,'chatCall',{game,kind:'video'})).status,400)
+ await ok(a,'chatSend',{game,kind:'text',text:'Merhaba!'})
+ process.env.CHAT_TURN_URLS='turn:relay.example.invalid:3478';process.env.CHAT_TURN_SECRET='synthetic-test-secret-only-used-for-signaling'
+ v=await view(b);assert.equal(v.allowed.video,true);assert.equal(v.allowed.audio,true);assert.equal(v.relay,true)
+ assert.equal((await play(outsider,'chatCall',{game,kind:'video'})).status,400)
+ await ok(a,'chatCall',{game,kind:'video'})
+ const call=(await view(b)).call
+ assert.equal((await play(a,'chatRTC',{game,call:call.id})).status,400)
+ await ok(b,'chatAccept',{game,call:call.id})
+ assert.equal((await ok(a,'chatReport',{game,reason:'Rahatsız etme'})).destination,'platform')
+ assert.equal((await play(a,'chatReports',{school:null})).status,400)
+ const report=(await ok(op,'chatReports',{school:null})).rows[0]
+ assert.equal((await play(a,'chatModerate',{school:null,id:report.id,action:'hold24'})).status,400)
+ await ok(op,'chatModerate',{school:null,id:report.id,action:'hold24'})
+ assert.equal((await view(b)).allowed.video,false)
+ assert.equal((await state.stmt('SELECT game FROM chat_calls WHERE game=?').get(game)),undefined)
+ await ok(op,'chatModerate',{school:null,id:report.id,action:'release'})
+ assert.equal((await view(a)).allowed.video,true)
+ await ok(b,'chatPrefs',{channels:{text:true,voice:true,audio:true,video:false}})
+ assert.equal((await view(a)).allowed.video,false)
+ assert.equal((await view(a)).allowed.audio,true)
+ await ok(b,'chatPrefs',{channels:{text:true,voice:true,audio:true,video:true}})
+ await ok(b,'resign',{game})
+ await ok(a,'queue',{control:'rapid',rated:true})
+ const rated=(await ok(b,'queue',{control:'rapid',rated:true})).game
+ assert.ok(rated)
+ assert.equal((await ok(a,'game',{game:rated})).game.communication.allowed.video,false)
+ assert.equal((await play(a,'chatCall',{game:rated,kind:'video'})).status,400)
 })

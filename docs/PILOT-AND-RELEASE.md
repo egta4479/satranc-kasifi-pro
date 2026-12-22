@@ -37,3 +37,8 @@ Okul yönetiminden 30/365 gün ve kontenjanla talep; platform operatörü yalnı
 
 ## 7. Yük
 `npm run test:load -- 240` sadece tek kullanımlık bellek içi SQLite ile gerçek HTTP/WebSocket istemcileri çalıştırır. Üretim adresi kabul etmez. PostgreSQL/Redis küme testi için ayrı test ortamında mevcut `npm run test:cluster` komutu; ayrıca TLS/reverse proxy, gerçek ağ, video ve yedekten dönüş yükü şarttır. Raporlanan p95 değerleri yerel sentetik test ve bu makineye özgüdür.
+
+### 2.2.1 ek kabul adımları
+- Ortak okulu olmayan, karşılıklı arkadaş iki hesapla derecesiz maç başlatın; varsayılan açık iletişimi ve tek taraflı öğrenci/veli/okul/öğretmen engelinin önceliğini doğrulayın. Okul dışı oyun için önce mevcut yetkiler sağlanmalıdır.
+- PRO_ADMIN_ACCOUNT_ID ile yetkili personel hesabını yapılandırın; ortak okulu olmayan oyuncuların bildirim kuyruğunu düzenli inceleyin. Başka normal hesaplar kuyruğa erişememelidir.
+- TURN yapılandırılmadığında görüşme düğmeleri görünür ama devre dışıdır; yapılandırıldığında uygun maçta etkinleşir. Medya yalnız açık kabul ve cihaz izniyle başlar.

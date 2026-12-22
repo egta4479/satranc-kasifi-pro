@@ -210,6 +210,7 @@ export async function createPlay(db){
      data.enabled=a.enabled;data.cross=a.cross
      await stmt('UPDATE play_profiles SET data=? WHERE account=?').run(JSON.stringify(data),uid)
      if(!data.enabled)await stmt('DELETE FROM play_queue WHERE account=?').run(uid)
+     for(const x of await chat.revalidateCalls(now,{account:uid}))mark(x)
      result={ok:true};break
     }
     case 'chatPrefs':{
@@ -238,6 +239,7 @@ export async function createPlay(db){
       ensure(a.cross===false&&JSON.parse(school.groups_json).includes(a.group),'Öğretmen yalnızca sınıfın oyun iznini yönetebilir.')
       await stmt('INSERT INTO play_class_policy VALUES(?,?,?,?) ON CONFLICT(school,group_name,teacher) DO UPDATE SET enabled=excluded.enabled').run(m.school,a.group,uid,Number(a.enabled))
      }else await stmt('INSERT INTO play_guardian VALUES(?,?,?,?,?) ON CONFLICT(school,kid,guardian) DO UPDATE SET enabled=excluded.enabled,cross_school=excluded.cross_school').run(m.school,m.kid,uid,Number(a.enabled),Number(a.cross))
+     for(const x of await chat.revalidateCalls(now,{school:a.school}))mark(x)
      result={ok:true};break
     }
     case 'rotateCode':

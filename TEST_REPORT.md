@@ -55,3 +55,8 @@
 - 240 sentetik oturum, 240 WebSocket, 120 aktif maç, 480 yasal hamle, 0 hata. Aynı yerel süreç/SQLite bellek içi testinde HTTP p95: lobi 845 ms, kuyruk 856 ms, dört hamle aşaması 467/299/259/385 ms, aktif maçlı lobi 595 ms. Üretim kapasitesi veya gerçek kullanıcı deneyimi değildir.
 - Yeni testler okul/öğrenci/operatör yetkisi, talep ve tekrar ödeme engeli, lisans uzatma/etkinleştirme, içerik hash değişiminde onayın geçersizliği, pilot eşit örneklem koşulu, yetkisiz API, iletişim moderasyonu ve acil kapatma, hakem taraması, mobil izin yaması ve medya yapılandırıcı doğrulamasını kapsar. Sentetik değerlendirme kayıtları yalnız geçici test veritabanındadır.
 - Gerçek pilot, profesyonel antrenör incelemesi, bağımsız güvenlik/erişilebilirlik denetimi, coturn TLS/relay ve gerçek kamera/mikrofon, PostgreSQL/Redis üretim yükü, native Android/iOS derleme/cihaz, online ödeme sağlayıcısı ve SFU entegrasyonu doğrulanmadı veya tamamlanmadı. Ayrıntılar docs/PILOT-AND-RELEASE.md.
+
+## 2.2.1 — Varsayılan açık arkadaş iletişimi
+- Üretim derlemesi, 61/61 Node testi, V19 kontrol betiği ve 588 varlık doğrulaması başarılı.
+- Bireysel ve farklı okuldan izinli karşılıklı arkadaşların derecesiz maçlarında varsayılan açık iletişim; kayıtlı öğrenci/veli/öğretmen/okul engeli, dereceli maç sınırı, yetkisiz üçüncü kişi, TURN yapılandırma eşiği, görüşme kabulü ve platform bildirim kuyruğu/kısıtlaması sınandı.
+- Gerçek cihazda ekran, kamera/mikrofon ve TURN aktarımı, PostgreSQL/Redis, bağımsız güvenlik denetimi ve saha pilotu doğrulanmadı. Testte kullanılan TURN adresi ve anahtarı sentetiktir.

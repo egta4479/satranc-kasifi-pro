@@ -1,4 +1,4 @@
-const cache='kasif-pro-shell-v2.2.0'
+const cache='kasif-pro-shell-v2.2.1'
 const paths=['/','/app.js','/app.css','/favicon.svg','/scene.svg','/manifest.webmanifest','/shell.mjs','/shell.css','/piece-themes.mjs','/piece-theme-model.mjs','/piece-themes.css']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(paths)).then(()=>self.skipWaiting())))
 self.addEventListener('fetch',e=>{

@@ -1,3 +1,4 @@
+import {PlatformChatReports} from './communication.jsx'
 import {ContentReview,Subscription,PilotStudy} from './quality22.jsx'
 import {parentSummary} from '../lib/teacher-plan.mjs'
 import {BoardAppearance} from './board-access.jsx'
@@ -55,7 +56,7 @@ export function ProHome({logged,accountMode,canCreate,operator,openSchool,openPl
     <main className="pro-content">
       <div className="pro-heading"><div><span className="pro-overline">KURUM ÇALIŞMA ALANI</span><h1>Okul ve kulüp panelin</h1><p>Okulunu seçerek öğrencilerini, sınıflarını, ödevlerini ve turnuvalarını yönet.</p></div><div className="pro-heading-tag"><UserRound/>{logged?'Üye hesabı':'Misafir'}</div></div>
       {err&&<p role="alert">{err}</p>}
-      {admin&&operator&&<><OperatorPanel/><Subscription operator/><ContentReview/></>}
+      {admin&&operator&&<><OperatorPanel/><PlatformChatReports/><Subscription operator/><ContentReview/></>}
       {settings&&logged&&<section className="pro-account"><h2>Hesap güvenliği</h2><Recovery/><Account/></section>}
       {logged&&schools.length>0&&<section className="pro-school-block"><div><span className="pro-section-icon"><School/></span><h2>Okullarım ve kulüplerim</h2></div><div className="pro-school-list">{schools.map(s=><Tile key={s.id} icon={GraduationCap} title={s.name} description={s.role==='Oyuncu'?'Öğrenci · Ödev ve turnuvalarım':s.role==='Veli'?'Veli · Çocuğumun gelişimi':(s.role||'Üye')+' · Okul yönetimi'} action={()=>openSchool(s.id)}/>)}</div><button onClick={joinSchool}>Başka okula davetle katıl <ArrowRight/></button></section>}
       {logged&&!schools.length&&<div className="entry-note line"><span><b>Okulundan davet aldın mı?</b><small>Hesabını öğretmeninin sınıfına bağla.</small></span><button onClick={joinSchool}>Davet koduyla katıl <ArrowRight/></button></div>}
