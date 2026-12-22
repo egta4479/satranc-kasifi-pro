@@ -46,13 +46,34 @@ function docker(args,{capture=false,withStderr=false}={}){
  if(r.error||r.status!==0)throw Error('Docker komutu başarısız. Docker çalışıyor mu ve portlar boş mu? (çıkış '+(r.status??'yok')+')')
  return r.stdout+(withStderr?r.stderr:'')
 }
-async function waitTCP(host,port){
+// A published TCP port can accept connections while the Docker service is restarting.
+// Require a matching STUN Binding response, not merely a TCP connection.
+export function probeTurn(host,port,timeout=1500){
+ return new Promise(resolve=>{
+  const request=Buffer.alloc(20);request.writeUInt16BE(1);request.writeUInt32BE(0x2112a442,4);randomBytes(12).copy(request,8)
+  const socket=connect({host,port});let data=Buffer.alloc(0),finished=false
+  const timer=setTimeout(()=>done(false),timeout)
+  function done(ok){if(finished)return;finished=true;clearTimeout(timer);socket.destroy();resolve(ok)}
+  socket.once('connect',()=>socket.write(request))
+  socket.on('data',chunk=>{
+   data=Buffer.concat([data,chunk])
+   if(data.length<20)return
+   if(data.readUInt16BE(0)!==0x0101||data.readUInt32BE(4)!==0x2112a442||!data.subarray(8,20).equals(request.subarray(8,20)))return done(false)
+   const length=data.readUInt16BE(2)
+   if(length%4!==0)return done(false)
+   if(data.length>=20+length)done(true)
+  })
+  socket.once('error',()=>done(false));socket.once('close',()=>done(false))
+ })
+}
+async function waitTurn(host,port){
+ let consecutive=0
  for(let n=0;n<20;n++){
-  const ready=await new Promise(resolve=>{const s=connect({host,port});const done=ok=>{s.destroy();resolve(ok)};s.setTimeout(1000);s.once('connect',()=>done(true));s.once('error',()=>done(false));s.once('timeout',()=>done(false))})
-  if(ready)return
+  consecutive=await probeTurn(host,port)?consecutive+1:0
+  if(consecutive>=2)return
   await delay(1000)
  }
- throw Error('TURN TCP dinleyicisine ulaşılamadı. docker:local -- logs ile turn kayıtlarını kontrol edin.')
+ throw Error('TURN geçerli STUN yanıtı vermedi. node deploy/docker-start.mjs local logs ile turn kayıtlarını kontrol edin.')
 }
 async function main([mode,...args]){
  if(!['local','prod'].includes(mode))throw Error('Yerel veya üretim modunu seçin.')
@@ -85,11 +106,11 @@ async function main([mode,...args]){
  }
  if(action==='stop'){docker([...base,'down']);return}
  if(action==='status'){docker([...base,'ps']);return}
- if(action==='logs'){docker([...base,'logs','--tail','100','app','turn']);return}
+ if(action==='logs'){docker([...base,'logs','--tail','500','app','turn']);return}
  if(action==='start'){
   docker([...base,'config','--quiet'])
   docker([...base,'up','--build','-d','--wait','--wait-timeout','180'])
-  if(mode==='local')await waitTCP('127.0.0.1',3478)
+  if(mode==='local')await waitTurn('127.0.0.1',3478)
   console.log('Uygulama: '+v.ORIGIN+' (servis başlangıcı tamamlandı).')
   console.log('Gerçek medya aktarımı için docker:'+mode+' -- check ve iki tarayıcıyla görüşme testi yapın.')
   return
@@ -99,7 +120,7 @@ async function main([mode,...args]){
   const r=spawnSync(process.execPath,['deploy/media-check.mjs'],{cwd:root,env:{...cleanEnv(process.env),TURN_HOST:v.TURN_HOST,CHAT_TURN_SECRET:v.CHAT_TURN_SECRET},stdio:'inherit'})
   if(r.error||r.status!==0)throw Error('Üretim medya testi başarısız.')
  }else{
-  await waitTCP('127.0.0.1',3478)
+  await waitTurn('127.0.0.1',3478)
   const username=Math.floor(Date.now()/1000+120)+':local-probe-'+randomUUID(),credential=createHmac('sha1',v.CHAT_TURN_SECRET).update(username).digest('base64')
   // Both allocations are on this isolated Coturn container; no shared key in arguments.
   const out=docker([...base,'exec','-T','turn','turnutils_uclient','-t','-y','-c','-m','2','-n','5','-p','3478','-u',username,'-w',credential,'172.29.253.2'],{capture:true,withStderr:true})

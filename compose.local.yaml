@@ -30,10 +30,10 @@ services:
       - --fingerprint
       - --no-udp
       - --no-tls
-      - --no-dtls
+      # Coturn 4.19: DTLS is opt-in; keep it disabled by default.
       - --no-tcp-relay
       - --no-multicast-peers
-      - --no-cli
+      # CLI is off by default in Coturn 4.19.
       - --user-quota=4
       - --total-quota=40
       - --max-bps=1000000

@@ -76,3 +76,8 @@
 - Üretim istemci derlemesi, 67/67 Node testi, V19 kontrol betiği ve 588 varlık doğrulaması başarılı. Yeni Docker testleri ayrı yerel proje adı, loopback adresleri, relay peer sınırları, üretim TLS ve kalıcı volume ayarları, yeni gizli anahtarlar, mevcut ortam dosyasının korunması ve HTTP bind/Host doğrulamasını kapsar.
 - Dört Compose YAML dosyası PyYAML ile ayrıştırıldı; gerçek Docker Compose birleştirme/validasyon ve konteyner çalıştırması değildir. Docker'ın bulunmadığı ortamda başlatıcı anlaşılır hata ile durdu ve ortam dosyası oluşturmadı.
 - Bu çalışma ortamında Docker Engine/Compose, Coturn, PostgreSQL/Redis konteynerleri ve gerçek tarayıcı yok. Konteynerlerin gerçek açılışı, TURN paket testi, HTTPS sertifikası, farklı ağlardan gerçek kamera/mikrofon ve güvenlik kabulü doğrulanmadı. Yerel mod yalnız sentetik test hesabı ve aynı bilgisayar için tasarlanmıştır.
+
+## 2.3.1 — Coturn 4.19.2 uyumluluk düzeltmesi
+- Windows Docker Desktop kullanıcısının gerçek logunda `--no-dtls` seçeneğinin tanınmadığı ve TURN konteynerinin yeniden başlatıldığı görüldü. Yerel ve üretim Compose seçenekleri 4.19 varsayılanlarıyla uyumlu hale getirildi; TLS/peer/kimlik doğrulama sınırlamaları korunuyor.
+- Yerel başlatıcı artık iki ardışık geçerli STUN Binding yanıtını bekler. Sahte TCP sunucusuyla parçalı doğru cevap, yanlış işlem kimliği, eksik cevap, bağlantı kapanması ve zaman aşımı sınandı.
+- İstemci derlemesi, 68/68 Node testi, V19 kontrol betiği ve 588 varlık doğrulaması başarılı. Gerçek Docker/Coturn çalıştırması bu ortamda doğrulanamadı; kullanıcının yeniden başlatma, paket testi ve iki tarayıcı kabul testi gerekiyor.

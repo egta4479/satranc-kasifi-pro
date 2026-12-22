@@ -88,7 +88,7 @@ test('TURN configuration uses a strong generated secret and rejects private IPs/
  assert.equal(conf.CHAT_TURN_SECRET.length,72);assert.notEqual(conf.CHAT_TURN_SECRET,turnConfig('turn.example.org','203.0.113.10','/etc/turn-certs').CHAT_TURN_SECRET)
  for(const ip of ['127.0.0.1','10.1.2.3','192.168.1.1','169.254.169.254','172.16.0.1'])assert.throws(()=>turnConfig('turn.example.org',ip,'/etc/turn-certs'))
  assert.throws(()=>turnConfig('turn.example.org\nBAD=1','203.0.113.10','/etc/turn-certs'))
- const file=readFileSync('compose.turn.yaml','utf8');assert.match(file,/turns:\$\{TURN_HOST/);assert.match(file,/--use-auth-secret/);assert.match(file,/--no-cli/)
+ const file=readFileSync('compose.turn.yaml','utf8');assert.match(file,/turns:\$\{TURN_HOST/);assert.match(file,/--use-auth-secret/);assert.doesNotMatch(file,/--(?:no-)?cli(?:[=\s]|$)/)
 })
 
 test('New media and guest league APIs require an authenticated session; concurrent local readiness',async t=>{

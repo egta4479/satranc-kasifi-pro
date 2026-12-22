@@ -1,8 +1,8 @@
-# Satranç Kaşifi Pro 2.3.0
+# Satranç Kaşifi Pro 2.3.1
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
-## Tek komutla Docker kurulumu (v2.3.0)
+## Tek komutla Docker kurulumu (v2.3.1)
 
 ### Windows, macOS ve Linux: yerel test
 
@@ -21,7 +21,9 @@ npm run docker:local -- logs
 npm run docker:local -- stop
 ```
 
-`check` TCP bağlantısını ve Coturn içindeki iki test istemcisinin paket aktarımını sınamayı dener. Kamera/mikrofon kabul testi ayrıca gerekir. `stop` veritabanı volume'unu silmez. Yerel proje adı ayrıdır: `satranc-kasifi-local`; önceki SQLite veya üretim kayıtları otomatik olarak bu yeni test veritabanına aktarılmaz. Docker'ın güncel ve güvenilir sürümünü kullanın; yerel modda gerçek çocuk verisi kullanmayın.
+`check` geçerli bir STUN Binding yanıtını ve Coturn içindeki iki test istemcisinin paket aktarımını sınamayı dener. Kamera/mikrofon kabul testi ayrıca gerekir. `stop` veritabanı volume'unu silmez. Yerel proje adı ayrıdır: `satranc-kasifi-local`; önceki SQLite veya üretim kayıtları otomatik olarak bu yeni test veritabanına aktarılmaz. Docker'ın güncel ve güvenilir sürümünü kullanın; yerel modda gerçek çocuk verisi kullanmayın.
+
+**2.3.0 güncellemesi:** Coturn 4.19.2 ile uyumsuz `--no-dtls` kaldırıldı. Önceki yerel kurulumdan güncellemek için aynı proje dizininde `git pull` ve `node deploy/docker-start.mjs local` çalıştırın; mevcut ortam dosyası ve veritabanı volume'u korunur. Ardından `node deploy/docker-start.mjs local check` çalıştırın.
 
 ### Linux: internetten erişilebilir üretim kurulumu
 
