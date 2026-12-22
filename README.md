@@ -1,8 +1,8 @@
-# Satranç Kaşifi Pro 2.3.1
+# Satranç Kaşifi Pro 2.3.2
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
-## Tek komutla Docker kurulumu (v2.3.1)
+## Tek komutla Docker kurulumu (v2.3.2)
 
 ### Windows, macOS ve Linux: yerel test
 

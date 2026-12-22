@@ -81,3 +81,8 @@
 - Windows Docker Desktop kullanıcısının gerçek logunda `--no-dtls` seçeneğinin tanınmadığı ve TURN konteynerinin yeniden başlatıldığı görüldü. Yerel ve üretim Compose seçenekleri 4.19 varsayılanlarıyla uyumlu hale getirildi; TLS/peer/kimlik doğrulama sınırlamaları korunuyor.
 - Yerel başlatıcı artık iki ardışık geçerli STUN Binding yanıtını bekler. Sahte TCP sunucusuyla parçalı doğru cevap, yanlış işlem kimliği, eksik cevap, bağlantı kapanması ve zaman aşımı sınandı.
 - İstemci derlemesi, 68/68 Node testi, V19 kontrol betiği ve 588 varlık doğrulaması başarılı. Gerçek Docker/Coturn çalıştırması bu ortamda doğrulanamadı; kullanıcının yeniden başlatma, paket testi ve iki tarayıcı kabul testi gerekiyor.
+
+## 2.3.2 — PostgreSQL aktif maç iletişim düzeltmesi
+- PostgreSQL sürücüsünün BIGINT sütunundaki sıfırı `"0"` olarak döndürmesi, iletişim katmanında aktif maçın bitmiş sayılmasına yol açıyordu. Aktif maç durumu artık SQLite ve PostgreSQL değer biçimlerini açıkça tanır. İzin ve moderasyon kuralları değişmedi.
+- Yeni regresyon testi önce hatayı yeniden üretti; düzeltmeden sonra lobi, mesaj, görüşme isteği/kabul, TURN kimlik bilgisi, kanal iptali, aktif maçta bildirim ve bitmiş maç kısıtlamaları geçti. Gerçek pg int8 dönüştürücüsü ve SQLite test deposu kullanıldı; gerçek PostgreSQL sunucusu testi değildir.
+- İstemci derlemesi, 69/69 Node testi, V19 kontrol betiği ve 588 varlık doğrulaması başarılı. Gerçek Docker ve iki tarayıcı kamera/mikrofon testi kullanıcının bilgisayarında yapılmalıdır.

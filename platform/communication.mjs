@@ -8,6 +8,8 @@ const bools=v=>Object.fromEntries(channels.map(k=>[k,v?.[k]===true]))
 // Only a missing setting defaults to on; explicit false is never overwritten.
 export const defaultChatChannels=v=>Object.fromEntries(channels.map(k=>[k,v?.[k]===undefined||v[k]===true]))
 const parse=v=>v?JSON.parse(v):{}
+// PostgreSQL BIGINT values arrive as strings; SQLite returns numbers. Only zero means active.
+const isOpen=row=>row.closed===0||row.closed==='0'||row.closed===0n
 const TTL=86400000, callTTL=15*60000
 const badText=/(https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|tr|io|me)\b|[\w.+-]+@[\w.-]+|(?:\d[\s().+-]*){7,}|[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069])/iu
 const voiceTypes=['audio/webm','audio/ogg','audio/mp4']
@@ -53,7 +55,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
  }
  async function allowed(row,uid,now){
   const other=row.white===uid?row.black:row.white,p=await profile(uid,now),q=await profile(other,now),sa=await scope(uid,p),sb=await scope(other,q)
-  const basic=!row.closed&&await compatible(uid,other,sa,sb)
+  const basic=isOpen(row)&&await compatible(uid,other,sa,sb)
   if(!basic)return {basic,preset:false,reason:'blocked',media:{audio:false,video:false},...off()}
   const a=await rights(uid,p,now),b=await rights(other,q,now),preset=a.text&&b.text
   // Live calls are available in any compatible match, with two-party consent.
@@ -71,7 +73,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   return {...v,caller:v.caller===uid?'mine':'theirs',expires:Number(c.expires)}
  }
  async function view(row,uid,now){
-  if(row.closed)return {allowed:{basic:false,preset:false,...off()},messages:[],call:null,relay:!!config()}
+  if(!isOpen(row))return {allowed:{basic:false,preset:false,...off()},messages:[],call:null,relay:!!config()}
   const r=await allowed(row,uid,now)
   const msgs=r.basic?(await stmt('SELECT id,sender,kind,stamp,payload FROM chat_messages WHERE game=? AND stamp>? ORDER BY stamp,id').all(row.id,now-TTL)).filter(m=>m.kind==='emoji'?r.preset:r[m.kind]).map(m=>({id:m.id,side:m.sender===uid?'mine':'theirs',kind:m.kind,at:Number(m.stamp),...(m.kind==='voice'?{mime:parse(m.payload).mime}:{text:parse(m.payload).text})})):[]
   return {allowed:r,messages:msgs,call:await callState(row,uid,now,r),relay:!!config()}
@@ -119,7 +121,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
  async function execute(row,uid,a,now){
   const other=row.white===uid?row.black:row.white, r=await allowed(row,uid,now)
   if(a.op==='chatReport'){
-   ensure(!row.closed||now-Number(row.closed)<=TTL,'Bildirim süresi doldu.')
+   ensure(isOpen(row)||now-Number(row.closed)<=TTL,'Bildirim süresi doldu.')
    ensure(reportReasons.includes(a.reason),'Bildirim nedeni seçin.')
    const sa=await scope(uid,await profile(uid,now)),sb=await scope(other,await profile(other,now))
    const schools=[...new Set(sa.regions.filter(x=>sb.regions.some(y=>x.school===y.school)).map(x=>x.school))]
@@ -132,7 +134,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    for(const id of schools)await stmt('INSERT INTO chat_reports VALUES(?,?,?,?,?,?)').run(randomUUID(),id,uid,other,now,JSON.stringify({reporter:p.alias,target:q.alias,reason:a.reason,game:row.id,excerpt:msg?.kind==='text'?parse(msg.payload).text:null}))
    return {ok:true,destination:schools.includes(null)?'platform':'school'}
   }
-  ensure(!row.closed,'Maç sona erdi.')
+  ensure(isOpen(row),'Maç sona erdi.')
   if(a.op==='chatEnd'){const v=await stmt('SELECT data FROM chat_calls WHERE game=?').get(row.id);if(v&&parse(v.data).id===a.call)await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id);return {ok:true}}
   ensure(r.basic,'İletişim izni kapalı.')
   if(a.op==='chatSend'){
