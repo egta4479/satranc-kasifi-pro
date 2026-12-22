@@ -1,7 +1,8 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {MessageCircle,Mic,MicOff,Video,VideoOff,Phone,PhoneOff,Send,Flag,Smile,Square} from 'lucide-react'
+import {MessageCircle,Mic,MicOff,Video,VideoOff,Phone,PhoneOff,Send,Flag,Smile,Square,Bell} from 'lucide-react'
 import {messages} from '../lib/play-rules.mjs'
 import {chatScrollKey,scrollLatest} from './chat-scroll.mjs'
+import {createCallRinger} from './call-ringer.mjs'
 export const channelNames={text:'Yazışma ve emojiler',voice:'Sesli mesaj',audio:'Sesli görüşme',video:'Görüntülü görüşme'}
 const emojis=['👍','👏','🙂','🤝','🎉','♟️','❤️','😮']
 const reasons=['Uygunsuz mesaj','Rahatsız etme','Kişisel bilgi isteme','Uygunsuz ses veya görüntü','Diğer']
@@ -117,11 +118,33 @@ function Call({call,send,gameNow}){
 }
 export function MatchLiveCall({game}){
  const c=game.communication||{allowed:{},messages:[]},r=c.allowed
- const [error,E]=useState('')
- const send=(op,data={})=>req({op,game:game.id,...data})
+ const [error,E]=useState(''),[soundReady,SoundReady]=useState(false)
+ const ringer=useRef(null)
+ const ringing=!game.result&&c.call?.status==='ringing'?c.call:null
+ const ringId=ringing?.id,ringCaller=ringing?.caller,ringExpires=ringing?.expires
+ useEffect(()=>{
+  const sound=createCallRinger({onReady:SoundReady});ringer.current=sound
+  // Browsers can require a gesture before any audible playback.
+  const unlock=()=>{void sound.unlock()}
+  document.addEventListener('pointerdown',unlock,true);document.addEventListener('click',unlock,true);document.addEventListener('keydown',unlock,true)
+  if(navigator.userActivation?.hasBeenActive)unlock()
+  return()=>{document.removeEventListener('pointerdown',unlock,true);document.removeEventListener('click',unlock,true);document.removeEventListener('keydown',unlock,true);sound.dispose();ringer.current=null}
+ },[game.id])
+ useEffect(()=>{
+  const sound=ringer.current
+  if(ringId)sound?.start(ringCaller==='mine'?'outgoing':'incoming',Math.max(0,Number(ringExpires)-game.now))
+  else sound?.stop()
+  return()=>sound?.stop()
+ },[game.id,ringId,ringCaller,ringExpires])
+ const send=async(op,data={})=>{
+  if(op==='chatCall')void ringer.current?.unlock()
+  if(op==='chatAccept'||op==='chatEnd')ringer.current?.stop()
+  return req({op,game:game.id,...data})
+ }
  if(game.result)return null
  return <section className="match-live-panel" aria-label="Canlı görüşme">
   <h2>{c.call?.kind==='video'?<Video/>:<Phone/>}{c.call?c.call.kind==='video'?'Görüntülü görüşme':'Sesli görüşme':'Canlı görüşme'}</h2>
+  {ringing&&!soundReady&&<button className="chat-ring-unlock" onClick={()=>void ringer.current?.unlock()}><Bell/> Zil sesini etkinleştir</button>}
   {c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now}/>:<>
    <div className="chat-call-buttons">
     <button disabled={!r.audio} onClick={()=>{E('');send('chatCall',{kind:'audio'}).catch(e=>E(e.message))}}><Phone/> Sesli görüşme</button>

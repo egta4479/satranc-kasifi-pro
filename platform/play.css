@@ -50,3 +50,5 @@ html[data-board-large=yes] .play-board [data-kasif-piece],html[data-board-large=
 @media(max-width:380px){
  .match-live-panel .chat-call-buttons,.chat-call-controls{grid-template-columns:1fr}
 }
+
+.chat-ring-unlock{width:100%;min-height:44px;justify-content:center;margin-bottom:10px;border:1px solid #d2e3da}

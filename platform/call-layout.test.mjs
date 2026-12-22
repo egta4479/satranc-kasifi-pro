@@ -26,9 +26,9 @@ test('Live call is a separate first panel, with labelled remote and self media a
  assert.match(ready,/Mesaj yaz…/)
  const ringing={id:'call',kind:'video',caller:'theirs',status:'ringing'}
  const ring=render({},ringing)
- assert.match(ring,/Kabul et/);assert.match(ring,/Reddet/);assert.doesNotMatch(ring,/<video/)
+ assert.match(ring,/Kabul et/);assert.match(ring,/Reddet/);assert.doesNotMatch(ring,/<video/);assert.match(ring,/Zil sesini etkinleştir/)
  const accepted=render({},{...ringing,status:'accepted'})
- assert.match(accepted,/class="chat-video " hidden=""/)
+ assert.match(accepted,/class="chat-video " hidden=""/);assert.doesNotMatch(accepted,/Zil sesini etkinleştir/)
  assert.match(accepted,/class="chat-remote"><video[^>]*aria-label="Rakibin görüşme akışı"/)
  assert.match(accepted,/class="chat-self"><video[^>]*muted[^>]*aria-label="Kendi kameram"/)
  assert.ok(accepted.indexOf('class="chat-remote"')<accepted.indexOf('class="chat-self"'))

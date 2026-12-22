@@ -1,8 +1,8 @@
-# Satranç Kaşifi Pro 2.3.3
+# Satranç Kaşifi Pro 2.3.4
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
-## Tek komutla Docker kurulumu (v2.3.3)
+## Tek komutla Docker kurulumu (v2.3.4)
 
 ### Windows, macOS ve Linux: yerel test
 
@@ -83,8 +83,9 @@ Ana sayfadan **Oyun Merkezi / Satranç oyna** veya öğrenci okul panelinden **A
 
 Pilot Oyun Merkezi işlemleri SQLite veya PostgreSQL'de ortak işlemsel kilitle korunur; Redis bağlıysa WebSocket yenilemeleri sunucular arası yayınlanır. PostgreSQL/Redis ortamında kapasite ve gecikme testleri ayrı yapılmalıdır. Özellikle Bullet için gerçek ağ gecikmesi ve mobil tarayıcı testleri gereklidir.
 
-### Maç içinde iletişim (v2.3.3)
+### Maç içinde iletişim (v2.3.4)
 
+- Gelen ve giden görüşme çağrılarında farklı zil/çalma tonları kullanılır. Tarayıcı otomatik sesi engellerse maçta bir kez etkileşim kurun veya “Zil sesini etkinleştir” düğmesine basın. Çağrı sona erdiğinde, izin iptalinde veya 45 saniyelik zaman aşımında ses kesilir.
 - Canlı görüşme paneli tahtanın yanında, sağ sütunun en üstündedir. Rakip ana görüntüde, kendi kameranız etiketli küçük bir önizlemededir. Sohbet ayrı kalır; dar ekranlarda görüşme kartı tahtanın hemen altına gelir.
 
 - Bağımsız çevrimiçi maçlarda serbest yazışma (240 karakter), sesli mesaj (arayüzde 12 saniye, sunucuda 192 KiB ve biçim sınırı), sesli ve görüntülü görüşme tercihleri **varsayılan açıktır**. Yazılı sohbet ve karşılıklı onaylı canlı sesli/görüntülü görüşme, mevcut oyun izinleri kapsamında arkadaşlık şartı olmadan hem dereceli hem derecesiz bağımsız çevrimiçi maçlarda açıktır. Kaydedilen sesli mesaj, karşılıklı kabul edilmiş arkadaşlık ve derecesiz maç şartını korur. Her öğrencinin kendi tercihi, tüm ilgili okul yöneticileri, sınıf öğretmenleri ve varsa bağlı velilerin kaydettiği kısıtlamalar birlikte uygulanır; tek bir kapalı izin yeterlidir. Mevcut kayıtlı kapalı izinler değişmez. Veli henüz bağlanmamışsa okul yönetimi ve öğretmen denetimi uygulanır. Bireysel ve farklı okuldan arkadaşlar da mevcut okul dışı oyun izinleri kapsamında iletişim kurabilir. Dereceli maçlarda yazılı sohbet ve canlı görüşme kullanılabilir; kaydedilen sesli mesaj kapalıdır. Hazır mesaj ve emojiler yazışma izniyle kapatılır. Okul ve veli kapatınca oyun devam edebilir, iletişim durur.

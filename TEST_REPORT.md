@@ -91,3 +91,8 @@
 - Canlı görüşme, sohbetten ayrılarak tahtanın yanındaki ilk karta taşındı. Rakip ana görüntü, etiketli ve aynalanmış yerel video küçük önizleme; mikrofon/kamera/bitiş kontrolleri aynı kartta. Mobil görünümde kart tahtadan sonra gelir. Görüşme izinleri, TURN sinyalleşmesi ve kayıt işlemleri değiştirilmedi.
 - 70/70 Node testi, V19 kontrol betiği, 588 varlık doğrulaması ve istemci derlemesi başarılı. Yeni render testi panel sırasını, mesaj alanının korunmasını, çağrı onayını, medya elemanlarını, sesli görüşme, kapalı izin ve bitmiş maç durumlarını sınadı.
 - Bu ortamda Chromium çalıştırılabilir dosyası eksik; gerçek ekran boyutlarında görsel kabul ve canlı kamera/mikrofon testi yapılmadı.
+
+## 2.3.4 — Canlı çağrı zil / çalma sesi
+- Gelen çağrı ve giden çağrı için özgün, tarayıcıda üretilen iki farklı kısa ses dizisi eklendi. Ses yalnız bekleyen çağrıda tekrarlanır; kabul/ret/iptal, çağrı veya maç kapanışı, bileşen kapanışı ve azami 45 saniyelik zaman aşımı sesi durdurur. Kamera, mikrofon ve sunucu izinleri değiştirilmedi.
+- Tarayıcı otomatik oynatma engelinde kullanıcı etkileşimiyle ses bağlamı açılır; bekleyen çağrıda ayrıca zil etkinleştirme düğmesi görünür.
+- 73/73 Node testi, V19 kontrolü, 588 varlık doğrulaması ve derleme başarılı. Yeni testler sahte ses bağlamı/saat ile farklı tonlar, tekrarlama, zaman aşımı, engellenen otomatik oynatma, geç açma ve durdurma; render testi ses düğmesini sınar. Gerçek tarayıcıda işitilebilir ses ve cihaz kabulü bu ortamda doğrulanamadı.
