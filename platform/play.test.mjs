@@ -72,7 +72,7 @@ test('Independent friend matches, websocket refresh, legal moves, private identi
  const started=await ok(b,'accept',{id:invitation.id});assert.ok(started.game);assert.equal(String((await notice)[0]),'refresh')
  const ga=(await ok(a,'game',{game:started.game})).game
  assert.equal(ga.rated,false);assert.equal(ga.time,null)
- assert.ok(!JSON.stringify(ga).includes(a.id));assert.ok(!JSON.stringify(ga).includes(b.id));assert.ok(!JSON.stringify(ga).includes(a.handle));assert.ok(!JSON.stringify(ga).includes(q.code))
+ assert.ok(!JSON.stringify(ga).includes(a.id));assert.ok(!JSON.stringify(ga).includes(b.id));assert.ok([ga.white.alias,ga.black.alias].includes(a.handle));assert.ok(!('handle' in ga.white));assert.ok(!('username' in ga.white));assert.ok(!JSON.stringify(ga).includes(q.code))
  assert.equal((await play(out,'game',{game:ga.id})).status,400)
  const [white,black]=ga.side==='w'?[a,b]:[b,a]
  assert.equal((await play(black,'move',{game:ga.id,ply:0,from:'e7',to:'e5'})).status,400)
@@ -404,7 +404,7 @@ test('Quick matches without friendship open text and live calls by default; hono
 
 test('Players can explicitly show their own username in matches and restore the private alias, including registration opt-in',async t=>{
  const {account,ok,play}=await setup(t)
- const a=await account('mavi.at'),b=await account('yesil-fil',true),out=await account('other-private')
+ const a=await account('mavi.at',false),b=await account('yesil-fil',true),out=await account('other-private')
  const initial=(await ok(a,'lobby')).me
  assert.match(initial.alias,/^Kaşif /);assert.equal(initial.username,'mavi.at');assert.equal(initial.showUsername,false)
  assert.equal((await ok(b,'lobby')).me.alias,'yesil-fil')
@@ -422,5 +422,22 @@ test('Players can explicitly show their own username in matches and restore the 
  assert.equal((await ok(a,'lobby')).me.showUsername,false)
  assert.equal((await play(out,'playerName',{show:'yes'})).status,400)
  const numeric=await account('05001234567')
+ assert.match((await ok(numeric,'lobby')).me.alias,/^Kaşif /)
  assert.equal((await play(numeric,'playerName',{show:true})).status,400)
+})
+
+test('Default username visibility migrates legacy accounts without changing explicit opt-outs',async t=>{
+ const {account,ok,state}=await setup(t)
+ const a=await account('legacy-player'),b=await account('new-player'),c=await account('hidden-player',false)
+ assert.equal((await ok(b,'lobby')).me.alias,'new-player')
+ assert.match((await ok(c,'lobby')).me.alias,/^Kaşif /)
+ await ok(a,'lobby')
+ const row=await state.stmt('SELECT data FROM play_profiles WHERE account=?').get(a.id)
+ const data=JSON.parse(row.data);delete data.showUsername;delete data.privateAlias
+ await state.stmt('UPDATE play_profiles SET alias=?,data=? WHERE account=?').run('Kaşif OLDTEST',JSON.stringify(data),a.id)
+ const migrated=(await ok(a,'lobby')).me
+ assert.equal(migrated.alias,'legacy-player');assert.equal(migrated.showUsername,true)
+ await ok(a,'playerName',{show:false})
+ assert.equal((await ok(a,'lobby')).me.alias,'Kaşif OLDTEST')
+ assert.equal((await ok(a,'lobby')).me.showUsername,false)
 })

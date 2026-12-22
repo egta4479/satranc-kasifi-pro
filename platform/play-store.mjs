@@ -12,6 +12,7 @@ const json=x=>JSON.parse(x.data)
 const keyPair=(a,b)=>[a,b].sort()
 const clamp=n=>Math.max(0,Math.round(n))
 const onlineMs=30000
+const safeUsername=name=>typeof name==='string'&&/^[a-z0-9._-]{4,32}$/.test(name)&&!/(?:\d[._-]*){7,}|(?:www\.|\.(?:com|net|org|tr|io|me)$)/i.test(name)
 export async function createPlay(db){
  const {stmt,tx,postgres}=db,lock=postgres?' FOR UPDATE':''
  await db.exec(`
@@ -39,6 +40,17 @@ export async function createPlay(db){
   if(!p){
    await stmt('INSERT INTO play_profiles VALUES(?,?,?,?,?,?) ON CONFLICT(account) DO NOTHING').run(uid,randomUUID(),randomBytes(16).toString('hex'),'Kaşif '+randomBytes(4).toString('hex').toUpperCase(),now,JSON.stringify({enabled:true,cross:false,rating:initial()}))
    p=await stmt('SELECT * FROM play_profiles WHERE account=?').get(uid)
+  }
+  // Default-on for student accounts without a saved visibility decision.
+  // Reuse the existing random alias if the name is unsafe or the account is not a player.
+  const data=json(p)
+  if(data.showUsername===undefined){
+   const username=(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle
+   data.privateAlias=p.alias
+   data.showUsername=(await access(db,uid)).mode==='student'&&safeUsername(username)
+   if(data.showUsername)p.alias=username
+   p.data=JSON.stringify(data)
+   await stmt('UPDATE play_profiles SET alias=?,data=? WHERE account=?').run(p.alias,p.data,uid)
   }
   if(touch&&now-Number(p.seen)>4000){await stmt('UPDATE play_profiles SET seen=? WHERE account=?').run(now,uid);p.seen=now}
   return p
@@ -184,13 +196,13 @@ export async function createPlay(db){
   const scopeMe=await scope(uid,p)
   if(kind==='global')ensure(scopeMe.cross,'Genel sıralama için karşılıklı okul dışı oyun izni gerekir.')
   const results=[]
-  // Pilot: bounded authenticated leaderboard; never expose login names or student records.
+  // Pilot: bounded authenticated leaderboard; show only the selected player alias, never private student records.
   for(const q of await stmt('SELECT * FROM play_profiles ORDER BY seen DESC LIMIT 1000').all()){
    if(!json(q).rating.games||await blocked(uid,q.account))continue
    const sc=await scope(q.account,q)
    if(!sc.enabled)continue
    const match=kind==='global'?sc.cross:scopeMe.regions.some(a=>sc.regions.some(b=>a.school===b.school&&(kind==='school'||a.group===b.group)))
-   if(match)results.push({...publicProfile(q,now),self:q.account===uid})
+   if(match)results.push({...publicProfile(await profile(q.account,now),now),self:q.account===uid})
   }
   return results.sort((a,b)=>b.rating-a.rating||b.games-a.games).slice(0,50)
  }
@@ -218,7 +230,7 @@ export async function createPlay(db){
      const username=(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle
      // Only the authenticated player can authorize their own login name as the public alias.
      // Keep the old alias for reversible opt-out; never expose account IDs or friend codes.
-     if(a.show)ensure(typeof username==='string'&&/^[a-z0-9._-]{4,32}$/.test(username)&&!/(?:\d[._-]*){7,}|(?:www\.|\.(?:com|net|org|tr|io|me)$)/i.test(username),'Bu kullanıcı adı kişisel bilgi içerebilir; gizli kalmalıdır.')
+     if(a.show)ensure(safeUsername(username),'Bu kullanıcı adı kişisel bilgi içerebilir; gizli kalmalıdır.')
      if(!data.showUsername)data.privateAlias=p.alias
      data.showUsername=a.show
      const alias=a.show?username:(data.privateAlias||'Kaşif '+randomBytes(4).toString('hex').toUpperCase())

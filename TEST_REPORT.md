@@ -101,3 +101,8 @@
 - Maç Merkezi ve Güvenlik ekranında oyuncu kendi giriş adını görünür ad olarak açıkça seçebilir; yeni öğrenci kaydında da isteğe bağlı seçim var. Önceden gizli tutulan giriş adları otomatik yayımlanmadı. Eski takma ad geri alınabilir ve kişisel bilgiye benzeyen telefon/domain biçimleri reddedilir.
 - Sunucu yalnız oturum sahibinin kendi adını kabul eder; rakip hesap ID'si, özel arkadaş kodu ve diğer profil verileri yayımlanmaz. Mevcut maç, arkadaşlık, puan ve kayıtlar korunur.
 - 74/74 Node testi, V19 kontrolü, istemci derlemesi, 588 varlık doğrulaması başarılı. Yeni HTTP testi kayıt onayı, mevcut hesap onayı/iptali, aktif maçta ad değişikliği, başka hesabı taklit etme girişimi ve telefon biçimli ad reddini sınar. Gerçek tarayıcı görsel kabulü yapılmadı.
+
+## 2.3.6 — Varsayılan görünen kullanıcı adı
+- Uygun öğrenci kullanıcı adları yeni hesaplarda ve açık görünürlük tercihi bulunmayan eski profillerde varsayılan görünür. Açıkça kaydedilmiş gizleme tercihi, eski takma ad, hesap ID'si, puanlar ve maçlar korunur. Telefon/domain biçimi denetimi ve rol kontrolü uygulanır; kullanıcı adının gerçek kişiye ait olup olmadığı otomatik olarak saptanamaz.
+- Yeni kayıt formunda görünürlük kutusu işaretli başlar; kaldırılırsa gizleme tercihi kayıt sırasında saklanır. Sıralama dahil profil okumasında eski tercih eksikse güvenli varsayılan uygulanır.
+- 75/75 Node testi, V19 kontrolü, 588 varlık doğrulaması ve istemci derlemesi başarılı. Yeni test eski profil geçişini, yeni kayıt varsayılanını ve açık gizleme tercihinin korunmasını sınadı. Gerçek tarayıcı görsel kabulü yapılmadı.
