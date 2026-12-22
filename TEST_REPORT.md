@@ -71,3 +71,8 @@
 - Üretim derlemesi, 64/64 Node testi, V19 kontrol betiği ve 588 varlık doğrulaması başarılı.
 - Karşılıklı arkadaşlığı olmayan iki bireysel hesabın dereceli ve derecesiz hızlı maçında TURN yokken düğmeler için kanal izninin açık fakat medya yeteneğinin kapalı olması; sentetik TURN yapılandırmasıyla sesli ve görüntülü çağrı isteği, ret, 30 saniye yeniden arama sınırı, üçüncü kişi reddi, karşılıklı kabul, relay-only kimlik bilgisi ve aktif görüşme iptali sınandı. Veli, öğretmen, okul ve oyuncu kanal engelleri ayrıca sınandı.
 - Sesli mesaj kaydı için mevcut arkadaşlık/derecesiz maç şartı korunur. Gerçek kamera/mikrofon, TURN sunucusu, gerçek tarayıcı görsel kabulü ve çocuk güvenliği saha denetimi doğrulanmadı.
+
+## 2.3.0 — Tek komutlu Docker kurulumu
+- Üretim istemci derlemesi, 67/67 Node testi, V19 kontrol betiği ve 588 varlık doğrulaması başarılı. Yeni Docker testleri ayrı yerel proje adı, loopback adresleri, relay peer sınırları, üretim TLS ve kalıcı volume ayarları, yeni gizli anahtarlar, mevcut ortam dosyasının korunması ve HTTP bind/Host doğrulamasını kapsar.
+- Dört Compose YAML dosyası PyYAML ile ayrıştırıldı; gerçek Docker Compose birleştirme/validasyon ve konteyner çalıştırması değildir. Docker'ın bulunmadığı ortamda başlatıcı anlaşılır hata ile durdu ve ortam dosyası oluşturmadı.
+- Bu çalışma ortamında Docker Engine/Compose, Coturn, PostgreSQL/Redis konteynerleri ve gerçek tarayıcı yok. Konteynerlerin gerçek açılışı, TURN paket testi, HTTPS sertifikası, farklı ağlardan gerçek kamera/mikrofon ve güvenlik kabulü doğrulanmadı. Yerel mod yalnız sentetik test hesabı ve aynı bilgisayar için tasarlanmıştır.

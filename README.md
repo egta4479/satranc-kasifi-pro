@@ -1,6 +1,41 @@
-# Satranç Kaşifi Pro 2.2.3
+# Satranç Kaşifi Pro 2.3.0
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
+
+## Tek komutla Docker kurulumu (v2.3.0)
+
+### Windows, macOS ve Linux: yerel test
+
+Docker Desktop (Linux container modu) veya Linux Docker Engine 28+ ile güncel Compose v2 ve Node.js 24 gerekir. Docker çalışır durumdayken kaynak kodun kök klasöründe:
+
+```sh
+npm run docker:local
+```
+
+Bu komut Node bağımlılıklarını ana bilgisayara kurmadan Docker içinde uygulamayı derler; PostgreSQL, Redis, uygulama ve Coturn'i başlatır. İlk çalıştırmada benzersiz anahtarlarla `.env.local-docker` oluşturulur; sonraki başlatmalarda dosya ve veritabanı korunur. İlk derleme için internet erişimi gerekir. Tarayıcıda **http://127.0.0.1:8787** açılır. Başka bir tarayıcı profili veya gizli pencereyle ikinci deneme hesabı açılabilir. Bu paket yalnız aynı bilgisayardaki iki tarayıcı içindir; telefonlar veya uzak bilgisayarlar bağlantı kuramaz. TURN TCP 3478 ve uygulama 8787 yalnız loopback'e yayınlanır. Yerel relay ağında yalnız Coturn'in kendi IPv4 adresine yönelik peer aktarımı izinlidir; test modu genel internete açılmamalıdır. 172.29.253.0/28 ağınızla çakışıyorsa önce yerel Docker ağ ayarını düzenleyin.
+
+```sh
+npm run docker:local -- status
+npm run docker:local -- check
+npm run docker:local -- logs
+npm run docker:local -- stop
+```
+
+`check` TCP bağlantısını ve Coturn içindeki iki test istemcisinin paket aktarımını sınamayı dener. Kamera/mikrofon kabul testi ayrıca gerekir. `stop` veritabanı volume'unu silmez. Yerel proje adı ayrıdır: `satranc-kasifi-local`; önceki SQLite veya üretim kayıtları otomatik olarak bu yeni test veritabanına aktarılmaz. Docker'ın güncel ve güvenilir sürümünü kullanın; yerel modda gerçek çocuk verisi kullanmayın.
+
+### Linux: internetten erişilebilir üretim kurulumu
+
+Üretimde ayrı genel IPv4/DNS ve geçerli TURN TLS sertifikası, sunucuda uygun güvenlik duvarı, uygulama alan adı için 80/443 erişimi gerekir. Aşağıdaki değerleri **kendi gerçek bilgilerinizle** değiştirin:
+
+```sh
+npm run docker:prod -- https://satranc.example.org turn.example.org GENEL_IPV4 /etc/turn-certs
+```
+
+Komut mevcut olmayan ortam dosyalarını oluşturur, var olan dosyaları değiştirmez; Caddy, PostgreSQL, Redis, Pro ve Coturn'i başlatır. Caddy site için otomatik HTTPS alır; TURN'ün `fullchain.pem` ve `privkey.pem` dosyalarını ve yenilemesini sistem yöneticisi hazırlar. Mevcut üretim Docker projesinin aynı klasör/proje adı ile devam etmesi veritabanı volume'unun korunması için önemlidir. Zaten harici ters proxy kullanıyorsanız 80/443 çakışacağından bu yeni Caddy seçeneği yerine önceki compose kurulumunu kullanın.
+
+Yeniden başlatmak: `npm run docker:prod` (mevcut dosyalarla).
+Durum: `npm run docker:prod -- status`. Medya testi: `npm run docker:prod -- check` (güvenilir Linux makinede coturn-utils kurulu olmalı). Kapatmak: `npm run docker:prod -- stop` (volume silinmez).
+TURN güvenlik duvarı ve dağıtım ayrıntıları aşağıdaki üretim bölümündedir. Bu paket üretim kabulü, güvenlik ve gerçek medya testlerinin yerine geçmez.
 
 ## 1. Hızlı yerel kurulum (Windows, Linux, macOS)
 

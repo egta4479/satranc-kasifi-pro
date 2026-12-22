@@ -45,3 +45,7 @@ Okul yönetiminden 30/365 gün ve kontenjanla talep; platform operatörü yalnı
 
 ### 2.2.3 ek kabul adımları
 - Hızlı eşleşen iki arkadaş olmayan hesapla hem dereceli hem derecesiz maçlarda dört izin ayrı ayrı denetlenir. Sesli/görüntülü çağrı için iki tarafın açık katılımı; ret, yeniden istek hız sınırı, izin iptali, gerçek TURN ve cihaz izinleri sınanır. Sesli mesaj kaydı aynı önceki şartlara tabidir.
+
+### 2.3.0 Docker kabul adımları
+- Windows/macOS/Linux'ta Docker Engine 28+ ile `npm run docker:local`; iki farklı tarayıcı profiliyle 127.0.0.1:8787 üzerinden test hesabı aç. `npm run docker:local -- check`, görüşme kabul/ret, iki yönlü gerçek görüntü/ses, izin iptali, durdur ve tekrar başlat (kayıtlar korunmalı). Yerel bağlantının uzaktan erişilemediğini ve sadece kendi relay adresine izin verildiğini doğrula.
+- Linux üretim sunucusunda gerçek DNS, genel IPv4, güvenlik duvarı ve TURN sertifikasıyla `npm run docker:prod -- HTTPS_ORIGIN TURN_HOST TURN_PUBLIC_IP TURN_CERT_DIR`; Caddy HTTPS, WebSocket, PostgreSQL/Redis sağlık, `npm run docker:prod -- check`, farklı ağlar, yedek ve geri yükleme, sertifika yenileme ve TURN kötüye kullanım denetimlerini tamamla. Mevcut dış proxy veya farklı proje adı varsa otomatik geçiş yapma.

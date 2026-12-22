@@ -1,0 +1,52 @@
+# Local-only demo. Use with compose.yaml and the dedicated local project.
+# Only this computer's browsers can connect; never publish these ports publicly.
+services:
+  app:
+    environment:
+      LOCAL_DOCKER_TEST: "1"
+      CHAT_TURN_URLS: turn:127.0.0.1:3478?transport=tcp
+      CHAT_TURN_SECRET: ${CHAT_TURN_SECRET:?CHAT_TURN_SECRET gerekli}
+    depends_on:
+      turn:
+        condition: service_started
+  turn:
+    image: coturn/coturn:4.19.2-r0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3478:3478/tcp"
+    networks:
+      local-media:
+        ipv4_address: 172.29.253.2
+    command:
+      - -n
+      - --listening-ip=172.29.253.2
+      - --relay-ip=172.29.253.2
+      - --realm=kasif-local
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49259
+      - --use-auth-secret
+      - --static-auth-secret=${CHAT_TURN_SECRET:?CHAT_TURN_SECRET gerekli}
+      - --fingerprint
+      - --no-udp
+      - --no-tls
+      - --no-dtls
+      - --no-tcp-relay
+      - --no-multicast-peers
+      - --no-cli
+      - --user-quota=4
+      - --total-quota=40
+      - --max-bps=1000000
+      - --max-allocate-lifetime=600
+      # Both browser allocations are on this same isolated relay. Permit only its own IPv4.
+      - --denied-peer-ip=0.0.0.0-255.255.255.255
+      - --allowed-peer-ip=172.29.253.2
+      - --denied-peer-ip=::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --log-file=stdout
+networks:
+  local-media:
+    driver: bridge
+    enable_ipv6: false
+    ipam:
+      config:
+        - subnet: 172.29.253.0/28

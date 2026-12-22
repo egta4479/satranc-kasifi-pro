@@ -31,7 +31,12 @@ const types = {
   '.txt': 'text/plain',
   '.webmanifest': 'application/manifest+json',
 }
-export async function launch({ redisUrl, file = ':memory:', port = 0, host = '127.0.0.1', origin } = {}) {
+export function validateBind(host,port,origin,localTest=false){
+  if(localTest){
+    if(host!=='0.0.0.0'||port!==8787||origin!=='http://127.0.0.1:8787')throw Error('Yerel Docker testi yalnız http://127.0.0.1:8787 için kullanılabilir.')
+  }else if(host!=='127.0.0.1'&&!origin?.startsWith('https://'))throw Error('Dış erişim için HTTPS ORIGIN zorunludur.')
+}
+export async function launch({ redisUrl, file = ':memory:', port = 0, host = '127.0.0.1', origin, localTest=false } = {}) {
   const state = await store(file),
     { stmt, command, tick, authorized } = state
   const progress = await createProgress(state.db)
@@ -153,6 +158,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
       res.end(JSON.stringify(data))
     }
     try {
+      if(localTest&&req.headers.host!=='127.0.0.1:8787')return reply({error:'Yerel test yalnız bu bilgisayarda kullanılabilir.'},403)
       const url = new URL(req.url, 'http://localhost'),
         path = url.pathname
       if(req.method==='GET'&&path==='/health/live')return reply({status:'ok'})
@@ -405,6 +411,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
     }
   })
   server.on('upgrade', async (req, socket, head) => {
+    if(localTest&&req.headers.host!=='127.0.0.1:8787'){socket.destroy();return}
     try {
       const token = session(req),
         uid = await user(token),
@@ -490,12 +497,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const host = process.env.HOST || '127.0.0.1',
     port = Number(process.env.PORT || 8787),
     origin = process.env.ORIGIN
-  if (host !== '127.0.0.1' && !origin?.startsWith('https://'))
-    throw Error('Dış erişim için HTTPS ORIGIN zorunludur.')
+  const localTest=process.env.LOCAL_DOCKER_TEST==='1'
+  validateBind(host,port,origin,localTest)
   await launch({
     host,
     port,
     origin,
+    localTest,
     redisUrl: process.env.REDIS_URL,
     file: process.env.DATABASE_URL || 'school-data/kasif.sqlite',
   })

@@ -1,6 +1,6 @@
 {
   "name": "satranc-kasifi-pro",
-  "version": "2.2.3",
+  "version": "2.3.0",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -22,6 +22,8 @@
     "pretest:v19": "npm run assets:restore",
     "prestart": "npm run assets:restore",
     "backup:sqlite": "node platform/backup.mjs",
+    "docker:local": "node deploy/docker-start.mjs local",
+    "docker:prod": "node deploy/docker-start.mjs prod",
     "config:turn": "node deploy/turn-config.mjs",
     "test:load": "node platform/load22.mjs",
     "test:media": "node --env-file=.env.turn deploy/media-check.mjs",
