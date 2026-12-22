@@ -1,0 +1,6 @@
+{$ORIGIN} {
+    reverse_proxy app:8787
+}
+{$CLASS_SFU_HOST} {
+    reverse_proxy livekit:7880
+}

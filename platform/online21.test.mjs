@@ -101,3 +101,41 @@ test('New media and guest league APIs require an authenticated session; concurre
  const rs=await Promise.all(Array.from({length:20},()=>fetch(base+'/health/ready')))
  assert.ok(rs.every(r=>r.status===200))
 })
+test('Central classroom permits more than six consented students; revocation removes remote participant and stop deletes room',async t=>{
+ const db=await store(':memory:');t.after(()=>db.db.close())
+ const {createClassSfu}=await import('./class-sfu.mjs'),remote=new Map(),removed=[]
+ const sfu=createClassSfu({CLASS_SFU_URL:'wss://sfu.example.test',CLASS_SFU_API:'http://livekit:7880',CLASS_SFU_KEY:'fixture',CLASS_SFU_SECRET:'x'.repeat(48)},{
+  createRoom:async v=>{assert.equal(v.maxParticipants,101);remote.set(v.name,new Set())},
+  listParticipants:async name=>[...(remote.get(name)||[])].map(identity=>({identity})),
+  removeParticipant:async(name,id)=>{remote.get(name)?.delete(id);removed.push(id)},
+  deleteRoom:async name=>remote.delete(name)
+ })
+ const children=Array.from({length:8},(_,i)=>'sfu-kid-'+i),parents=children.map(x=>x+'-parent')
+ const s=await school(db,'sfu-teacher',children,parents)
+ const media=await createClassMedia(db.db,sfu),now=Date.now(),base={school:s.s.id,group:'2A'}
+ const call=(uid,op,extra={})=>media.command(uid,{...base,op,...extra},now)
+ await s.act('classroom',{group:'2A',task:'film-0',step:0})
+ await call('sfu-teacher','setPolicy',{enabled:true})
+ const start=await call('sfu-teacher','start',{kind:'video'}),room=start.id
+ assert.equal(start.transport,'sfu')
+ const claims=x=>JSON.parse(Buffer.from(x.token.split('.')[1],'base64url'))
+ const teacher=claims(await call('sfu-teacher','sfuToken',{room}))
+ assert.equal(teacher.video.canPublish,true);assert.equal(teacher.video.canSubscribe,false);assert.equal(teacher.video.canPublishData,false)
+ const ids=[]
+ for(let i=0;i<8;i++){
+  await call(parents[i],'setPolicy',{enabled:true})
+  const {id}=await call(children[i],'join',{room});ids.push(id)
+  const student=claims(await call(children[i],'sfuToken',{room,viewer:id}))
+  assert.equal(student.video.canPublish,false);assert.equal(student.video.canSubscribe,true);assert.equal(student.video.canPublishData,false)
+  assert.equal(student.video.room,'class-'+room)
+  remote.get('class-'+room).add(id)
+ }
+ await assert.rejects(call(children[0],'sfuToken',{room,viewer:ids[1]}))
+ await assert.rejects(call(children[0],'rtc',{room,viewer:ids[0]}))
+ assert.equal((await call('sfu-teacher','status')).room.viewers.length,8)
+ await call(parents[0],'setPolicy',{enabled:false})
+ await media.sweep(now)
+ assert.ok(removed.includes(ids[0]))
+ await assert.rejects(call(children[0],'sfuToken',{room,viewer:ids[0]}))
+ await call('sfu-teacher','stop',{room});await media.sweep(now);assert.equal(remote.size,0)
+})

@@ -43,6 +43,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   await state.db.exec('CREATE TABLE IF NOT EXISTS piece_preferences(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, theme TEXT NOT NULL)')
   const play = await createPlay(state.db)
   const classMedia=await createClassMedia(state.db)
+  const sfuConnect=process.env.CLASS_SFU_URL? ' '+new URL(process.env.CLASS_SFU_URL).origin.replace(/^wss:/,'https:'):''
   const quality=await createQuality(state.db)
   const academy = resolve('academy-v19')
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32768, perMessageDeflate: false })
@@ -151,7 +152,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' ws: wss:",
+      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' ws: wss:"+sfuConnect,
     )
     function reply(data, status = 200) {
       res.writeHead(status, { 'Content-Type': 'application/json' })

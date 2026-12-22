@@ -2,6 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {MessageCircle,Mic,MicOff,Video,VideoOff,Phone,PhoneOff,Send,Flag,Smile,Square,Bell} from 'lucide-react'
 import {messages} from '../lib/play-rules.mjs'
 import {chatScrollKey,scrollLatest} from './chat-scroll.mjs'
+import {summarizeMedia} from './media-diagnostics.mjs'
 import {createCallRinger} from './call-ringer.mjs'
 export const channelNames={text:'Yazışma ve emojiler',voice:'Sesli mesaj',audio:'Sesli görüşme',video:'Görüntülü görüşme'}
 const emojis=['👍','👏','🙂','🤝','🎉','♟️','❤️','😮']
@@ -56,6 +57,8 @@ function Recorder({send}){
 function Call({call,send,gameNow}){
  const ref=useRef({}),local=useRef(null),remote=useRef(null),alive=useRef(true)
  const [status,S]=useState('idle'),[error,E]=useState(''),[mic,M]=useState(true),[camera,C]=useState(true)
+ const [diagnostic,J]=useState(null)
+ useEffect(()=>{if(status!=='connected'){J(null);return}let active=true;async function read(){try{const pc=ref.current.pc;if(pc){const stats=summarizeMedia(await pc.getStats());if(active)J(stats)}}catch{}}read();const timer=setInterval(read,2000);return()=>{active=false;clearInterval(timer)}},[status])
  const fresh=useRef(Date.now()),now=useRef(gameNow);if(now.current!==gameNow){now.current=gameNow;fresh.current=Date.now()}
  function close(){const x=ref.current;x.cancel=true;x.pc?.close();stopStream(x.stream);if(local.current)local.current.srcObject=null;if(remote.current)remote.current.srcObject=null;ref.current={};if(alive.current)S('idle')}
  useEffect(()=>{alive.current=true;const t=setInterval(()=>{if(Date.now()-fresh.current>10000&&(ref.current.pc||ref.current.stream)){close();E('İzin denetimi bağlantısı kesildi. Görüşme durduruldu.');send('chatEnd',{call:call.id}).catch(()=>{})}},1000);return()=>{alive.current=false;clearInterval(t);const wasOpen=!!ref.current.pc||!!ref.current.stream;close();if(wasOpen)send('chatEnd',{call:call.id}).catch(()=>{})}},[])
@@ -78,7 +81,7 @@ function Call({call,send,gameNow}){
     await pc.setLocalDescription(await pc.createOffer());await gather(pc);if(x.cancel)return
     await send('chatSDP',{call:call.id,type:'offer',sdp:pc.localDescription.sdp})
    }
-   if(!x.cancel)S('waiting')
+   if(!x.cancel)S(pc.connectionState==='connected'?'connected':'waiting')
   }catch(e){if(!x.cancel&&alive.current){close();E(e.message);send('chatEnd',{call:call.id}).catch(()=>{})}}
  }
  useEffect(()=>{
@@ -111,6 +114,7 @@ function Call({call,send,gameNow}){
      {call.kind==='video'&&<button aria-pressed={!camera} onClick={()=>toggle('video',camera,C)}>{camera?<Video/>:<VideoOff/>}{camera?'Kamerayı kapat':'Kamerayı aç'}</button>}
     </div>
    </>}
+   {diagnostic&&<details><summary>Bağlantı tanılama</summary><p>Aktarım: {diagnostic.route} · {diagnostic.protocol} · Gecikme: {diagnostic.rttMs??'—'} ms</p><p>Alınan ses: {diagnostic.audioBytes} bayt · görüntü: {diagnostic.videoBytes} bayt · kayıp paket: {diagnostic.packetsLost}</p><button onClick={()=>navigator.clipboard?.writeText(JSON.stringify(diagnostic)).catch(()=>{})}>Tanılama verisini kopyala</button></details>}
    <button className="chat-danger chat-end" onClick={end}><PhoneOff/> Görüşmeyi bitir</button>
   </>}
   {error&&<p role="alert">{error}</p>}

@@ -1,0 +1,49 @@
+name: Android signed bundle
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "Artan Play Store versionCode"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    environment: android-release
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+      - name: Build signed AAB
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SCHOOL_ORIGIN: ${{ vars.SCHOOL_ORIGIN }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -eu
+          test -n "$KEY_B64"
+          umask 077
+          export ANDROID_KEYSTORE="$RUNNER_TEMP/kasif-upload.jks"
+          trap 'rm -f "$ANDROID_KEYSTORE"' EXIT
+          printf '%s' "$KEY_B64" | base64 --decode > "$ANDROID_KEYSTORE"
+          node release-android.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-android-aab
+          path: mobile/release/*.aab

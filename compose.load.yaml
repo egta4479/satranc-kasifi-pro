@@ -1,0 +1,27 @@
+# Exclusive disposable load project. No host ports, no production credentials or volumes.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: kasif_load
+      POSTGRES_USER: load
+      POSTGRES_PASSWORD: synthetic_only
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U load -d kasif_load"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  runner:
+    build: .
+    environment:
+      TEST_DB: postgres://load:synthetic_only@db:5432/kasif_load
+      TEST_REDIS: redis://redis:6379
+      KASIF_LOAD_ISOLATED: "1"
+    command: ["node","platform/load22.mjs","${LOAD_USERS:-240}","--cluster"]

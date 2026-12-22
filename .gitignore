@@ -56,3 +56,11 @@ yarn-error.log*
 /academy-v19/vendor/stockfish/*.wasm
 /academy-v19/icon192.png
 /academy-v19/icon512.png
+
+/mobile/node_modules/
+/mobile/android/
+/mobile/ios/
+/mobile/capacitor.config.json
+/mobile/release/
+*.jks
+*.keystore

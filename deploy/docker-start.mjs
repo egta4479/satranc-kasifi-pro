@@ -36,7 +36,7 @@ function validateApp(v,origin,local=false){
 export function composeArgs(mode){
  return mode==='local'?['compose','-p','satranc-kasifi-local','--env-file','.env.local-docker','-f','compose.yaml','-f','compose.local.yaml']:['compose','--env-file','.env','--env-file','.env.turn','-f','compose.yaml','-f','compose.turn.yaml','-f','compose.proxy.yaml']
 }
-const configKeys=['ORIGIN','DB_PASSWORD','REDIS_PASSWORD','LICENSE_KEY','REQUIRE_LICENSE','PRO_ADMIN_ACCOUNT_ID','COMMUNICATION_PAUSED','CHAT_TURN_SECRET','TURN_HOST','TURN_PUBLIC_IP','TURN_CERT_DIR','LOCAL_DOCKER_TEST','COMPOSE_FILE','COMPOSE_PROJECT_NAME','COMPOSE_PROFILES','COMPOSE_ENV_FILES']
+const configKeys=['ORIGIN','DB_PASSWORD','REDIS_PASSWORD','LICENSE_KEY','REQUIRE_LICENSE','PRO_ADMIN_ACCOUNT_ID','COMMUNICATION_PAUSED','CHAT_TURN_SECRET','TURN_HOST','TURN_PUBLIC_IP','TURN_CERT_DIR','LOCAL_DOCKER_TEST','COMPOSE_FILE','COMPOSE_PROJECT_NAME','COMPOSE_PROFILES','COMPOSE_ENV_FILES','CLASS_SFU_HOST','CLASS_SFU_KEY','CLASS_SFU_SECRET','CLASS_SFU_URL','CLASS_SFU_API']
 export function cleanEnv(env){
  const out={...env};for(const k of configKeys)delete out[k];return out
 }
@@ -84,6 +84,7 @@ async function main([mode,...args]){
  const engine=docker(['version','--format','{{.Server.Version}}'],{capture:true}).trim()
  if(!/^\d+\./.test(engine)||Number(engine.split('.')[0])<28)throw Error('Loopback port yalıtımı için Docker Engine 28 veya üstü gerekli.')
  const base=composeArgs(mode)
+ if(mode==='prod'&&existsSync(resolve(root,'.env.sfu')))base.push('--env-file','.env.sfu','-f','compose.sfu.yaml')
  let v
  if(mode==='local'){
   v=readOrCreate(resolve(root,'.env.local-docker'),action==='start'?newEnv(localOrigin,true):null,x=>validateApp(x,localOrigin,true))
@@ -106,7 +107,7 @@ async function main([mode,...args]){
  }
  if(action==='stop'){docker([...base,'down']);return}
  if(action==='status'){docker([...base,'ps']);return}
- if(action==='logs'){docker([...base,'logs','--tail','500','app','turn']);return}
+ if(action==='logs'){docker([...base,'logs','--tail','500','app','turn',...(base.includes('compose.sfu.yaml')?['livekit']:[])]);return}
  if(action==='start'){
   docker([...base,'config','--quiet'])
   docker([...base,'up','--build','-d','--wait','--wait-timeout','180'])

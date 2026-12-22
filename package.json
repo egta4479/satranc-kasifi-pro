@@ -1,6 +1,6 @@
 {
   "name": "satranc-kasifi-pro",
-  "version": "2.3.6",
+  "version": "2.4.0",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -27,10 +27,14 @@
     "config:turn": "node deploy/turn-config.mjs",
     "test:load": "node platform/load22.mjs",
     "test:media": "node --env-file=.env.turn deploy/media-check.mjs",
-    "test:content": "node scripts/content-check22.mjs"
+    "test:content": "node scripts/content-check22.mjs",
+    "config:sfu": "node deploy/sfu-config.mjs",
+    "test:load:docker": "node deploy/load-docker.mjs"
   },
   "dependencies": {
     "ioredis": "5.6.1",
+    "livekit-client": "2.26.3",
+    "livekit-server-sdk": "2.21.0",
     "lucide-react": "^1.31.0",
     "pg": "8.16.3",
     "react": "19.2.6",

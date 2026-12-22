@@ -1,0 +1,27 @@
+# Optional production classroom SFU. Use together with base, TURN and proxy files.
+services:
+  app:
+    environment:
+      CLASS_SFU_URL: wss://${CLASS_SFU_HOST:?CLASS_SFU_HOST gerekli}
+      CLASS_SFU_API: http://livekit:7880
+      CLASS_SFU_KEY: ${CLASS_SFU_KEY:?CLASS_SFU_KEY gerekli}
+      CLASS_SFU_SECRET: ${CLASS_SFU_SECRET:?CLASS_SFU_SECRET gerekli}
+  livekit:
+    image: livekit/livekit-server:v1.9.12
+    restart: unless-stopped
+    command: ["--config","/etc/livekit.yaml"]
+    environment:
+      LIVEKIT_KEYS: "${CLASS_SFU_KEY}: ${CLASS_SFU_SECRET}"
+    volumes:
+      - ./deploy/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+  proxy:
+    environment:
+      CLASS_SFU_HOST: ${CLASS_SFU_HOST}
+    volumes:
+      - ./deploy/Caddyfile.sfu:/etc/caddy/Caddyfile:ro
+    depends_on:
+      livekit:
+        condition: service_started

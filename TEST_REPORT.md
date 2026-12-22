@@ -106,3 +106,10 @@
 - Uygun öğrenci kullanıcı adları yeni hesaplarda ve açık görünürlük tercihi bulunmayan eski profillerde varsayılan görünür. Açıkça kaydedilmiş gizleme tercihi, eski takma ad, hesap ID'si, puanlar ve maçlar korunur. Telefon/domain biçimi denetimi ve rol kontrolü uygulanır; kullanıcı adının gerçek kişiye ait olup olmadığı otomatik olarak saptanamaz.
 - Yeni kayıt formunda görünürlük kutusu işaretli başlar; kaldırılırsa gizleme tercihi kayıt sırasında saklanır. Sıralama dahil profil okumasında eski tercih eksikse güvenli varsayılan uygulanır.
 - 75/75 Node testi, V19 kontrolü, 588 varlık doğrulaması ve istemci derlemesi başarılı. Yeni test eski profil geçişini, yeni kayıt varsayılanını ve açık gizleme tercihinin korunmasını sınadı. Gerçek tarayıcı görsel kabulü yapılmadı.
+
+## 2.4.0 — Yayın ve dağıtım altyapısı
+- Pro derlemesi, 77/77 Node testi, temel testler ve V19 eğitim kontrolleri başarılı.
+- SFU protokol denemesi: gerçek SDK ile imzalanan JWT yetkileri (öğretmen yayıncı; öğrenci sadece alıcı; veri yayınlama yok), sekiz izinli izleyici, yanlış kimlik ile katılım reddi, veli izni iptali ve uzak oda temizliği test edildi. SFU API istemcisi test çiftidir; gerçek LiveKit medya aktarımı ölçülmedi.
+- Yerel SQLite yük testinde 240 WebSocket bağlantısı, 120 maç, 480 hamle ve 0 hata; tüm istemciler güncelleme aldı. PostgreSQL/Redis iki uygulama öğeli 1.000 oyuncu senaryosu eklendi, ancak bu ortamda Docker bulunmadığından çalıştırılmadı.
+- Android Capacitor bağımlılıkları temiz kuruldu, Android platformu oluşturulup senkronize edildi; SDK hedefi 36 ve kamera/mikrofon manifest izinleri doğrulandı. Android SDK ve imza anahtarı bulunmadığından AAB derlenmedi/imzalanmadı, mağazaya gönderilmedi.
+- Gerçek telefonlar, farklı fiziksel internet bağlantıları, dış üretim sunucusu, SFU gerçek yayın ve uzun süreli kapasite ölçümü henüz gerekli. Bunların kabul testleri README'de.

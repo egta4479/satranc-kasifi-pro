@@ -1,8 +1,8 @@
-# Satranç Kaşifi Pro 2.3.6
+# Satranç Kaşifi Pro 2.4.0
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
-## Tek komutla Docker kurulumu (v2.3.6)
+## Tek komutla Docker kurulumu (v2.4.0)
 
 ### Windows, macOS ve Linux: yerel test
 
@@ -257,3 +257,80 @@ Bu düzenleme otomatik DNS, sertifika, genel IP veya uzak medya sunucusu sağlam
 ### 2.2.3 — Canlı görüşme izinleri
 - Canlı sesli/görüntülü görüşme artık arkadaşlık veya derecesiz maç şartına bağlı değildir. Her iki oyuncunun mevcut oyun ve kanal izinleri, karşılıklı çağrı onayı, cihaz izni ve relay-only TURN yapılandırması zorunludur.
 - Dereceli ve arkadaş olmayan oyuncuların maçlarında yeniden arama için oyuncu başına 30 saniye sınırı uygulanır. Kayıtlı sesli mesajların kısıtları değişmez. Çocuk güvenliği ve gerçek medya saha denetimi hâlâ gereklidir.
+
+## 2.4.0 — Medya, yük testi ve Android dağıtım
+
+### Farklı cihaz/ağ testi
+
+Gerçek HTTPS deneme ortamında iki **sentetik** oyuncu hesabı kullanın. Yeni maç görüşmesinde
+Bağlantı tanılama bölümünden aktarım türünü, gecikmeyi ve alınan ses/görüntü baytlarını
+görebilirsiniz. Kopyalanan tanılama IP, kullanıcı adı veya ses/görüntü içeriği içermez.
+Her iki cihazda baytların artmasını, görüntünün/sesin gerçekten duyulmasını, mikrofon/kamera
+kapatmayı, izin iptalini, görüşme bitişini ve yeniden aramayı doğrulayın.
+
+| Senaryo | Beklenen |
+|---|---|
+| Windows Chrome ↔ Edge, aynı ağ | Ses/görüntü, relay, iki yönlü akış |
+| Android Chrome ↔ Windows, Wi-Fi ve mobil veri | Ayrı ağlarda gerçek medya aktarımı |
+| Android uygulaması ↔ Chrome, mobil veri | Kamera/mikrofon izinleri ve yeniden bağlanma |
+| iOS Safari ↔ Android Chrome, ayrı ağ | Ses ve video, kullanıcı etkileşimiyle oynatma |
+| Kısıtlı okul ağı ↔ mobil veri | TURN TLS veya kontrollü bağlantı hatası |
+| Veli/okul izni kapatılması | Görüşme/yayın kapanmalı; yeni bağlantı reddedilmeli |
+
+Bu senaryolar gerçek cihazlarda yürütülmeden medya uyumluluğu onaylanmış sayılmaz.
+
+### Üretime benzer izole yük testi
+
+```powershell
+node deploy/load-docker.mjs 240
+node deploy/load-docker.mjs 1000
+```
+
+Her çalıştırmada ayrı rastgele Docker projesi, geçici PostgreSQL 17 ve Redis 7, iki uygulama
+öğesi, sentetik oturumlar ve WebSocket bağlantıları kullanılır. Sonuçlarda p50/p95, maç/hamle
+sayıları, bildirim alan istemciler ve hata sayısı raporlanır. Yalıtılmış proje sonunda silinir;
+gerçek öğrenci veritabanına bağlanmaz. İstekler 64'lük dalgalar halinde, bağlantılar eşzamanlıdır.
+Bu test WAN, gerçek kullanıcı davranışı, medya akışı veya uzun süreli üretim kapasitesi
+ölçümü değildir. Üretime çıkmadan önce ayrı aynı donanımda 30–60 dakikalık yük ve bellek,
+CPU, DB havuzu, TURN ve SFU bant genişliği takibi gereklidir.
+
+### Merkezi sınıf yayını (opsiyonel LiveKit)
+
+Varsayılan altı izleyicili mevcut yayın ve maç görüşmeleri korunur. Üretimde ayrı SFU
+alan adı (örn. sfu.okulunuz.tld), DNS, Linux Docker, HTTPS, 7881 TCP ve 7882 UDP gerekir.
+7880 içeride kalır; proxy üzerinden TLS ile sinyalleşme yapılır.
+
+```sh
+node deploy/sfu-config.mjs sfu.okulunuz.tld
+node deploy/docker-start.mjs prod
+```
+
+Mevcut .env ve .env.turn ile birlikte .env.sfu algılanır; gizli anahtarı paylaşmayın.
+Öğretmen yalnız kamera ve mikrofon yayımlar; öğrenci sadece alır, veri mesajı/ekran
+paylaşımı/yayın izni yoktur. Uygulama oda üyeliğini ve okul/veli iznini kontrol eder;
+yetkisiz katılımcıları periyodik olarak çıkarır. Yapılandırılmış üst sınır 100 izleyicidir
+(kapasite garantisi değildir). SFU kontrol bağlantısı koparsa uzak çıkarma gecikebilir;
+yeniden deneme ve kısa ömürlü ilk katılım belirteçleri uygulanır. Gerçek sınıf kapasitesi,
+izin iptali, yeniden bağlantı ve ağ engelleri deneme ortamında doğrulanmadan açılmamalıdır.
+HTTPS ve doğrudan medya portları gereklidir; kısıtlı ağlar için SFU TURN/TLS fallback ayrıca
+kurulup test edilmelidir. CoTURN maç yapılandırması otomatik olarak SFU'ya aktarılmaz.
+
+### Android mağaza paketi
+
+Android SDK 36, JDK 21, Node 24 ve kendi Play upload anahtarınızla:
+```sh
+cd mobile
+npm ci
+# SCHOOL_ORIGIN, ANDROID_KEYSTORE, ANDROID_KEY_ALIAS, ANDROID_STORE_PASSWORD,
+# ANDROID_KEY_PASSWORD (gerekiyorsa), ANDROID_VERSION_CODE ortam değişkenlerini ayarlayın.
+node release-android.mjs
+```
+
+Alternatif: GitHub Actions > Android signed bundle > Run workflow. Önceden
+`android-release` ortamında SCHOOL_ORIGIN değişkeni ile ANDROID_KEYSTORE_BASE64,
+ANDROID_KEY_ALIAS, ANDROID_STORE_PASSWORD ve gerekiyorsa ANDROID_KEY_PASSWORD secret
+değerlerini tanımlayın. İş akışı imzalı AAB dosyasını artifact olarak verir.
+Sürüm kodu her yüklemede artmalıdır. Anahtar ve parolalar GitHub kaynak koduna konmaz.
+Bu bir Capacitor HTTPS istemcisidir; sunucu erişimi gerektirir. Gerçek Android cihaz,
+Play Console test kanalı, veri güvenliği ve çocuklara yönelik içerik/iletişim politikaları,
+uygulama işlevselliği ve inceleme tamamlanmadan mağazada yayımlanmış kabul edilemez.
