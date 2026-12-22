@@ -91,8 +91,48 @@ function Call({call,send,gameNow}){
   signal()
  },[status,call.offer,call.answer])
  const toggle=(kind,on,set)=>{ref.current.stream?.getTracks().filter(t=>t.kind===kind).forEach(t=>t.enabled=!on);set(!on)}
- return <div className="chat-call"><b>{call.kind==='video'?'Görüntülü görüşme':'Sesli görüşme'}</b>{call.status==='ringing'?<>{call.caller==='mine'?<p>Rakibinin onayı bekleniyor…</p>:<><p>Rakibin görüşme istiyor. Kabul etmek mikrofonu veya kamerayı otomatik açmaz. Tanımadığın bir oyuncuyla kişisel bilgilerini paylaşma.</p><button className="primary" onClick={()=>send('chatAccept',{call:call.id}).catch(e=>E(e.message))}>Kabul et</button></>}<button onClick={end}><PhoneOff/> {call.caller==='mine'?'İptal':'Reddet'}</button></>:<><div className={'chat-video '+(call.kind==='audio'?'audio-only':'')}><video ref={local} muted playsInline autoPlay aria-label="Kendi kameram"/><video ref={remote} playsInline autoPlay controls aria-label="Rakibin görüşme akışı"/></div>{status==='idle'?<button className="primary" onClick={join}><Phone/> {call.kind==='video'?'Mikrofon ve kamerayla bağlan':'Mikrofonla bağlan'}</button>:<><p role="status">{status==='connected'?'Görüşme açık':'Bağlantı kuruluyor…'}</p><button onClick={()=>toggle('audio',mic,M)}>{mic?<Mic/>:<MicOff/>}{mic?'Mikrofonu kapat':'Mikrofonu aç'}</button>{call.kind==='video'&&<button onClick={()=>toggle('video',camera,C)}>{camera?<Video/>:<VideoOff/>}{camera?'Kamerayı kapat':'Kamerayı aç'}</button>}</>}<button className="chat-danger" onClick={end}><PhoneOff/> Görüşmeyi bitir</button></>}{error&&<p role="alert">{error}</p>}</div>
+ return <div className="chat-call">
+  {call.status==='ringing'?<>
+   {call.caller==='mine'?<p role="status">Rakibinin onayı bekleniyor…</p>:<>
+    <p>Rakibin görüşme istiyor. Kabul etmek mikrofonu veya kamerayı otomatik açmaz. Tanımadığın bir oyuncuyla kişisel bilgilerini paylaşma.</p>
+    <button className="primary" onClick={()=>send('chatAccept',{call:call.id}).catch(e=>E(e.message))}>Kabul et</button>
+   </>}
+   <button onClick={end}><PhoneOff/> {call.caller==='mine'?'İptal':'Reddet'}</button>
+  </>:<>
+   <div className={'chat-video '+(call.kind==='audio'?'audio-only':'')} hidden={status==='idle'}>
+    <div className="chat-remote"><video ref={remote} playsInline autoPlay controls aria-label="Rakibin görüşme akışı"/>{call.kind==='video'&&<span className="chat-video-name">Rakip</span>}</div>
+    <div className={'chat-self'+(!camera?' camera-off':'')}><video ref={local} muted playsInline autoPlay aria-label="Kendi kameram"/>{call.kind==='video'&&<span className="chat-video-name">{camera?'Sen':'Kameran kapalı'}</span>}</div>
+   </div>
+   {status==='idle'?<button className="primary chat-join" onClick={join}><Phone/> {call.kind==='video'?'Mikrofon ve kamerayla bağlan':'Mikrofonla bağlan'}</button>:<>
+    <p className="chat-connection" role="status">{status==='connected'?'Görüşme açık':'Bağlantı kuruluyor…'}</p>
+    <div className="chat-call-controls">
+     <button aria-pressed={!mic} onClick={()=>toggle('audio',mic,M)}>{mic?<Mic/>:<MicOff/>}{mic?'Mikrofonu kapat':'Mikrofonu aç'}</button>
+     {call.kind==='video'&&<button aria-pressed={!camera} onClick={()=>toggle('video',camera,C)}>{camera?<Video/>:<VideoOff/>}{camera?'Kamerayı kapat':'Kamerayı aç'}</button>}
+    </div>
+   </>}
+   <button className="chat-danger chat-end" onClick={end}><PhoneOff/> Görüşmeyi bitir</button>
+  </>}
+  {error&&<p role="alert">{error}</p>}
+ </div>
 }
+export function MatchLiveCall({game}){
+ const c=game.communication||{allowed:{},messages:[]},r=c.allowed
+ const [error,E]=useState('')
+ const send=(op,data={})=>req({op,game:game.id,...data})
+ if(game.result)return null
+ return <section className="match-live-panel" aria-label="Canlı görüşme">
+  <h2>{c.call?.kind==='video'?<Video/>:<Phone/>}{c.call?c.call.kind==='video'?'Görüntülü görüşme':'Sesli görüşme':'Canlı görüşme'}</h2>
+  {c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now}/>:<>
+   <div className="chat-call-buttons">
+    <button disabled={!r.audio} onClick={()=>{E('');send('chatCall',{kind:'audio'}).catch(e=>E(e.message))}}><Phone/> Sesli görüşme</button>
+    <button disabled={!r.video} onClick={()=>{E('');send('chatCall',{kind:'video'}).catch(e=>E(e.message))}}><Video/> Görüntülü görüşme</button>
+   </div>
+   {(!r.media?.audio&&!r.media?.video)?<small>Görüşme izni kapalı. Oyun ve iletişim izinlerini kontrol edin.</small>:!c.relay?<small role="status">Görüşme izni açık. Sunucuda TURN medya hizmeti kurulmadığı için görüşme başlatılamıyor.</small>:<small>Görüşme daveti gönder. Her oyuncu kendi kamera ve mikrofonunu kendisi açar.</small>}
+   {error&&<p role="alert">{error}</p>}
+  </>}
+ </section>
+}
+
 export function MatchChat({game,act,busy}){
  const c=game.communication||{allowed:{},messages:[]},r=c.allowed
  const [text,T]=useState(''),[err,E]=useState(''),[report,R]=useState(''),[reason,Q]=useState(reasons[0]),[reported,D]=useState(''),[pending,B]=useState(false)
@@ -107,8 +147,7 @@ export function MatchChat({game,act,busy}){
  {r.text&&<form className="chat-compose" onSubmit={e=>{e.preventDefault();transmit('text',text)}}><input aria-label="Mesaj" placeholder="Mesaj yaz…" maxLength={240} autoComplete="off" value={text} onChange={e=>T(e.target.value)}/><button className="primary" disabled={!text.trim()||pending} aria-label="Gönder"><Send/></button></form>}
  {r.voice&&!c.call&&<Recorder send={send}/>}
  <small>Kişisel bilgilerini, adresini veya telefonunu paylaşma.</small></>}
- {!game.result&&<div className="chat-live"><h3>Canlı görüşme</h3>{c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now}/>:<><div className="chat-call-buttons"><button disabled={!r.audio} onClick={()=>send('chatCall',{kind:'audio'}).catch(e=>E(e.message))}><Phone/> Sesli görüşme</button><button disabled={!r.video} onClick={()=>send('chatCall',{kind:'video'}).catch(e=>E(e.message))}><Video/> Görüntülü görüşme</button></div>
- {(!r.media?.audio&&!r.media?.video)?<small>Görüşme izni kapalı. Oyun ve iletişim izinlerini kontrol edin.</small>:!c.relay?<small role="status">Görüşme izni açık. Sunucuda TURN medya hizmeti kurulmadığı için görüşme başlatılamıyor.</small>:<small>Görüşme daveti gönder. Karşı taraf kabul ettikten sonra her oyuncu kendi kamera ve mikrofonunu katılma düğmesiyle açar.</small>}</>}</div>}
+
  <button className="link" onClick={()=>{R('player');D('')}}><Flag/> Oyuncuyu bildir</button>{report&&<form onSubmit={async e=>{e.preventDefault();try{const result=await send('chatReport',{reason,messageId:report==='player'?undefined:report});R('');D(result.destination||'school')}catch(e){E(e.message)}}}><label>Bildirim nedeni<select value={reason} onChange={e=>Q(e.target.value)}>{reasons.map(r=><option key={r}>{r}</option>)}</select></label><button>Bildirimi gönder</button><button type="button" onClick={()=>R('')}>Vazgeç</button></form>}{reported&&<p role="status">{reported==='platform'?'Bildirim platform inceleme kuyruğuna kaydedildi.':'Bildirim okul yönetimine iletildi.'}</p>}{err&&<p role="alert">{err}</p>}</section>
 }
 

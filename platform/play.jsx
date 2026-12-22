@@ -5,7 +5,7 @@ import {Chess} from '../lib/chess.mjs'
 import {controls} from '../lib/play-rules.mjs'
 import {remaining} from '../lib/clock.mjs'
 import {Analysis} from './tools.jsx'
-import {MatchChat,ChannelSettings} from './communication.jsx'
+import {MatchChat,MatchLiveCall,ChannelSettings} from './communication.jsx'
 const labels=Object.fromEntries(controls.map(x=>[x.id,x.label]))
 const pieces='♔♕♖♗♘♙♚♛♜♝♞♟'
 const types=['şah','vezir','kale','fil','at','piyon']
@@ -32,7 +32,7 @@ function exportPgn(g){
  const c=makeChess(g.moves);c.setHeader('White',g.white?.alias||'Beyaz');c.setHeader('Black',g.black?.alias||'Siyah');c.setHeader('Result',g.result==='½'?'1/2-1/2':g.result||'*')
  const u=URL.createObjectURL(new Blob([c.pgn()],{type:'application/x-chess-pgn;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='satranc-maci.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)
 }
-function Game({game,act,busy,onBack}){
+export function Game({game,act,busy,onBack}){
  const [clock,C]=useState(Date.now()),[analysis,A]=useState(false)
  const offset=useMemo(()=>game.now-Date.now(),[game.now])
  useEffect(()=>{C(Date.now());if(game.result||!game.time)return;const t=setInterval(()=>C(Date.now()),200);return()=>clearInterval(t)},[game.id,game.now,game.result])
@@ -44,7 +44,7 @@ function Game({game,act,busy,onBack}){
  <p className="play-turn" role="status">{game.result?scoreText(game.result,game.side)+' · '+game.reason:can?'Sıra sende.':'Rakibin hamlesi bekleniyor.'}</p>
  <Board moves={game.moves} orientation={game.side} canMove={can} onMove={move}/>
  <div className="play-player"><span className="play-avatar">♔</span><div className="grow"><b>{game.white.alias}</b><small>Beyaz · {game.white.rating}</small></div>{time&&<strong className={turn===0&&!game.result?'play-clock running':'play-clock'}>{formatTime(time[0])}</strong>}</div>
- </section><div className="play-game-side"><section><h2>{game.result?'Maç sonucu':'Maç işlemleri'}</h2><p>Sen {game.side==='w'?'beyaz':'siyah'} taşlarla oynuyorsun.</p>{game.result?<><div className="play-result"><strong>{game.result}</strong><p>{game.reason}</p>{game.ratingChange&&<small>Derece değişimi: {game.ratingChange[game.side==='w'?0:1]>0?'+':''}{game.ratingChange[game.side==='w'?0:1]}</small>}</div><div className="play-actions"><button className="primary" disabled={busy} onClick={()=>op('rematch',{control:game.control})}>Rövanş iste</button><button onClick={()=>exportPgn(game)}><Download/> PGN indir</button><button disabled={!game.moves.length} onClick={()=>A(!analysis)}>{analysis?'Analizi kapat':'Maçı analiz et'}</button>{game.moves.length>0&&<a className="btn" href={'/learn/personal/coach6.html?playGame='+encodeURIComponent(game.id)+'#review'}>Eğitimimde hataları çalış</a>}</div></>:<div className="play-actions">{game.drawOffer==='theirs'?<><p>Rakibin beraberlik teklif ediyor.</p><button className="primary" disabled={busy} onClick={()=>op('drawAccept')}>Kabul et</button><button disabled={busy} onClick={()=>op('drawDecline')}>Reddet</button></>:<button disabled={busy||game.drawOffer==='mine'} onClick={()=>op('draw')}>{game.drawOffer==='mine'?'Beraberlik teklifi gönderildi':'Beraberlik teklif et'}</button>}<button disabled={busy} onClick={()=>{if(confirm('Maçı terk etmek istiyor musun?'))op('resign')}}><Flag/> Terk et</button></div>}
+ </section><div className="play-game-side"><MatchLiveCall game={game}/><section><h2>{game.result?'Maç sonucu':'Maç işlemleri'}</h2><p>Sen {game.side==='w'?'beyaz':'siyah'} taşlarla oynuyorsun.</p>{game.result?<><div className="play-result"><strong>{game.result}</strong><p>{game.reason}</p>{game.ratingChange&&<small>Derece değişimi: {game.ratingChange[game.side==='w'?0:1]>0?'+':''}{game.ratingChange[game.side==='w'?0:1]}</small>}</div><div className="play-actions"><button className="primary" disabled={busy} onClick={()=>op('rematch',{control:game.control})}>Rövanş iste</button><button onClick={()=>exportPgn(game)}><Download/> PGN indir</button><button disabled={!game.moves.length} onClick={()=>A(!analysis)}>{analysis?'Analizi kapat':'Maçı analiz et'}</button>{game.moves.length>0&&<a className="btn" href={'/learn/personal/coach6.html?playGame='+encodeURIComponent(game.id)+'#review'}>Eğitimimde hataları çalış</a>}</div></>:<div className="play-actions">{game.drawOffer==='theirs'?<><p>Rakibin beraberlik teklif ediyor.</p><button className="primary" disabled={busy} onClick={()=>op('drawAccept')}>Kabul et</button><button disabled={busy} onClick={()=>op('drawDecline')}>Reddet</button></>:<button disabled={busy||game.drawOffer==='mine'} onClick={()=>op('draw')}>{game.drawOffer==='mine'?'Beraberlik teklifi gönderildi':'Beraberlik teklif et'}</button>}<button disabled={busy} onClick={()=>{if(confirm('Maçı terk etmek istiyor musun?'))op('resign')}}><Flag/> Terk et</button></div>}
  <button className="link" disabled={busy} onClick={()=>{const other=game.side==='w'?game.black:game.white;if(confirm('Bu oyuncuyla yeni iletişimi ve maçları engellemek istiyor musun?'))act({op:'block',person:other.id})}}>Rakibi engelle</button>
  </section><section><h2>Hamleler</h2><div className="play-notation">{game.moves.length?game.moves.map((m,i)=><span key={i}>{i%2===0?Math.floor(i/2)+1+'. ':''}{m}</span>):<small>İlk hamle bekleniyor.</small>}</div></section>
  {<MatchChat game={game} act={act} busy={busy}/>}</div>

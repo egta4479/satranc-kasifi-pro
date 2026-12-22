@@ -86,3 +86,8 @@
 - PostgreSQL sürücüsünün BIGINT sütunundaki sıfırı `"0"` olarak döndürmesi, iletişim katmanında aktif maçın bitmiş sayılmasına yol açıyordu. Aktif maç durumu artık SQLite ve PostgreSQL değer biçimlerini açıkça tanır. İzin ve moderasyon kuralları değişmedi.
 - Yeni regresyon testi önce hatayı yeniden üretti; düzeltmeden sonra lobi, mesaj, görüşme isteği/kabul, TURN kimlik bilgisi, kanal iptali, aktif maçta bildirim ve bitmiş maç kısıtlamaları geçti. Gerçek pg int8 dönüştürücüsü ve SQLite test deposu kullanıldı; gerçek PostgreSQL sunucusu testi değildir.
 - İstemci derlemesi, 69/69 Node testi, V19 kontrol betiği ve 588 varlık doğrulaması başarılı. Gerçek Docker ve iki tarayıcı kamera/mikrofon testi kullanıcının bilgisayarında yapılmalıdır.
+
+## 2.3.3 — Maç görüşme paneli yerleşimi
+- Canlı görüşme, sohbetten ayrılarak tahtanın yanındaki ilk karta taşındı. Rakip ana görüntü, etiketli ve aynalanmış yerel video küçük önizleme; mikrofon/kamera/bitiş kontrolleri aynı kartta. Mobil görünümde kart tahtadan sonra gelir. Görüşme izinleri, TURN sinyalleşmesi ve kayıt işlemleri değiştirilmedi.
+- 70/70 Node testi, V19 kontrol betiği, 588 varlık doğrulaması ve istemci derlemesi başarılı. Yeni render testi panel sırasını, mesaj alanının korunmasını, çağrı onayını, medya elemanlarını, sesli görüşme, kapalı izin ve bitmiş maç durumlarını sınadı.
+- Bu ortamda Chromium çalıştırılabilir dosyası eksik; gerçek ekran boyutlarında görsel kabul ve canlı kamera/mikrofon testi yapılmadı.
