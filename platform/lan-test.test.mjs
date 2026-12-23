@@ -15,7 +15,7 @@ test('LAN uses explicitly selected private IPv4, HTTPS and isolated Docker ports
  const compose=readFileSync('compose.lan.yaml','utf8'),caddy=readFileSync('deploy/Caddyfile.lan','utf8'),script=readFileSync('deploy/lan-start.mjs','utf8')
  assert.match(compose,/ports: !reset \[\]/);assert.match(compose,/LAN_IP[^\n]+:8443:8443\/tcp/);assert.match(compose,/LAN_IP[^\n]+:3479:3478\/tcp/)
  assert.match(compose,/--allowed-peer-ip=172\.29\.254\.2/);assert.match(compose,/--denied-peer-ip=0\.0\.0\.0-255\.255\.255\.255/)
- assert.match(caddy,/tls internal/);assert.match(script,/satranc-kasifi-lan/);assert.match(script,/get\(origin\+'\/health\/ready',\{ca,/)
+ assert.match(caddy,/tls internal/);assert.match(caddy,/default_sni \{\$LAN_IP\}/);assert.match(script,/satranc-kasifi-lan/);assert.match(script,/get\(origin\+'\/health\/ready',\{ca,/)
  assert.doesNotMatch(script,/rejectUnauthorized\s*:\s*false/)
 })
 test('LAN root is restricted to debug source set and exact private IP; normal build clears generated trust',t=>{

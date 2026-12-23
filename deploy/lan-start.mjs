@@ -18,7 +18,7 @@ function docker(args,capture=false){
  return r.stdout
 }
 function ready(origin,ca){
- return new Promise(resolve=>{const r=get(origin+'/health/ready',{ca,timeout:4000},res=>{res.resume();resolve(res.statusCode===200)});r.on('error',()=>resolve(false));r.on('timeout',()=>r.destroy())})
+ return new Promise(resolve=>{const r=get(origin+'/health/ready',{ca,timeout:4000},res=>{res.resume();resolve({ok:res.statusCode===200,detail:'HTTP '+res.statusCode})});r.on('error',e=>resolve({ok:false,detail:(e.code||'TLS')+': '+e.message}));r.on('timeout',()=>r.destroy(new Error('HTTPS bağlantı zaman aşımı')))})
 }
 async function main(){
  const [first,...rest]=process.argv.slice(2)
@@ -48,12 +48,14 @@ async function main(){
  mkdirSync(out,{recursive:true})
  const temp=resolve(out,'root.crt.tmp'),cert=resolve(out,'root.crt')
  try{
-  let ca,ok=false
+  let ca,ok=false,https={ok:false,detail:'Henüz denenmedi'},turnOK=false,certError=''
   for(let i=0;i<20;i++){
-   try{docker([...base,'cp','proxy:/data/caddy/pki/authorities/local/root.crt',temp],true);ca=readFileSync(temp);const x=new X509Certificate(ca);if(!x.ca)throw Error('Kök CA değil');if(await ready(origin,ca)&&await probeTurn(ip,3479)){ok=true;break}}catch{}
+   try{docker([...base,'cp','proxy:/data/caddy/pki/authorities/local/root.crt',temp],true);ca=readFileSync(temp);const x=new X509Certificate(ca);if(!x.ca)throw Error('Kök CA değil');certError='';https=await ready(origin,ca)}catch(e){certError=e.message;https={ok:false,detail:'CA doğrulanamadı'}}
+   turnOK=await probeTurn(ip,3479)
+   if(https.ok&&turnOK){ok=true;break}
    await delay(1000)
   }
-  if(!ok)throw Error('HTTPS sertifikalı sağlık kontrolü veya LAN TURN dinleyicisi doğrulanamadı. logs komutunu çalıştırın.')
+  if(!ok)throw Error('LAN doğrulaması başarısız. HTTPS: '+https.detail+(certError?' | CA: '+certError:'')+' | TURN/STUN: '+(turnOK?'başarılı':'başarısız')+'. logs komutunu çalıştırın.')
   renameSync(temp,cert)
   writeFileSync(resolve(out,'origin.txt'),origin+'\n')
   console.log('LAN test sunucusu: '+origin)

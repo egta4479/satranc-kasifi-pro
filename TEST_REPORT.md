@@ -121,3 +121,6 @@
 ## 2.4.2 — Yerel ağ Android test modu
 - Özel IPv4 doğrulama, ayrı Docker projesi/portlar, HTTPS doğrulama ayarları, açık kök CA doğrulaması, yalnız debug varyantında belirli IP için güven tanımı, normal/üretim paketlerinde LAN güveninin temizlenmesi ve yanlış sertifika reddi otomatik test edildi.
 - Docker Engine, Android SDK ve fiziksel telefon bu çalışma ortamında bulunmadığından gerçek LAN HTTPS/TURN oturumu ve APK derleme/kurulum testi henüz yapılmadı.
+
+### 2.4.2 LAN düzeltmesi
+- Windows'tan bildirilen LAN testinde 8443 ve 3479 TCP erişimi, TURN/STUN ve Caddy sertifika üretimi başarılı; IP adresine TLS el sıkışması başarısızdı. SNI göndermeyen istemciler için Caddy default_sni ayarı eklendi, HTTPS ve TURN tanıları ayrıldı. İki LAN birim testi başarılı; gerçek kullanıcı ağı üzerinde tekrar doğrulama bekleniyor.
