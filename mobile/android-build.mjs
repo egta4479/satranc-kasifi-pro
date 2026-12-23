@@ -3,12 +3,15 @@ import {execFileSync} from 'node:child_process'
 import {existsSync,readFileSync,writeFileSync,copyFileSync,mkdirSync,mkdtempSync,rmSync,renameSync} from 'node:fs'
 import {resolve,dirname} from 'node:path'
 import {fileURLToPath} from 'node:url'
+import {readLanCA,configureLanSecurity} from './lan-security.mjs'
 const here=dirname(fileURLToPath(import.meta.url))
 const project=JSON.parse(readFileSync(resolve(here,'../package.json'),'utf8'))
 
-export function androidOptions({env=process.env,origin,release=false}={}){
+export function androidOptions({env=process.env,origin,release=false,lanCA}={}){
  const site=new URL(origin||env.SCHOOL_ORIGIN||'about:blank')
  if(site.protocol!=='https:'||site.username||site.password||site.href!==site.origin+'/')throw Error('Telefonun erişebildiği HTTPS kök sunucu adresi gerekli.')
+ if(release&&lanCA)throw Error('Yerel CA yalnızca test APK’sında kullanılabilir.')
+ const ca=lanCA?readLanCA(resolve(lanCA),site.origin):null
  const version=env.ANDROID_VERSION_NAME||project.version,code=Number(env.ANDROID_VERSION_CODE??(release?NaN:1))
  if(!Number.isSafeInteger(code)||code<1||code>2100000000||!/^\d+\.\d+\.\d+$/.test(version))throw Error('Geçerli ANDROID_VERSION_CODE ve ANDROID_VERSION_NAME gerekli.')
  const sdk=env.ANDROID_HOME||env.ANDROID_SDK_ROOT
@@ -20,16 +23,17 @@ export function androidOptions({env=process.env,origin,release=false}={}){
   for(const k of ['ANDROID_KEYSTORE','ANDROID_KEY_ALIAS','ANDROID_STORE_PASSWORD'])if(!env[k])throw Error(k+' gerekli.')
   key=resolve(env.ANDROID_KEYSTORE);if(!existsSync(key))throw Error('Android upload anahtarı bulunamadı.')
  }
- return {origin:site.origin,version,code,sdk,signer,align,key,env:{...env,SCHOOL_ORIGIN:site.origin,ANDROID_HOME:sdk}}
+ return {ca,origin:site.origin,version,code,sdk,signer,align,key,env:{...env,SCHOOL_ORIGIN:site.origin,ANDROID_HOME:sdk}}
 }
 
 export function apkSigningArgs(o,source,out){
  return ['-jar',o.signer,'sign','--ks',o.key,'--ks-key-alias',o.env.ANDROID_KEY_ALIAS,'--ks-pass','env:ANDROID_STORE_PASSWORD','--key-pass','env:'+ (o.env.ANDROID_KEY_PASSWORD?'ANDROID_KEY_PASSWORD':'ANDROID_STORE_PASSWORD'),'--out',out,source]
 }
-export function buildAndroid({release=false,origin,env=process.env,run=execFileSync}={}){
- const o=androidOptions({release,origin,env})
+export function buildAndroid({release=false,origin,lanCA,env=process.env,run=execFileSync}={}){
+ const o=androidOptions({release,origin,lanCA,env})
  const execute=(file,args,opts={})=>run(file,args,{cwd:here,env:o.env,stdio:'inherit',...opts})
  execute(process.execPath,['prepare.mjs',o.origin,'android'])
+ configureLanSecurity(resolve(here,'android'),o.ca)
  const v=readFileSync(resolve(here,'android/variables.gradle'),'utf8')
  for(const k of ['compileSdkVersion','targetSdkVersion'])if(!new RegExp(k+'\\s*=\\s*36\\b').test(v))throw Error('Capacitor Android SDK 36 hedefi doğrulanamadı: '+k)
  const app=resolve(here,'android/app/build.gradle'),a=readFileSync(app,'utf8')
@@ -52,7 +56,7 @@ export function buildAndroid({release=false,origin,env=process.env,run=execFileS
    execute('java',['-jar',o.signer,'verify','--verbose',apk])
    files.push(aab,apk)
   }else{
-   const apk=resolve(stage,base+'-test.apk')
+   const apk=resolve(stage,base+(o.ca?'-lan-test.apk':'-test.apk'))
    copyFileSync(resolve(outputs,'apk/debug/app-debug.apk'),apk)
    execute('java',['-jar',o.signer,'verify','--verbose',apk])
    files.push(apk)

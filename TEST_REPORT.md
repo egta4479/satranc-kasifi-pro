@@ -117,3 +117,7 @@
 ## 2.4.1 — Android APK üretimi
 - Test APK'sı ve aynı imzalama anahtarıyla release APK + AAB üretme adımları eklendi. APK doğrulaması ve zipalign sırası, sahte SDK/Gradle çıktılarıyla otomatik test edildi; yanlış HTTPS adresi, eksik anahtar, yanlış sürüm kodu ve doğrulama hataları reddedildi.
 - Gerçek Android SDK bu ortamda olmadığı ve erişilebilir HTTPS sunucu adresi verilmediği için gerçek APK henüz üretilmedi. GitHub Actions veya yerel SDK ile üretilebilir.
+
+## 2.4.2 — Yerel ağ Android test modu
+- Özel IPv4 doğrulama, ayrı Docker projesi/portlar, HTTPS doğrulama ayarları, açık kök CA doğrulaması, yalnız debug varyantında belirli IP için güven tanımı, normal/üretim paketlerinde LAN güveninin temizlenmesi ve yanlış sertifika reddi otomatik test edildi.
+- Docker Engine, Android SDK ve fiziksel telefon bu çalışma ortamında bulunmadığından gerçek LAN HTTPS/TURN oturumu ve APK derleme/kurulum testi henüz yapılmadı.

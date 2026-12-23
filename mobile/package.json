@@ -5,7 +5,8 @@
   "scripts": {
     "prepare:apps": "node prepare.mjs",
     "apk": "node build-apk.mjs",
-    "release": "node release-android.mjs"
+    "release": "node release-android.mjs",
+    "lan": "node build-lan-apk.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.7.1",

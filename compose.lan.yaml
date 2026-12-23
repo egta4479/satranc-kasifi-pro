@@ -1,0 +1,64 @@
+# Private Wi-Fi test only; always use a separate project and synthetic accounts.
+services:
+  app:
+    ports: !reset []
+    environment:
+      LOCAL_DOCKER_TEST: "0"
+      CHAT_TURN_URLS: turn:${LAN_IP:?LAN_IP gerekli}:3479?transport=tcp
+      CHAT_TURN_SECRET: ${CHAT_TURN_SECRET:?CHAT_TURN_SECRET gerekli}
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      LAN_IP: ${LAN_IP:?LAN_IP gerekli}
+    ports:
+      - "${LAN_IP:?LAN_IP gerekli}:8443:8443/tcp"
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - ./deploy/Caddyfile.lan:/etc/caddy/Caddyfile:ro
+      - lan-caddy-data:/data
+      - lan-caddy-config:/config
+  turn:
+    image: coturn/coturn:4.19.2-r0
+    restart: unless-stopped
+    ports:
+      - "${LAN_IP:?LAN_IP gerekli}:3479:3478/tcp"
+    networks:
+      lan-media:
+        ipv4_address: 172.29.254.2
+    command:
+      - -n
+      - --listening-ip=172.29.254.2
+      - --relay-ip=172.29.254.2
+      - --realm=kasif-lan
+      - --listening-port=3478
+      - --min-port=49160
+      - --max-port=49259
+      - --use-auth-secret
+      - --static-auth-secret=${CHAT_TURN_SECRET:?CHAT_TURN_SECRET gerekli}
+      - --fingerprint
+      - --no-udp
+      - --no-tls
+      - --no-tcp-relay
+      - --no-multicast-peers
+      - --user-quota=4
+      - --total-quota=40
+      - --max-bps=1000000
+      - --max-allocate-lifetime=600
+      # Only relay-to-relay on this container; no arbitrary LAN/internet destinations.
+      - --denied-peer-ip=0.0.0.0-255.255.255.255
+      - --allowed-peer-ip=172.29.254.2
+      - --denied-peer-ip=::-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff
+      - --log-file=stdout
+networks:
+  lan-media:
+    driver: bridge
+    enable_ipv6: false
+    ipam:
+      config:
+        - subnet: 172.29.254.0/28
+volumes:
+  lan-caddy-data:
+  lan-caddy-config:

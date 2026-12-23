@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 2.4.1
+# Satranç Kaşifi Pro 2.4.2
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -326,8 +326,8 @@ npm ci
 node release-android.mjs
 ```
 
-Çıktılar: `mobile/release/satranc-kasifi-pro-2.4.1.apk` (doğrudan kurulum) ve
-`mobile/release/satranc-kasifi-pro-2.4.1.aab` (Google Play).
+Çıktılar: `mobile/release/satranc-kasifi-pro-2.4.2.apk` (doğrudan kurulum) ve
+`mobile/release/satranc-kasifi-pro-2.4.2.aab` (Google Play).
 
 Alternatif: GitHub Actions > Android signed APK and AAB > Run workflow. Önceden
 `android-release` ortamında SCHOOL_ORIGIN değişkeni ile ANDROID_KEYSTORE_BASE64,
@@ -349,7 +349,7 @@ npm --prefix mobile ci
 npm run android:apk -- https://okulunuzun-alan-adi.tld
 ```
 
-Çıktı: `mobile/release/satranc-kasifi-pro-2.4.1-test.apk`.
+Çıktı: `mobile/release/satranc-kasifi-pro-2.4.2-test.apk`.
 Test APK'sı SDK'nın debug anahtarıyla otomatik imzalanır; Play Store veya gerçek
 öğrenci dağıtımı için değil, cihaz testi içindir. Önceki release uygulamasının
 üzerine farklı imzalı bir APK kurulamayabilir. APK sunucu içermiyor;
@@ -360,3 +360,66 @@ Bilgisayarınıza Android SDK kurmadan da GitHub > Actions > **Android test APK*
 Run workflow yoluyla HTTPS adresi girip test APK'sını artifact olarak indirebilirsiniz.
 İş akışı başarılı olduğunda Artifacts altında `satranc-kasifi-pro-test-apk` görünür.
 Üretim için önceki imzalama ayarlarıyla `npm run android:release` hem APK hem AAB üretir.
+
+### Yerel Wi-Fi Android testi (2.4.2) — alan adı gerekmez
+
+Windows Docker Desktop çalışırken, bilgisayar ve telefonu aynı güvenilir Wi-Fi ağına bağlayın.
+Önce depo kökünde:
+
+```powershell
+git pull
+node .\deploy\lan-start.mjs ips
+# Listeden Wi-Fi/Ethernet adaptörünüzün gerçek IPv4 adresini kullanın:
+node .\deploy\lan-start.mjs 192.168.1.25
+```
+
+192.168.1.25 örnektir. Komut gerçek yerel adresi seçmenizi ister (tek uygun adaptör varsa
+parametresiz otomatik seçebilir). Başarılı başlangıçta örneğin `https://192.168.1.25:8443` ve
+`.lan-test/root.crt` oluşur. HTTPS sağlık kontrolü, yalnız bu CA ile doğrulanır; ayrıca
+LAN TURN TCP 3479 STUN kontrolü yapılır. Kamera/mikrofon paket aktarımı gerçek cihazda
+ayrıca test edilmelidir. CA özel anahtarı Docker hacminde kalır, yalnız açık sertifika dışarı alınır.
+
+**Bu ortam ayrı test veritabanı, farklı Docker ağı ve portlar kullanır.**
+Normal `docker:local` verilerinizi değiştirmez. Test için ayrı sentetik hesaplar açın.
+Özel IP üzerinde 8443/TCP (HTTPS) ve 3479/TCP (TURN) dinlenir; uygulamanın HTTP portu
+dışa açılmaz. İnternete port yönlendirmeyin. Windows güvenlik duvarı gerekirse
+yalnız Özel ağ profili ve Yerel Alt Ağ için bu iki TCP portuna izin vermelidir;
+güvenlik duvarını kapatmayın.
+
+**Yerel SDK ile APK:**
+
+```powershell
+npm --prefix mobile ci
+npm run android:lan
+```
+
+Oluşan APK: `mobile/release/satranc-kasifi-pro-2.4.2-lan-test.apk`.
+Android SDK 36, Build Tools 36.0.0 ve JDK 21 gereklidir.
+
+**Android SDK olmadan GitHub Actions ile APK:**
+
+1. Açık kök sertifikanın Base64 metnini panoya kopyalayın:
+   `[Convert]::ToBase64String([IO.File]::ReadAllBytes((Resolve-Path ".lan-test/root.crt").Path)) | Set-Clipboard`
+2. GitHub > Actions > Android test APK > Run workflow ekranını açın.
+3. `school_origin` alanına komutun gösterdiği HTTPS adresini, `lan_ca_base64`
+   alanına panodaki Base64 metnini girin. Bu yalnız açık CA sertifikasıdır;
+   asla özel anahtar, .env, parola veya gerçek öğrenci bilgisi yüklemeyin.
+4. Başarılı iş akışından APK içeren artifact'ı indirin, zip'i açıp APK'yı kurun.
+
+APK yalnız seçilen LAN adresi için bu CA'ya güvenir; HTTP iletişimi veya geçersiz
+sertifika kabul edilmez. Bu debug güveni release APK/AAB içinde bulunmaz.
+Android sistemine genel CA kurulumu gerekmez. APK debug anahtarıyla imzalıdır;
+farklı anahtarla imzalanmış önceki test paketini güncelleyemeyebilir.
+Bilgisayarda tarayıcıdan aynı HTTPS adresini kullanmak için ayrı bir test tarayıcı
+profilinde yalnız kendi LAN CA'nızı içe aktarın (sertifika parmak izini doğrulayın);
+test sonunda kaldırın. Sertifika uyarısını atlamayın.
+
+```powershell
+node .\deploy\lan-start.mjs check
+node .\deploy\lan-start.mjs status
+node .\deploy\lan-start.mjs stop
+```
+
+Stop veritabanını ve sertifika hacmini silmez. IP değişirse önce stop yapın ve
+`.env.lan-docker` dosyasında yalnız LAN_IP ve ORIGIN değerlerini yeni IP ile
+düzenleyin (anahtarları değiştirmeyin); yeniden başlatın ve APK'yı yeniden üretin.

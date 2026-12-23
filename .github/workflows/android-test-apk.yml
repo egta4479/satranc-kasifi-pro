@@ -6,6 +6,10 @@ on:
         description: "Telefonun erişebildiği HTTPS sunucu kökü"
         required: true
         type: string
+      lan_ca_base64:
+        description: "Opsiyonel: yalnız LAN testinin açık root.crt sertifikası (Base64)"
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -29,7 +33,14 @@ jobs:
       - name: Build test APK
         env:
           SCHOOL_ORIGIN: ${{ inputs.school_origin }}
-        run: npm run apk
+          LAN_CA_B64: ${{ inputs.lan_ca_base64 }}
+        run: |
+          set -eu
+          if [ -n "$LAN_CA_B64" ]; then
+            export KASIF_LAN_CA="$RUNNER_TEMP/kasif-lan-root.crt"
+            printf '%s' "$LAN_CA_B64" | base64 --decode > "$KASIF_LAN_CA"
+          fi
+          npm run apk
       - uses: actions/upload-artifact@v4
         with:
           name: satranc-kasifi-pro-test-apk

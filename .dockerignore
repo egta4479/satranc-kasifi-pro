@@ -10,3 +10,4 @@ dist
 .sites-runtime
 mobile
 *.sqlite*
+.lan-test
