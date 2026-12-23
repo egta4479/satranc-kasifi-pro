@@ -113,3 +113,7 @@
 - Yerel SQLite yük testinde 240 WebSocket bağlantısı, 120 maç, 480 hamle ve 0 hata; tüm istemciler güncelleme aldı. PostgreSQL/Redis iki uygulama öğeli 1.000 oyuncu senaryosu eklendi, ancak bu ortamda Docker bulunmadığından çalıştırılmadı.
 - Android Capacitor bağımlılıkları temiz kuruldu, Android platformu oluşturulup senkronize edildi; SDK hedefi 36 ve kamera/mikrofon manifest izinleri doğrulandı. Android SDK ve imza anahtarı bulunmadığından AAB derlenmedi/imzalanmadı, mağazaya gönderilmedi.
 - Gerçek telefonlar, farklı fiziksel internet bağlantıları, dış üretim sunucusu, SFU gerçek yayın ve uzun süreli kapasite ölçümü henüz gerekli. Bunların kabul testleri README'de.
+
+## 2.4.1 — Android APK üretimi
+- Test APK'sı ve aynı imzalama anahtarıyla release APK + AAB üretme adımları eklendi. APK doğrulaması ve zipalign sırası, sahte SDK/Gradle çıktılarıyla otomatik test edildi; yanlış HTTPS adresi, eksik anahtar, yanlış sürüm kodu ve doğrulama hataları reddedildi.
+- Gerçek Android SDK bu ortamda olmadığı ve erişilebilir HTTPS sunucu adresi verilmediği için gerçek APK henüz üretilmedi. GitHub Actions veya yerel SDK ile üretilebilir.

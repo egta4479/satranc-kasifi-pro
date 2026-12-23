@@ -3,7 +3,9 @@
   "version": "3.0.0",
   "private": true,
   "scripts": {
-    "prepare:apps": "node prepare.mjs"
+    "prepare:apps": "node prepare.mjs",
+    "apk": "node build-apk.mjs",
+    "release": "node release-android.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.7.1",

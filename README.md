@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 2.4.0
+# Satranç Kaşifi Pro 2.4.1
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -326,11 +326,37 @@ npm ci
 node release-android.mjs
 ```
 
-Alternatif: GitHub Actions > Android signed bundle > Run workflow. Önceden
+Çıktılar: `mobile/release/satranc-kasifi-pro-2.4.1.apk` (doğrudan kurulum) ve
+`mobile/release/satranc-kasifi-pro-2.4.1.aab` (Google Play).
+
+Alternatif: GitHub Actions > Android signed APK and AAB > Run workflow. Önceden
 `android-release` ortamında SCHOOL_ORIGIN değişkeni ile ANDROID_KEYSTORE_BASE64,
 ANDROID_KEY_ALIAS, ANDROID_STORE_PASSWORD ve gerekiyorsa ANDROID_KEY_PASSWORD secret
-değerlerini tanımlayın. İş akışı imzalı AAB dosyasını artifact olarak verir.
+değerlerini tanımlayın. İş akışı hem imzalı APK hem AAB dosyasını artifact olarak verir.
 Sürüm kodu her yüklemede artmalıdır. Anahtar ve parolalar GitHub kaynak koduna konmaz.
 Bu bir Capacitor HTTPS istemcisidir; sunucu erişimi gerektirir. Gerçek Android cihaz,
 Play Console test kanalı, veri güvenliği ve çocuklara yönelik içerik/iletişim politikaları,
 uygulama işlevselliği ve inceleme tamamlanmadan mağazada yayımlanmış kabul edilemez.
+
+
+### Android telefona test APK oluşturma (2.4.1)
+
+Android SDK Platform 36, Build Tools 36.0.0, JDK 21 ve Node 24 kurulu olmalıdır.
+Depo kökünde:
+
+```powershell
+npm --prefix mobile ci
+npm run android:apk -- https://okulunuzun-alan-adi.tld
+```
+
+Çıktı: `mobile/release/satranc-kasifi-pro-2.4.1-test.apk`.
+Test APK'sı SDK'nın debug anahtarıyla otomatik imzalanır; Play Store veya gerçek
+öğrenci dağıtımı için değil, cihaz testi içindir. Önceki release uygulamasının
+üzerine farklı imzalı bir APK kurulamayabilir. APK sunucu içermiyor;
+telefonun erişebildiği ve geçerli TLS sertifikası bulunan gerçek HTTPS sunucusu
+gereklidir. Bilgisayarın 127.0.0.1 adresi telefondaki uygulamaya erişim sağlamaz.
+
+Bilgisayarınıza Android SDK kurmadan da GitHub > Actions > **Android test APK** >
+Run workflow yoluyla HTTPS adresi girip test APK'sını artifact olarak indirebilirsiniz.
+İş akışı başarılı olduğunda Artifacts altında `satranc-kasifi-pro-test-apk` görünür.
+Üretim için önceki imzalama ayarlarıyla `npm run android:release` hem APK hem AAB üretir.

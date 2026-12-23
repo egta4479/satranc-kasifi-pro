@@ -1,4 +1,4 @@
-name: Android signed bundle
+name: Android signed APK and AAB
 on:
   workflow_dispatch:
     inputs:
@@ -27,7 +27,7 @@ jobs:
       - uses: android-actions/setup-android@v3
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - run: npm ci
-      - name: Build signed AAB
+      - name: Build signed APK and AAB
         env:
           KEY_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           SCHOOL_ORIGIN: ${{ vars.SCHOOL_ORIGIN }}
@@ -45,5 +45,8 @@ jobs:
           node release-android.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: signed-android-aab
-          path: mobile/release/*.aab
+          name: signed-android-packages
+          path: |
+            mobile/release/*.aab
+            mobile/release/*.apk
+          if-no-files-found: error

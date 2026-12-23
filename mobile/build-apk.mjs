@@ -1,0 +1,3 @@
+// Debug APK for direct device testing, automatically signed by Android SDK.
+import {buildAndroid} from './android-build.mjs'
+buildAndroid({origin:process.argv[2]})

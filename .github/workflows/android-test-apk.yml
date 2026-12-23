@@ -1,0 +1,37 @@
+name: Android test APK
+on:
+  workflow_dispatch:
+    inputs:
+      school_origin:
+        description: "Telefonun erişebildiği HTTPS sunucu kökü"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+      - name: Build test APK
+        env:
+          SCHOOL_ORIGIN: ${{ inputs.school_origin }}
+        run: npm run apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: satranc-kasifi-pro-test-apk
+          path: mobile/release/*-test.apk
+          if-no-files-found: error
