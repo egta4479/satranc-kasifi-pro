@@ -24,3 +24,9 @@ Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddia
 - En az 10 otomatik güncelleme boyunca seçilen taş, sohbet metni ve panel konumu değişmemeli. Rakip hamlesi/mesajı geldiğinde yalnız içerik güncellenmeli.
 - Bir hamle gönderilirken gecikmiş sorgu eski pozisyona döndürmemeli. Ağ kopmasından sonra tekrar bağlanabilmeli.
 - Bunlar fiziksel cihaz kabul senaryolarıdır; test edilmiş cihaz sonucu değildir.
+
+## 0.3.2 görsel kabul
+- Yatay canlı maçta durum ve dönüş düğmesi sağ paneldedir. Tahta, kullanılabilir yüksekliğin tamamına yakınını kaplar; Tam ekran/Pencere ile sistem çubukları açılıp kapanır.
+- Beyaz/siyah klasik taşlar webdeki açık/koyu renk ve kontur yaklaşımını kullanır. Android sistem glifleri nedeniyle örnek web ekranıyla piksel düzeyinde aynı değildir.
+- Koordinatlar yalnız sol ve alt kenarda; TalkBack her kareyi hâlâ tam koordinatıyla tanımlar. Beyaz ve siyah açısından kontrol edilir.
+- Kamera/mikrofon, son hamle vurgusu, kaydırma ve döndürme senaryolarını yeniden kontrol edin.

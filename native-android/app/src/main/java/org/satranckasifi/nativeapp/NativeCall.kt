@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -199,25 +201,30 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
         val ringtone=if(incoming)runCatching{RingtoneManager.getRingtone(context,RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)).apply{if(android.os.Build.VERSION.SDK_INT>=28)isLooping=true;play()}}.getOrNull()else null
         onDispose{ringtone?.stop()}
     }
-    Text("Canlı görüşme",style=MaterialTheme.typography.titleMedium)
+    Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+        Text("Canlı görüşme",style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
+        if(accepted&&consent)Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(20.dp)){
+            Text(if(status=="Görüşme açık")"● Bağlı" else "Bağlanıyor",color=Green,style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(horizontal=8.dp,vertical=4.dp))
+        }
+    }
     if(callId.isBlank()){
         if(consent)LaunchedEffect(Unit){delay(6000);consent=false}
         FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {OutlinedButton(enabled=!m.busy&&allowed.optBoolean("audio"),onClick={request("audio")}){Text("Sesli ara")}
             OutlinedButton(enabled=!m.busy&&allowed.optBoolean("video"),onClick={request("video")}){Text("Görüntülü ara")}}
         if(!allowed.optBoolean("audio")&&!allowed.optBoolean("video"))Text("Görüşme izni veya TURN sunucusu yok.")
     }else{
-        Text(if(incoming)"Gelen ${if(kind=="video")"görüntülü" else "sesli"} arama" else if(accepted)"Görüşme kabul edildi" else "Aranıyor…")
+        if(!accepted)Text(if(incoming)"Gelen ${if(kind=="video")"görüntülü" else "sesli"} arama" else "Aranıyor…",style=MaterialTheme.typography.bodyMedium)
         if(incoming)Button(enabled=!m.busy,onClick={request("accept")}){Text("Kabul et")}
         if(accepted&&!consent)Text("Bu cihazda görüşme başlatılmadı. Yeni arama için görüşmeyi bitir.")
         rtc?.let{engine->
             if(kind=="video")Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                Column(Modifier.weight(1f)){Text("Rakip");AndroidView(factory={engine.remote},modifier=Modifier.fillMaxWidth().aspectRatio(1.25f))}
-                Column(Modifier.weight(1f)){Text("Sen");AndroidView(factory={engine.local},modifier=Modifier.fillMaxWidth().aspectRatio(1.25f))}
+                Column(Modifier.weight(1f)){Text("Rakip",style=MaterialTheme.typography.labelMedium);AndroidView(factory={engine.remote},modifier=Modifier.fillMaxWidth().aspectRatio(1.5f))}
+                Column(Modifier.weight(1f)){Text("Sen",style=MaterialTheme.typography.labelMedium);AndroidView(factory={engine.local},modifier=Modifier.fillMaxWidth().aspectRatio(1.5f))}
             }
-            FlowRow{TextButton(onClick={mic=!mic;engine.mic(mic)}){Text(if(mic)"Mikrofonu kapat" else "Mikrofonu aç")}
-                if(kind=="video")TextButton(onClick={camera=!camera;engine.camera(camera)}){Text(if(camera)"Kamerayı kapat" else "Kamerayı aç")}}
+            FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){OutlinedButton(onClick={mic=!mic;engine.mic(mic)}){Text(if(mic)"Mikrofonu kapat" else "Mikrofonu aç")}
+                if(kind=="video")OutlinedButton(onClick={camera=!camera;engine.camera(camera)}){Text(if(camera)"Kamerayı kapat" else "Kamerayı aç")}}
         }
-        Button(onClick={end()}){Text("Görüşmeyi bitir / reddet")}
+        Button(onClick={end()},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error)){Text(if(incoming)"Reddet" else "Görüşmeyi bitir")}
     }
-    if(status.isNotBlank())Text(status)
+    if(status.isNotBlank()&&status!="Görüşme açık")Text(status,style=MaterialTheme.typography.bodySmall)
 }

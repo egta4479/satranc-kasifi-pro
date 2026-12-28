@@ -7,7 +7,7 @@ internal data class MatchLayoutSpec(val boardWidth:Int,val boardHeight:Int,val p
             val w=width.coerceAtLeast(0);val h=height.coerceAtLeast(0)
             if(landscape){
                 val g=gap.coerceIn(0,w)
-                val left=minOf((w-g)*65/100,h).coerceAtLeast(0)
+                val left=minOf((w-g)*72/100,h).coerceAtLeast(0)
                 return MatchLayoutSpec(left,h,w-left-g,h,left+g,0)
             }
             val g=gap.coerceIn(0,h)

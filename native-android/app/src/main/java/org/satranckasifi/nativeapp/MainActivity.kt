@@ -6,6 +6,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,9 +36,19 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 internal val Green = Color(0xFF125849)
-private val Cream = Color(0xFFF2F7F2)
+private val Cream = Color(0xFFF0F5F2)
 private val Dark = Color(0xFF16392D)
-private val colors = lightColorScheme(primary=Green, onPrimary=Color.White, background=Cream, surface=Color.White, onSurface=Dark)
+private val colors = lightColorScheme(primary=Green,onPrimary=Color.White,primaryContainer=Color(0xFFD7EFE3),onPrimaryContainer=Dark,
+    secondary=Color(0xFF526D60),secondaryContainer=Color(0xFFE2EDE5),background=Cream,surface=Color.White,onSurface=Dark,
+    surfaceVariant=Color(0xFFE4ECE7),onSurfaceVariant=Color(0xFF455F53),outline=Color(0xFFA2B5AB),outlineVariant=Color(0xFFD7E2DB))
+private val kasifTypography=Typography(
+    headlineMedium=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Bold,fontSize=26.sp,lineHeight=32.sp),
+    titleLarge=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Bold,fontSize=20.sp,lineHeight=26.sp),
+    titleMedium=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.SemiBold,fontSize=16.sp,lineHeight=22.sp),
+    titleSmall=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.SemiBold,fontSize=14.sp,lineHeight=20.sp),
+    bodyMedium=androidx.compose.ui.text.TextStyle(fontSize=15.sp,lineHeight=21.sp),
+    bodySmall=androidx.compose.ui.text.TextStyle(fontSize=13.sp,lineHeight=18.sp),
+    labelLarge=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.SemiBold,fontSize=14.sp,lineHeight=20.sp))
 class KasifModel : ViewModel() {
     val api = Api(BuildConfig.SERVER_ORIGIN)
     var logged by mutableStateOf(false)
@@ -69,7 +84,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val model=ViewModelProvider(this)[KasifModel::class.java]
-        setContent { MaterialTheme(colorScheme=colors) { KasifApp(model) } }
+        setContent { MaterialTheme(colorScheme=colors,typography=kasifTypography,shapes=Shapes(small=RoundedCornerShape(10.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(22.dp))) { KasifApp(model) } }
     }
 }
 private val tabs=listOf("Ana Sayfa","Eğitimim","Maç Yap","Turnuvalar","Gelişimim","Ayarlar")
@@ -80,28 +95,13 @@ fun KasifApp(m: KasifModel) {
     val inMatch=playTab&&m.liveGame!=null
     val menu=if(m.mode=="student")tabs else listOf("Okullarım","İzinler","Ayarlar")
     Scaffold(containerColor=Cream, bottomBar={
-        if(m.logged&&!inMatch) Surface(tonalElevation=3.dp) {
-            Column(Modifier.navigationBarsPadding().padding(4.dp)) {
-                menu.chunked(3).forEachIndexed { r, group ->
-                    Row(Modifier.fillMaxWidth()) {
-                        group.forEachIndexed { c, name ->
-                            val i=r*3+c
-                            TextButton(onClick={tab=i;m.error=""},modifier=Modifier.weight(1f),
-                                colors=ButtonDefaults.textButtonColors(contentColor=if(tab==i) Green else Color.DarkGray)) {
-                                if(tab==i) Text("• ")
-                                Text(name,style=MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        if(m.logged&&!inMatch) KasifNavigation(menu,tab){tab=it;m.error=""}
     }) { insets ->
         if(playTab){
             Box(Modifier.fillMaxSize().padding(insets)){Play(m){tab=0}}
         }else Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text("Satranç Kaşifi Pro", style=MaterialTheme.typography.titleMedium,color=Green)
+            KasifBrand()
             Box(Modifier.fillMaxWidth().height(4.dp)){if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())}
             if(m.error.isNotBlank()) Text(m.error,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
             if(!m.logged) { if(m.offline) OfflineStudy {m.offline=false} else Login(m) } else {
@@ -130,7 +130,7 @@ internal fun Headline(title:String, desc:String) {
     Text(desc,style=MaterialTheme.typography.bodyMedium)
 }
 @Composable
-internal fun Info(title:String,desc:String) { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(title,style=MaterialTheme.typography.titleLarge); Text(desc) } } }
+internal fun Info(title:String,desc:String) { OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surface)) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) { Text(title,style=MaterialTheme.typography.titleMedium); Text(desc,color=MaterialTheme.colorScheme.onSurfaceVariant) } } }
 @Composable
 private fun Login(m:KasifModel) {
     var handle by remember { mutableStateOf("") }; var pass by remember { mutableStateOf("") }
@@ -171,11 +171,27 @@ private fun Login(m:KasifModel) {
 }
 @Composable
 private fun Home(m:KasifModel,go:(Int)->Unit) {
-    Headline("Merhaba, ${m.handle}!", "Bugün ne öğrenmek istersin?")
-    listOf(Triple("Eğitimime başla","Dersler ve seviyeli bulmacalar",1),Triple("Arkadaşınla maç yap","Çevrimiçi dostluk maçı",2),Triple("Gelişimim","Tamamlanan çalışmalar ve ödevler",4)).forEach { (title,desc,i) ->
-        Card(onClick={go(i)},modifier=Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                Text(title,style=MaterialTheme.typography.titleLarge);Text(desc);Text("Başla →",color=Green)
+    Surface(color=Green,shape=MaterialTheme.shapes.large,modifier=Modifier.fillMaxWidth()){
+        Row(Modifier.padding(20.dp),verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("Merhaba, ${m.handle}!",color=Color.White,style=MaterialTheme.typography.headlineMedium)
+                Text("Bugün yeni bir şey öğren.",color=Color(0xFFD3EAE0))
+                Button(onClick={go(1)},colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Green)){Text("Eğitime başla")}
+            }
+            Surface(color=Color(0xFFDAE8D6),shape=RoundedCornerShape(18.dp),modifier=Modifier.size(86.dp)){
+                ClassicPiece('N',Modifier.padding(10.dp))
+            }
+        }
+    }
+    Text("Keşfet",style=MaterialTheme.typography.titleLarge)
+    listOf(Triple("Eğitimim","Dersler, macera ve bulmacalar",1),Triple("Maç yap","Arkadaşlarınla veya bilgisayarla",2),Triple("Turnuvalar","Okul müsabakaları",3),Triple("Gelişimim","Çalışmaların ve ödevlerin",4)).forEach { (title,desc,i) ->
+        OutlinedCard(onClick={go(i)},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+            Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(12.dp),modifier=Modifier.size(46.dp)){
+                    Box(contentAlignment=Alignment.Center){KasifIcon(i,Green)}
+                }
+                Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(desc,color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)}
+                Text("›",fontSize=28.sp,color=Green)
             }
         }
     }
@@ -244,30 +260,29 @@ private fun Study(m:KasifModel) {
 }
 @Composable
 internal fun Board(fen:String,black:Boolean,legal:List<String>,enabled:Boolean,
-    maxSize:Dp=520.dp,showContrast:Boolean=true,highContrast:Boolean=false,onMove:(String)->Unit) {
+    maxSize:Dp=520.dp,showContrast:Boolean=true,highContrast:Boolean=false,recent:Set<String> = emptySet(),onMove:(String)->Unit) {
     val pieces=remember(fen){runCatching{ChessModel.squares(fen)}.getOrDefault(emptyMap())}
     val squares=remember(black){ChessModel.coordinates(black)}
+    val labels=remember(black){List(64){ChessModel.edgeLabels(it,black)}}
     var selected by remember(fen){mutableStateOf("")}
     var promotion by remember(fen){mutableStateOf<List<String>>(emptyList())}
     var contrast by rememberSaveable {mutableStateOf(false)}
     val useContrast=if(showContrast)contrast else highContrast
     if(showContrast) Row(verticalAlignment=Alignment.CenterVertically){Checkbox(contrast,{contrast=it});Text("Yüksek kontrast")}
-    val glyphs="♔♕♖♗♘♙♚♛♜♝♞♟"
-    val keys="KQRBNPkqrbnp"
     val config=LocalConfiguration.current
     val limit=if(showContrast&&config.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
         minOf(maxSize,(config.screenHeightDp-96).coerceAtLeast(80).dp) else maxSize
     BoxWithConstraints(Modifier.widthIn(max=limit).fillMaxWidth()) {
-    val pieceSize=(maxWidth.value/8f*.76f).coerceIn(8f,48f).sp
-    val coordinateSize=(maxWidth.value/8f*.22f).coerceIn(5f,10f).sp
-    Column(Modifier.fillMaxWidth().border(2.dp,Green)) {
-        squares.chunked(8).forEach { row ->
+    val coordinateSize=(maxWidth.value/8f*.19f).coerceIn(6f,12f).sp
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Color(0xFF416B58)).padding(2.dp)) {
+        squares.chunked(8).forEachIndexed { rank,row ->
             Row(Modifier.fillMaxWidth()) {
-                row.forEach { sq ->
+                row.forEachIndexed { file,sq ->
                     val light=(sq[0]-'a'+sq[1].digitToInt())%2==0
                     val p=pieces[sq];val target=selected.isNotEmpty()&&legal.any{it.startsWith(selected+sq)}
                     Box(Modifier.weight(1f).aspectRatio(1f)
-                        .background(if(sq==selected) Color(0xFFF5CA67) else if(target) Color(0xFFD5C16D) else if(useContrast&&light)Color.White else if(useContrast)Color(0xFF8B8B8B) else if(light)Color(0xFFEBEDD3) else Color(0xFF83A894))
+                        .background(if(sq==selected) Color(0xFFF5CA67) else if(target) Color(0xFFD5C16D) else if(useContrast&&light)Color.White else if(useContrast)Color(0xFF8B8B8B) else if(light)Color(0xFFEDF2D4) else Color(0xFF80A98E))
+                        .then(if(sq==selected||sq in recent)Modifier.border(2.dp,if(useContrast)Color(0xFF1643BE) else Color(0xFFBD972C)) else Modifier)
                         .semantics { contentDescription=ChessModel.label(sq,p) }
                         .clickable(enabled=enabled&&legal.isNotEmpty()) {
                             val options=legal.filter{it.startsWith(selected+sq)&&selected.length==2}
@@ -278,8 +293,12 @@ internal fun Board(fen:String,black:Boolean,legal:List<String>,enabled:Boolean,
                                 else -> selected=""
                             }
                         },contentAlignment=Alignment.Center) {
-                        if(p!=null) Text(glyphs[keys.indexOf(p)].toString(),fontSize=pieceSize,color=Color(0xFF14271F),maxLines=1,softWrap=false)
-                        Text(sq,fontSize=coordinateSize,modifier=Modifier.align(Alignment.BottomEnd).padding(2.dp),color=Dark)
+                        if(p!=null) ClassicPiece(p,Modifier.fillMaxSize(.90f))
+                        if(target&&p==null)Box(Modifier.fillMaxSize(.24f).clip(androidx.compose.foundation.shape.CircleShape).background(Green.copy(alpha=.55f)))
+                        val (rankLabel,fileLabel)=labels[rank*8+file]
+                        val edgeColor=if(light||useContrast)Dark else Color(0xFFF7FBEF)
+                        rankLabel?.let{Text(it,fontSize=coordinateSize,lineHeight=coordinateSize,fontWeight=FontWeight.SemiBold,modifier=Modifier.align(Alignment.TopStart).padding(2.dp).clearAndSetSemantics{},color=edgeColor)}
+                        fileLabel?.let{Text(it,fontSize=coordinateSize,lineHeight=coordinateSize,fontWeight=FontWeight.SemiBold,modifier=Modifier.align(Alignment.BottomEnd).padding(2.dp).clearAndSetSemantics{},color=edgeColor)}
                     }
                 }
             }
@@ -322,7 +341,7 @@ private fun Settings(m:KasifModel) {
     if(m.mode=="student") { StudentJoin(m); ReminderSettings() }
     Permissions(m)
     Info("Sunucu",BuildConfig.SERVER_ORIGIN)
-    Info("Android uygulaması","Native önizleme 0.3.1 · Kotlin / Jetpack Compose")
+    Info("Android uygulaması","Native önizleme 0.3.2 · Kotlin / Jetpack Compose")
     Button(onClick={m.signOut()},enabled=!m.busy){Text("Çıkış yap")}
 }
 @Composable
@@ -378,7 +397,7 @@ private fun Play(m:KasifModel,leave:()->Unit) {
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-    Text("Satranç Kaşifi Pro",style=MaterialTheme.typography.titleMedium,color=Green)
+    KasifBrand()
     if(connection.isNotBlank()) Text(connection,color=MaterialTheme.colorScheme.error)
     if(m.error.isNotBlank())Text(m.error,color=MaterialTheme.colorScheme.error)
     Headline("Maç yap","Onaylı arkadaşlarınla dostluk maçı oyna.")
