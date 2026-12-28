@@ -14,6 +14,7 @@ import {createPlay} from './play-store.mjs'
 import {access,pinMode,modeForRegistration} from './access.mjs'
 import {validTheme,licensedFile} from './piece-theme-model.mjs'
 import {tasks} from './tasks.mjs'
+import {createNativeStudy} from './native-study.mjs'
 import {createQuality} from './quality22.mjs'
 import {createClassMedia} from './class-media.mjs'
 const digest = (x) => createHash('sha256').update(x).digest('hex')
@@ -40,6 +41,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   const state = await store(file),
     { stmt, command, tick, authorized } = state
   const progress = await createProgress(state.db)
+  const nativeStudy = await createNativeStudy(state.db,progress)
   await state.db.exec('CREATE TABLE IF NOT EXISTS piece_preferences(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, theme TEXT NOT NULL)')
   const play = await createPlay(state.db)
   const classMedia=await createClassMedia(state.db)
@@ -378,6 +380,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         if(path==='/api/pro/admin') return reply(await operatorAction(state.db,uid,a))
         return reply({},404)
       }
+      if(path==='/api/native/study'){await limit('native-study:'+uid,120);return reply(await nativeStudy(uid,a))}
       if(path==='/api/play'){
         ensure(size<=32768||a.op==='chatSend'&&a.kind==='voice','İstek çok büyük.')
         await limit('play:'+uid,240)

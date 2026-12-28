@@ -75,6 +75,7 @@ test('Independent friend matches, websocket refresh, legal moves, private identi
  assert.ok(!JSON.stringify(ga).includes(a.id));assert.ok(!JSON.stringify(ga).includes(b.id));assert.ok([ga.white.alias,ga.black.alias].includes(a.handle));assert.ok(!('handle' in ga.white));assert.ok(!('username' in ga.white));assert.ok(!JSON.stringify(ga).includes(q.code))
  assert.equal((await play(out,'game',{game:ga.id})).status,400)
  const [white,black]=ga.side==='w'?[a,b]:[b,a]
+ const whiteBoard=(await ok(white,'game',{game:ga.id})).game;assert.ok(whiteBoard.fen.startsWith('rnbqkbnr/'));assert.ok(whiteBoard.legalMoves.includes('e2e4'));assert.equal((await ok(black,'game',{game:ga.id})).game.legalMoves.length,0)
  assert.equal((await play(black,'move',{game:ga.id,ply:0,from:'e7',to:'e5'})).status,400)
  assert.equal((await play(white,'move',{game:ga.id,ply:0,from:'e2',to:'e5'})).status,400)
  assert.equal((await play(white,'message',{game:ga.id,message:'not approved'})).status,400)

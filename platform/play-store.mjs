@@ -149,7 +149,9 @@ export async function createPlay(db){
   const w=await profile(row.white,now),b=await profile(row.black,now)
   const side=row.white===uid?'w':'b'
   const communication=await chat.view(row,uid,now)
-  return {id:row.id,...g,communication,side,white:publicProfile(w,now),black:publicProfile(b,now),drawOffer:g.drawOffer===uid?'mine':g.drawOffer?'theirs':null,messages:(communication.allowed.preset?g.messages:[]).map(({by,...v})=>({...v,side:by===uid?'mine':'theirs'})),now}
+  const board=replay(g)
+  const legalMoves=!g.result&&board.turn()===side?board.moves({verbose:true}).map(m=>m.from+m.to+(m.promotion||'')):[]
+  return {id:row.id,...g,fen:board.fen(),legalMoves,communication,side,white:publicProfile(w,now),black:publicProfile(b,now),drawOffer:g.drawOffer===uid?'mine':g.drawOffer?'theirs':null,messages:(communication.allowed.preset?g.messages:[]).map(({by,...v})=>({...v,side:by===uid?'mine':'theirs'})),now}
  }
  async function rules(uid,mem){
   const out=[]

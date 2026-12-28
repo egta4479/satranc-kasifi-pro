@@ -423,3 +423,34 @@ node .\deploy\lan-start.mjs stop
 Stop veritabanını ve sertifika hacmini silmez. IP değişirse önce stop yapın ve
 `.env.lan-docker` dosyasında yalnız LAN_IP ve ORIGIN değerlerini yeni IP ile
 düzenleyin (anahtarları değiştirmeyin); yeniden başlatın ve APK'yı yeniden üretin.
+
+### Gerçek Android uygulaması (Kotlin / Jetpack Compose)
+
+`native-android/` web sayfasını açan Capacitor paketinden ayrı bir Android projesidir.
+İlk önizleme öğrenci hesabıyla giriş/kayıt, 103 ders ve 6.000 bulmaca kataloğu,
+dokunmatik satranç tahtası, kişisel gelişim, ödev listesi ve onaylı arkadaşlarla
+çevrimiçi dostluk maçını içerir. Eğitim hamleleri sunucuda doğrulanır ve sonuçlar
+kişisel çalışma alanına kaydedilir. Mevcut web sürümünün rol ve iletişim kontrolleri
+değişmez. Turnuva katılımı, ödev çözme, kamera/mikrofon, tam sohbet,
+çevrimdışı eğitim, öğretmen/veli yönetimi ve yayın imzalama henüz native değil.
+
+**APK (GitHub Actions):** Actions → Android Native APK → Run workflow.
+`school_origin` alanına erişilebilen HTTPS sunucu adresini girin. LAN için yalnız
+açık kök sertifika Base64 değeri `lan_ca_base64` olarak isteğe bağlı verilebilir.
+Başarılı işin Artifacts bölümünden satranc-kasifi-native-test-apk alınır.
+Debug APK üretir; Play Store için imzalı AAB değildir.
+
+**Windows LAN testi:** sunucuyu önce güncel kodla başlatın. Örnek (IP'nizi uyarlayın):
+```powershell
+git pull
+node .\deploy\lan-start.mjs 192.168.0.33
+$env:SCHOOL_ORIGIN = "https://192.168.0.33:8443"
+$env:KASIF_LAN_CA = (Resolve-Path .lan-test/root.crt).Path
+node native-android/prepare.mjs
+gradle -p native-android testDebugUnitTest assembleDebug
+```
+Yerel derleme için JDK 17, Android SDK 36 ve Gradle 8.14.3 gerekir.
+APK: `native-android/app/build/outputs/apk/debug/app-debug.apk`.
+LAN CA yalnız debug paketinde ve ilgili IP adresinde güvenilir olur; cihazın
+genel sertifika deposuna yüklenmez. HTTPS doğrulaması devre dışı bırakılmaz.
+Android proje kaynakları eklendi; gerçek cihaz/derleme doğrulaması ayrıca gerekir.

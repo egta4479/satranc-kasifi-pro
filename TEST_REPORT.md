@@ -124,3 +124,8 @@
 
 ### 2.4.2 LAN düzeltmesi
 - Windows'tan bildirilen LAN testinde 8443 ve 3479 TCP erişimi, TURN/STUN ve Caddy sertifika üretimi başarılı; IP adresine TLS el sıkışması başarısızdı. SNI göndermeyen istemciler için Caddy default_sni ayarı eklendi, HTTPS ve TURN tanıları ayrıldı. İki LAN birim testi başarılı; gerçek kullanıcı ağı üzerinde tekrar doğrulama bekleniyor.
+
+### Native Android önizleme 0.1.0
+- Sunucu: öğrenciye özel katalog, hesap bazlı çalışma oturumu, yasal hamle doğrulama, yanlış hamle, hesaplar arası erişim reddi, tekrar tamamlamada tek kayıt ve ortak kişisel gelişim raporu testi eklendi.
+- Mevcut Node test paketi: 81/81 başarılı. Çevrimiçi maçların native FEN ve yasal hamle izdüşümü de sınandı.
+- Native Android projesi Kotlin/Compose olarak eklendi. Android SDK ve Gradle bu ortamda yok; JVM/Android derleme, APK ve gerçek cihaz testi henüz doğrulanmadı. GitHub Actions manuel test APK iş akışı eklendi.

@@ -65,3 +65,8 @@ yarn-error.log*
 *.jks
 *.keystore
 /.lan-test/
+
+/native-android/.gradle/
+/native-android/**/build/
+/native-android/local.properties
+/native-android/app/src/debug/
