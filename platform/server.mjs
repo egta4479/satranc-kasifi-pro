@@ -41,7 +41,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   const state = await store(file),
     { stmt, command, tick, authorized } = state
   const progress = await createProgress(state.db)
-  const nativeStudy = await createNativeStudy(state.db,progress)
+  const nativeStudy = await createNativeStudy(state.db,progress,command)
   await state.db.exec('CREATE TABLE IF NOT EXISTS piece_preferences(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, theme TEXT NOT NULL)')
   const play = await createPlay(state.db)
   const classMedia=await createClassMedia(state.db)

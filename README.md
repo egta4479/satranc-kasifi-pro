@@ -454,3 +454,14 @@ APK: `native-android/app/build/outputs/apk/debug/app-debug.apk`.
 LAN CA yalnız debug paketinde ve ilgili IP adresinde güvenilir olur; cihazın
 genel sertifika deposuna yüklenmez. HTTPS doğrulaması devre dışı bırakılmaz.
 Android proje kaynakları eklendi; gerçek cihaz/derleme doğrulaması ayrıca gerekir.
+
+#### Native 0.2.0
+Öğrenci için önerilen ders, aralıklı tekrar, okul daveti ve doğrulanan ödev çözümü;
+çevrimdışı ders paketi, Türkçe Android sesli okuma, iki seviyeli basit bilgisayar
+rakibi, okul turnuva masası, serbest mesaj, emoji ve sesli mesaj eklendi.
+Veli/personel hesapları için rol bazlı okul ekranı ve iletişim izinleri, sınıf/öğrenci
+ekleme, davet oluşturma, ödev ve turnuva oluşturma akışları eklendi.
+Çevrimdışı çalışma sonuçları doğrulanmış okul raporuna yazılmaz. Bilgisayar rakibi
+Stockfish değildir; sunucuda basit yasal hamle seçimi kullanır. Native canlı
+kamera/mikrofon görüşmesi, arka plan push bildirimleri ve web müfredatının bütün
+uzmanlık modülleri henüz tamamlanmadı.

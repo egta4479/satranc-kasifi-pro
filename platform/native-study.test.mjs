@@ -36,4 +36,29 @@ test('native student study: authenticated catalog, legal moves, no duplicate com
  const id=(await state.stmt('SELECT id FROM accounts WHERE handle=?').get('native-student-b')).id
  await fixtureMode(state,id,'staff')
  assert.equal((await study({op:'catalog'},b)).status,403)
+ assert.equal((await study({op:'recommend'})).status,200)
+ const bot=await study({op:'bot',moves:[],move:'e2e4',level:'easy'})
+ assert.equal(bot.status,200);assert.equal(bot.data.moves.length,2);assert.ok(bot.data.legalMoves.length)
+ assert.equal((await study({op:'bot',moves:[],move:'e2e5'})).status,400)
+ const school=async(cookie,op,extra={})=>post('/api/school',{op,...extra},cookie)
+ await fixtureMode(state,id,'staff',true)
+ let created=await school(b,'create',{name:'Native test school',nick:'Teacher'})
+ assert.equal(created.status,200)
+ let s=created.data
+ let enroll=await school(b,'enroll',{school:s.id,rev:s.rev,group:'2A',newGroup:true,name:'Pupil',withParent:true})
+ assert.equal(enroll.status,200,JSON.stringify(enroll.data));s=enroll.data
+ const invite=s.invites.find(x=>x.role==='Oyuncu')
+ assert.equal((await school(a,'join',{code:invite.code,name:'Pupil'})).status,200)
+ s=(await school(b,'read',{school:s.id})).data
+ const assigned=await school(b,'assign',{school:s.id,rev:s.rev,task:'film-0',group:'2A',due:'2099-01-01'})
+ assert.equal(assigned.status,200);s=assigned.data
+ const job=s.assignments[0]
+ const exercise=(await study({op:'startAssignment',school:s.id,assignment:job.id})).data
+ assert.equal(exercise.cursor,0)
+ const step=(await study({op:'move',attempt:exercise.attempt,cursor:0,move:'c4d6'})).data
+ const finish=await study({op:'move',attempt:step.attempt,cursor:2,move:'d6b7'})
+ assert.equal(finish.data.done,true)
+ assert.equal((await school(b,'read',{school:s.id})).data.attempts[0].ok,true)
+ assert.equal((await post('/api/pro/report',{scope:s.id},b)).data.students[0].summary.correct,1)
+
 })

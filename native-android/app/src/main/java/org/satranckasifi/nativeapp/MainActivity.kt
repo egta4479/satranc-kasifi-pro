@@ -27,13 +27,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-private val Green = Color(0xFF125849)
+internal val Green = Color(0xFF125849)
 private val Cream = Color(0xFFF2F7F2)
 private val Dark = Color(0xFF16392D)
 private val colors = lightColorScheme(primary=Green, onPrimary=Color.White, background=Cream, surface=Color.White, onSurface=Dark)
 class KasifModel : ViewModel() {
     val api = Api(BuildConfig.SERVER_ORIGIN)
     var logged by mutableStateOf(false)
+    var mode by mutableStateOf("student")
+    var assignment by mutableStateOf<JSONObject?>(null)
+    var offline by mutableStateOf(false)
     var handle by mutableStateOf("")
     var recovery by mutableStateOf("")
     var busy by mutableStateOf(false)
@@ -52,7 +55,7 @@ class KasifModel : ViewModel() {
     }
     fun signOut() = action {
         api.request("/api/auth",json("op" to "logout"))
-        api.forget(); logged=false; recovery=""; handle=""
+        api.forget(); logged=false; recovery=""; handle="";assignment=null;mode="student"
     }
 }
 class MainActivity : ComponentActivity() {
@@ -66,10 +69,11 @@ private val tabs=listOf("Ana Sayfa","Eğitimim","Maç Yap","Turnuvalar","Gelişi
 @Composable
 fun KasifApp(m: KasifModel) {
     var tab by remember(m.logged) { mutableIntStateOf(0) }
+    val menu=if(m.mode=="student")tabs else listOf("Okullarım","İzinler","Ayarlar")
     Scaffold(containerColor=Cream, bottomBar={
         if(m.logged) Surface(tonalElevation=3.dp) {
             Column(Modifier.navigationBarsPadding().padding(4.dp)) {
-                tabs.chunked(3).forEachIndexed { r, group ->
+                menu.chunked(3).forEachIndexed { r, group ->
                     Row(Modifier.fillMaxWidth()) {
                         group.forEachIndexed { c, name ->
                             val i=r*3+c
@@ -89,7 +93,7 @@ fun KasifApp(m: KasifModel) {
             Text("Satranç Kaşifi Pro", style=MaterialTheme.typography.titleMedium,color=Green)
             if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if(m.error.isNotBlank()) Text(m.error,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
-            if(!m.logged) Login(m) else {
+            if(!m.logged) { if(m.offline) OfflineStudy {m.offline=false} else Login(m) } else {
                 if(m.recovery.isNotEmpty()) Card {
                     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Text("Kurtarma kodun",style=MaterialTheme.typography.titleLarge)
@@ -97,12 +101,12 @@ fun KasifApp(m: KasifModel) {
                         Button(onClick={m.recovery=""}) { Text("Kaydettim") }
                     }
                 }
-                when(tab){
+                if(m.mode!="student") when(tab){0->SchoolPanel(m);1->Permissions(m);2->Settings(m)} else when(tab){
                     0 -> Home(m){tab=it}
                     1 -> Study(m)
                     2 -> Play(m)
-                    3 -> Info("Turnuvalar","Native turnuva katılımı henüz hazır değil. Turnuvalar web sürümünde kullanılabilir.")
-                    4 -> Progress(m)
+                    3 -> Tournaments(m)
+                    4 -> Progress(m){tab=1}
                     5 -> Settings(m)
                 }
             }
@@ -110,28 +114,48 @@ fun KasifApp(m: KasifModel) {
     }
 }
 @Composable
-private fun Headline(title:String, desc:String) {
+internal fun Headline(title:String, desc:String) {
     Text(title,style=MaterialTheme.typography.headlineMedium)
     Text(desc,style=MaterialTheme.typography.bodyMedium)
 }
 @Composable
-private fun Info(title:String,desc:String) { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(title,style=MaterialTheme.typography.titleLarge); Text(desc) } } }
+internal fun Info(title:String,desc:String) { Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) { Text(title,style=MaterialTheme.typography.titleLarge); Text(desc) } } }
 @Composable
 private fun Login(m:KasifModel) {
     var handle by remember { mutableStateOf("") }; var pass by remember { mutableStateOf("") }
     var register by remember { mutableStateOf(false) }
+    var mode by remember {mutableStateOf("student")}
+    var consent by remember {mutableStateOf(false)}
+    var role by remember {mutableStateOf("Oyuncu")}
+    var code by remember {mutableStateOf("")}
+    var nick by remember {mutableStateOf("")}
+    var schoolName by remember {mutableStateOf("")}
+    var admissionType by remember {mutableStateOf("personal")}
     Headline(if(register) "Hesap oluştur" else "Hoş geldin!", "Satranç yolculuğuna başla.")
+    Row { listOf("student" to "Öğrenci","staff" to "Personel","parent" to "Veli").forEach{ (id,label)-> FilterChip(selected=mode==id,enabled=!m.busy,onClick={mode=id;admissionType=if(id=="student")"personal" else "join";role=if(id=="student")"Oyuncu" else if(id=="staff")"Öğretmen" else "Veli"},label={Text(label)}) } }
+    if(register){
+        if(mode=="staff") Row {FilterChip(selected=admissionType=="join",onClick={admissionType="join"},label={Text("Öğretmen daveti")});FilterChip(selected=admissionType=="create",onClick={admissionType="create"},label={Text("Okul kur")})}
+        if(mode=="student") Row {FilterChip(selected=admissionType=="personal",onClick={admissionType="personal"},label={Text("Bireysel")});FilterChip(selected=admissionType=="join",onClick={admissionType="join"},label={Text("Okul daveti")})}
+        if(admissionType!="personal") OutlinedTextField(nick,{nick=it},label={Text("Takma ad")})
+        if(admissionType=="join") OutlinedTextField(code,{code=it},label={Text("Davet kodu")})
+        if(admissionType=="create") OutlinedTextField(schoolName,{schoolName=it},label={Text("Okul adı")})
+        Row(verticalAlignment=Alignment.CenterVertically){Checkbox(consent,{consent=it});Text("Yetişkin onayı var / yetkiliyim")}
+    }
     OutlinedTextField(handle,{handle=it},label={Text("Kullanıcı adı")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(pass,{pass=it},label={Text("Parola")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
     if(register) Text("Kullanıcı adı 4–32 karakter, parola en az 12 karakter. Kişisel bilgilerini kullanıcı adına yazma. Güvenli kullanıcı adın maçlarda görünebilir.")
-    Button(enabled=!m.busy&&handle.isNotBlank()&&pass.length>=12,onClick={
+    Button(enabled=!m.busy&&handle.isNotBlank()&&pass.length>=12&&(!register||consent),onClick={
         m.action {
-            val r=m.api.request("/api/auth",json("op" to if(register)"register" else "login","handle" to handle.trim(),"password" to pass,"expectedMode" to "student"))
-            if(r.optString("mode")!="student"){m.api.request("/api/auth",json("op" to "logout"));m.api.forget();error("Öğrenci hesabı gerekli.")}
+            val body=json("op" to if(register)"register" else "login","handle" to handle.trim(),"password" to pass,"expectedMode" to mode)
+            if(register) body.put("admission",json("kind" to admissionType,"adultConfirmed" to consent,"name" to nick,"code" to code,"role" to role,"schoolName" to schoolName))
+            val r=m.api.request("/api/auth",body)
+            if(r.optString("mode")!=mode){m.api.request("/api/auth",json("op" to "logout"));m.api.forget();error("Hesap türü uyuşmuyor.")}
+            m.mode=mode
             m.handle=handle.trim();m.recovery=r.optString("recovery");pass="";m.logged=true
         }
     },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) { Text(if(register)"Hesap oluştur" else "Giriş yap") }
     TextButton(onClick={register=!register}) {Text(if(register)"Zaten hesabım var" else "Yeni öğrenci hesabı oluştur")}
+    OutlinedButton(onClick={m.offline=true}){Text("Çevrimdışı dersler")}
     Text("Sunucu: ${BuildConfig.SERVER_ORIGIN}",style=MaterialTheme.typography.bodySmall)
 }
 @Composable
@@ -152,11 +176,17 @@ private fun Study(m:KasifModel) {
     var catalog by remember {mutableStateOf<JSONObject?>(null)}
     var current by remember {mutableStateOf<JSONObject?>(null)}
     fun fetch() = m.action { catalog=m.api.study("catalog","kind" to kind,"offset" to offset) }
-    LaunchedEffect(Unit){fetch()}
+    var recommendations by remember {mutableStateOf<JSONObject?>(null)}
+    LaunchedEffect(Unit){m.action{
+        val job=m.assignment
+        if(job!=null){current=m.api.study("startAssignment","school" to job.optString("school"),"assignment" to job.optString("id"));m.assignment=null}
+        else {recommendations=m.api.study("recommend");catalog=m.api.study("catalog","kind" to kind,"offset" to offset)}
+    }}
     val exercise=current
     if(exercise!=null) {
         TextButton(onClick={current=null},enabled=!m.busy){Text("← Ders listesi")}
         Headline(exercise.optString("title"),exercise.optString("instruction"))
+        SpeakText(exercise.optString("instruction"))
         Text("Adım ${exercise.optInt("cursor")} / ${exercise.optInt("total")}  ·  Yardım / hata: ${exercise.optInt("mistakes")}")
         LinearProgressIndicator(progress={exercise.optInt("cursor").toFloat()/exercise.optInt("total",1).coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
         Board(exercise.optString("fen"),exercise.optString("side")=="b",exercise.strings("legalMoves"),!m.busy) { move ->
@@ -174,6 +204,10 @@ private fun Study(m:KasifModel) {
         return
     }
     Headline("Eğitimim","Bir ders seç veya kolaydan zora bulmaca çöz.")
+    recommendations?.let { r ->
+        Info("Macera yolun","Tamamlanan ders: "+r.optInt("completed")+" / "+r.optInt("total"))
+        r.objects("items").forEach{item-> Card(onClick={m.action{current=m.api.study("start","id" to item.optString("id"))}},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(item.optString("reason"));Text(item.optString("title"))}}}
+    }
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
         listOf("lesson" to "Dersler","puzzle" to "Bulmacalar").forEach { (id,label) ->
             FilterChip(selected=kind==id,onClick={if(!m.busy){kind=id;offset=0;fetch()}},label={Text(label)})
@@ -193,11 +227,13 @@ private fun Study(m:KasifModel) {
     }
 }
 @Composable
-private fun Board(fen:String,black:Boolean,legal:List<String>,enabled:Boolean,onMove:(String)->Unit) {
+internal fun Board(fen:String,black:Boolean,legal:List<String>,enabled:Boolean,onMove:(String)->Unit) {
     val pieces=remember(fen){runCatching{ChessModel.squares(fen)}.getOrDefault(emptyMap())}
     val squares=remember(black){ChessModel.coordinates(black)}
     var selected by remember(fen){mutableStateOf("")}
     var promotion by remember(fen){mutableStateOf<List<String>>(emptyList())}
+    var contrast by remember {mutableStateOf(false)}
+    Row(verticalAlignment=Alignment.CenterVertically){Checkbox(contrast,{contrast=it});Text("Yüksek kontrast")}
     val glyphs="♔♕♖♗♘♙♚♛♜♝♞♟"
     val keys="KQRBNPkqrbnp"
     Column(Modifier.fillMaxWidth().widthIn(max=520.dp).border(2.dp,Green)) {
@@ -207,7 +243,7 @@ private fun Board(fen:String,black:Boolean,legal:List<String>,enabled:Boolean,on
                     val light=(sq[0]-'a'+sq[1].digitToInt())%2==0
                     val p=pieces[sq];val target=selected.isNotEmpty()&&legal.any{it.startsWith(selected+sq)}
                     Box(Modifier.weight(1f).aspectRatio(1f)
-                        .background(if(sq==selected) Color(0xFFF5CA67) else if(target) Color(0xFFD5C16D) else if(light)Color(0xFFEBEDD3) else Color(0xFF83A894))
+                        .background(if(sq==selected) Color(0xFFF5CA67) else if(target) Color(0xFFD5C16D) else if(contrast&&light)Color.White else if(contrast)Color(0xFF8B8B8B) else if(light)Color(0xFFEBEDD3) else Color(0xFF83A894))
                         .semantics { contentDescription=ChessModel.label(sq,p) }
                         .clickable(enabled=enabled&&legal.isNotEmpty()) {
                             val options=legal.filter{it.startsWith(selected+sq)&&selected.length==2}
@@ -230,7 +266,7 @@ private fun Board(fen:String,black:Boolean,legal:List<String>,enabled:Boolean,on
     },confirmButton={},dismissButton={TextButton(onClick={promotion=emptyList()}){Text("Vazgeç")}})
 }
 @Composable
-private fun Progress(m:KasifModel) {
+private fun Progress(m:KasifModel,onStudy:()->Unit) {
     var data by remember {mutableStateOf<JSONObject?>(null)}
     var assignments by remember {mutableStateOf<JSONObject?>(null)}
     fun refresh()=m.action{
@@ -248,16 +284,20 @@ private fun Progress(m:KasifModel) {
     Text("Okul ödevlerim",style=MaterialTheme.typography.titleLarge)
     assignments?.let {
         if(it.objects("assignments").isEmpty()) Text("Henüz ödev yok.")
-        it.objects("assignments").forEach { a -> Info(a.optString("title"),a.optString("schoolName")+" · "+a.optString("due")+" · "+if(a.optBoolean("completed"))"Tamamlandı" else "Bekliyor") }
+        it.objects("assignments").forEach { a -> Info(a.optString("title"),a.optString("schoolName")+" · "+a.optString("due")+" · "+if(a.optBoolean("completed"))"Tamamlandı" else "Bekliyor")
+            if(!a.optBoolean("completed")) Button(onClick={m.assignment=a;onStudy()}){Text("Ödevi çöz")}
+        }
     }
     OutlinedButton(onClick={refresh()},enabled=!m.busy){Text("Yenile")}
 }
 @Composable
 private fun Settings(m:KasifModel) {
     Headline("Ayarlar","Hesabın ve bağlantın")
-    Info("Öğrenci hesabı",m.handle)
+    Info("Hesap",m.handle)
+    if(m.mode=="student") StudentJoin(m)
+    Permissions(m)
     Info("Sunucu",BuildConfig.SERVER_ORIGIN)
-    Info("Android uygulaması","Native önizleme 0.1.0 · Kotlin / Jetpack Compose")
+    Info("Android uygulaması","Native önizleme 0.2.0 · Kotlin / Jetpack Compose")
     Button(onClick={m.signOut()},enabled=!m.busy){Text("Çıkış yap")}
 }
 @Composable
@@ -267,6 +307,8 @@ private fun Play(m:KasifModel) {
     var code by remember {mutableStateOf("")}
     var notice by remember {mutableStateOf("")}
     var resign by remember {mutableStateOf(false)}
+    var bot by remember {mutableStateOf(false)}
+    if(bot){BotGame(m){bot=false};return}
     suspend fun refresh() {
         val id=game?.optString("id")
         if(!id.isNullOrEmpty()) game=m.api.play("game","game" to id).optJSONObject("game")
@@ -321,12 +363,13 @@ private fun Play(m:KasifModel) {
                     }
                 }
             }
-            Text("Sesli, görüntülü görüşme ve serbest yazışma henüz native sürümde yoktur.",style=MaterialTheme.typography.bodySmall)
+            MatchChat(m,g){refresh()}
             if(resign) AlertDialog(onDismissRequest={resign=false},title={Text("Maçı terk etmek istiyor musun?")},confirmButton={TextButton(onClick={resign=false;send("resign","game" to id)}){Text("Terk et")}},dismissButton={TextButton(onClick={resign=false}){Text("Devam et")}})
         }else Button(onClick={game=null;m.action{refresh()}},enabled=!m.busy){Text("Oyun merkezine dön")}
         return
     }
     Headline("Maç yap","Onaylı arkadaşlarınla dostluk maçı oyna.")
+    Button(onClick={bot=true},enabled=!m.busy){Text("Bilgisayara karşı oyna")}
     if(notice.isNotBlank())Text(notice,color=Green)
     lobby?.optJSONObject("me")?.let {
         Info("Arkadaş kodun",it.optString("code"))
@@ -343,6 +386,7 @@ private fun Play(m:KasifModel) {
                 "sent" -> Text("İstek gönderildi.")
                 "friend" -> Button(enabled=!m.busy&&f.optBoolean("mayPlay"),onClick={send("challenge","person" to f.optString("id"),"control" to "free")}){Text("Maç daveti gönder")}
             }
+            TextButton(enabled=!m.busy,onClick={send("block","person" to f.optString("id"))}){Text("Engelle")}
             TextButton(enabled=!m.busy,onClick={send("friendRemove","person" to f.optString("id"))}){Text("Arkadaşlıktan çıkar / isteği sil")}
         } }
     }

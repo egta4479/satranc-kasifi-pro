@@ -129,3 +129,9 @@
 - Sunucu: öğrenciye özel katalog, hesap bazlı çalışma oturumu, yasal hamle doğrulama, yanlış hamle, hesaplar arası erişim reddi, tekrar tamamlamada tek kayıt ve ortak kişisel gelişim raporu testi eklendi.
 - Mevcut Node test paketi: 81/81 başarılı. Çevrimiçi maçların native FEN ve yasal hamle izdüşümü de sınandı.
 - Native Android projesi Kotlin/Compose olarak eklendi. Android SDK ve Gradle bu ortamda yok; JVM/Android derleme, APK ve gerçek cihaz testi henüz doğrulanmadı. GitHub Actions manuel test APK iş akışı eklendi.
+
+### Native 0.2.0
+Sunucu entegrasyon testine öneri, bilgisayar hamlesi, okul daveti, gerçek ödev
+tamamlama ve okul raporunda sonuç doğrulaması eklendi. Çevrimdışı ders verileri
+mevcut derslerden derleme sırasında oluşturulur. Android derlemesi GitHub Actions
+ile kontrol edilmelidir; kamera/mikrofon aktarım ve fiziksel cihaz testi yapılmadı.
