@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {launch} from './server.mjs'
+import {tasks} from './tasks.mjs'
 import {fixtureMode} from './test-fixture.mjs'
 test('native student study: authenticated catalog, legal moves, no duplicate completion and shared progress',async t=>{
  const {server,state,sockets}=await launch()
@@ -37,6 +38,23 @@ test('native student study: authenticated catalog, legal moves, no duplicate com
  await fixtureMode(state,id,'staff')
  assert.equal((await study({op:'catalog'},b)).status,403)
  assert.equal((await study({op:'recommend'})).status,200)
+ const map=await study({op:'adventure'})
+ assert.equal(map.data.islands.length,36)
+ assert.equal(map.data.islands[0].unlocked,true)
+ assert.equal(map.data.islands[1].unlocked,false)
+ assert.equal((await study({op:'bossStart',island:0})).status,403)
+ for(const mission of map.data.islands[0].missions){
+   let x=(await study({op:'start',id:mission.id})).data
+   while(!x.done){const r=await study({op:'move',attempt:x.attempt,cursor:x.cursor,move:tasks.get(mission.id).line[x.cursor]});assert.equal(r.status,200);x=r.data}
+ }
+ const updated=await study({op:'adventure'})
+ assert.ok(updated.data.islands[0].missions.every(x=>x.done))
+ const boss=await study({op:'bossStart',island:0})
+ assert.equal(boss.status,200);assert.ok(boss.data.legalMoves.length)
+ assert.equal((await study({op:'bossMove',island:0,attempt:boss.data.attempt,ply:0,move:'a1a8'},b)).status,403)
+ const played=await study({op:'bossMove',island:0,attempt:boss.data.attempt,ply:0,move:boss.data.legalMoves[0]})
+ assert.equal(played.status,200);assert.ok(played.data.moves.length>=1)
+
  const bot=await study({op:'bot',moves:[],move:'e2e4',level:'easy'})
  assert.equal(bot.status,200);assert.equal(bot.data.moves.length,2);assert.ok(bot.data.legalMoves.length)
  assert.equal((await study({op:'bot',moves:[],move:'e2e5'})).status,400)

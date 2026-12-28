@@ -135,3 +135,7 @@ Sunucu entegrasyon testine öneri, bilgisayar hamlesi, okul daveti, gerçek öde
 tamamlama ve okul raporunda sonuç doğrulaması eklendi. Çevrimdışı ders verileri
 mevcut derslerden derleme sırasında oluşturulur. Android derlemesi GitHub Actions
 ile kontrol edilmelidir; kamera/mikrofon aktarım ve fiziksel cihaz testi yapılmadı.
+
+### Android native 0.3.0
+- Sunucu tarafında gerçek Stockfish hamlesi, görev ilerlemesi ve ada erişim kontrolleri otomatik test kapsamına alınmıştır.
+- Fiziksel cihaz, ağlar arası medya, erişilebilirlik ve Android bildirim kabul senaryoları NATIVE_DEVICE_TEST.md içindedir. Bunlar cihaz testi yapılmadan başarılı sayılmaz.

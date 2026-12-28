@@ -38,6 +38,8 @@ internal fun SpeakText(text:String) {
 
 @Composable
 internal fun OfflineStudy(back:()->Unit) {
+    var advanced by remember{mutableStateOf(false)}
+    if(advanced){AdvancedAcademy{advanced=false};return}
     val context=LocalContext.current
     val rows=remember {runCatching{JSONArray(context.assets.open("offline-lessons.json").bufferedReader().use{it.readText()})}.getOrNull()}
     var selected by remember {mutableStateOf<JSONObject?>(null)}
@@ -47,6 +49,7 @@ internal fun OfflineStudy(back:()->Unit) {
     val lesson=selected
     if(lesson==null){
         Headline("Çevrimdışı eğitim","İnternet olmadan dersleri çalış. Bu alıştırmalar okul veya hesap puanına yazılmaz.")
+        OutlinedButton(onClick={advanced=true}){Text("Uzmanlık kütüphanesi")}
         if(rows==null){Text("Ders paketi bulunamadı.");return}
         repeat(rows.length()){i->val t=rows.getJSONObject(i);Card(onClick={selected=t;step=0;feedback=""},modifier=Modifier.fillMaxWidth()){Text(t.optString("title"),Modifier.padding(14.dp))}}
     }else{
@@ -73,8 +76,8 @@ internal fun BotGame(m:KasifModel,back:()->Unit) {
     fun start()=m.action{game=m.api.study("bot","moves" to JSONArray(),"level" to level)}
     LaunchedEffect(Unit){start()}
     TextButton(onClick=back){Text("← Oyun merkezi")}
-    Headline("Bilgisayara karşı","Antrenman maçı · derecesiz")
-    Row {listOf("easy" to "Başlangıç","medium" to "Taktikçi").forEach{(id,label)->FilterChip(selected=level==id,onClick={level=id},label={Text(label)})}}
+    Headline("Bilgisayara karşı","Stockfish 17.1 Lite · derecesiz")
+    listOf("easy" to "Başlangıç","medium" to "Orta","advanced" to "İleri","expert" to "Usta").chunked(2).forEach{row->Row{row.forEach{(id,label)->FilterChip(selected=level==id,onClick={level=id},label={Text(label)})}}}
     game?.let{g->
         Board(g.optString("fen"),false,g.strings("legalMoves"),!m.busy){u->m.action{game=m.api.study("bot","moves" to g.optJSONArray("moves"),"move" to u,"level" to level)}}
         if(g.optString("result").isNotBlank())Text("Sonuç: "+g.optString("result"))
@@ -214,7 +217,6 @@ internal fun MatchChat(m:KasifModel,g:JSONObject,refresh:suspend ()->Unit){
         Button(enabled=!m.busy&&message.isNotBlank(),onClick={val text=message;m.action{m.api.play("chatSend","game" to id,"kind" to "text","text" to text);message="";refresh()}}){Text("Gönder")}
     }
     if(allowed.optBoolean("voice"))VoiceRecord(m,id,refresh)
-    Text("Sesli/görüntülü canlı görüşme henüz Android'de hazır değil.",style=MaterialTheme.typography.bodySmall)
     var report by remember {mutableStateOf(false)}
     TextButton(onClick={report=true}){Text("Oyuncuyu bildir")}
     if(report)AlertDialog(onDismissRequest={report=false},title={Text("Bildirim nedeni")},text={Column{listOf("Uygunsuz mesaj","Rahatsız etme","Kişisel bilgi isteme","Uygunsuz ses veya görüntü","Diğer").forEach{reason->TextButton(onClick={report=false;send("chatReport","reason" to reason)}){Text(reason)}}}},confirmButton={},dismissButton={TextButton(onClick={report=false}){Text("Vazgeç")}})

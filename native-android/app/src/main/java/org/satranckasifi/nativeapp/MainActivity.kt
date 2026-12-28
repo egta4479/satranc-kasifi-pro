@@ -53,6 +53,7 @@ class KasifModel : ViewModel() {
             } finally { busy=false }
         }
     }
+    fun finishCall(game:String,call:String) { viewModelScope.launch { runCatching { api.play("chatEnd","game" to game,"call" to call) } } }
     fun signOut() = action {
         api.request("/api/auth",json("op" to "logout"))
         api.forget(); logged=false; recovery=""; handle="";assignment=null;mode="student"
@@ -171,6 +172,9 @@ private fun Home(m:KasifModel,go:(Int)->Unit) {
 }
 @Composable
 private fun Study(m:KasifModel) {
+    var area by remember {mutableStateOf("")}
+    if(area=="adventure"){Adventure(m){area=""};return}
+    if(area=="specialist"){AdvancedAcademy{area=""};return}
     var kind by remember {mutableStateOf("lesson")}
     var offset by remember {mutableIntStateOf(0)}
     var catalog by remember {mutableStateOf<JSONObject?>(null)}
@@ -204,6 +208,8 @@ private fun Study(m:KasifModel) {
         return
     }
     Headline("Eğitimim","Bir ders seç veya kolaydan zora bulmaca çöz.")
+    Button(onClick={area="adventure"},modifier=Modifier.fillMaxWidth()){Text("Satranç macerası · 36 ada")}
+    OutlinedButton(onClick={area="specialist"},modifier=Modifier.fillMaxWidth()){Text("Uzmanlık eğitimi")}
     recommendations?.let { r ->
         Info("Macera yolun","Tamamlanan ders: "+r.optInt("completed")+" / "+r.optInt("total"))
         r.objects("items").forEach{item-> Card(onClick={m.action{current=m.api.study("start","id" to item.optString("id"))}},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(item.optString("reason"));Text(item.optString("title"))}}}
@@ -294,10 +300,10 @@ private fun Progress(m:KasifModel,onStudy:()->Unit) {
 private fun Settings(m:KasifModel) {
     Headline("Ayarlar","Hesabın ve bağlantın")
     Info("Hesap",m.handle)
-    if(m.mode=="student") StudentJoin(m)
+    if(m.mode=="student") { StudentJoin(m); ReminderSettings() }
     Permissions(m)
     Info("Sunucu",BuildConfig.SERVER_ORIGIN)
-    Info("Android uygulaması","Native önizleme 0.2.0 · Kotlin / Jetpack Compose")
+    Info("Android uygulaması","Native önizleme 0.3.0 · Kotlin / Jetpack Compose")
     Button(onClick={m.signOut()},enabled=!m.busy){Text("Çıkış yap")}
 }
 @Composable
@@ -363,6 +369,7 @@ private fun Play(m:KasifModel) {
                     }
                 }
             }
+            NativeCallPanel(m,g){refresh()}
             MatchChat(m,g){refresh()}
             if(resign) AlertDialog(onDismissRequest={resign=false},title={Text("Maçı terk etmek istiyor musun?")},confirmButton={TextButton(onClick={resign=false;send("resign","game" to id)}){Text("Terk et")}},dismissButton={TextButton(onClick={resign=false}){Text("Devam et")}})
         }else Button(onClick={game=null;m.action{refresh()}},enabled=!m.busy){Text("Oyun merkezine dön")}

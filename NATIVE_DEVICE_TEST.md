@@ -1,0 +1,19 @@
+# Native Android 0.3.0 — fiziksel cihaz kabul testi
+Durum: cihazda uygulanmadı. Her satırın sonucunu, model/Android sürümü, ağ ve hata ile kaydedin. Çocuk hesabı yerine yetkili yetişkin test hesapları kullanın; kamera görüntülerini kaydetmeyin.
+
+| Senaryo | Beklenen |
+| --- | --- |
+| İki Android cihaz, aynı Wi-Fi, HTTPS ve güvenilen LAN CA | Giriş, arkadaşlık ve maç, beyaz/siyah hamleleri eşleşir. |
+| Android ve web, aynı Wi-Fi | Görüntülü arama, karşı cihaz zil sesi, kabul, iki yönlü video ve ses. |
+| Android ve web, farklı ağlar (mobil veri + Wi-Fi) | Her ikisinin erişebildiği HTTPS/TURN kurulumu, gerçek relay akışı; özel LAN adresi ile bu test yapılamaz. |
+| Kamera/mikrofon iznini reddetmek | Görüşme başlamaz, anlaşılır durum gösterilir. |
+| Görüşmede kamera/mikrofon kapatmak ve bitirmek | Karşı tarafta medya kesilir; kamera/mikrofon göstergeleri görüşme bitince kapanır. |
+| Öğretmen/veli görüşme iznini kapatır | Aktif çağrı kapanır; yeniden arama yapılamaz. |
+| Arka plana geçiş, ekran dönmesi, ağ kopması | Kamera/mikrofon kapatılır; takılma ve yanlış arama durumu olmamalı. |
+| Android 13+ bildirim izni, uygulama kapalı | İzin verilirse günlük hatırlatma; reddedilirse bildirim gösterilmez. Android zamanlaması kesin değildir. |
+| Küçük telefon/tablet, yatay/dikey, büyük sistem yazısı, TalkBack | Tahta hamleleri ve tüm kontroller erişilebilir; taşma veya örtüşme olmamalı. |
+| Eğitim/macerada 2 görev ve bölüm sonu | Kilitler açılır, ilerleme web hesabına yansır. |
+| Dört Stockfish seviyesi | Geçerli karşı hamle, mat/pat/terfi, yeni oyun. |
+| Uzmanlık kütüphanesi | 57 ders, 6 seviye, 200 açılış, 200 maç, 440 final; doğru hamle ve pozisyon gösterimi. |
+
+Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddiası değildir.

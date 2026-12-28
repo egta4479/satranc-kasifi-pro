@@ -25,3 +25,18 @@ const lessons=library.filter(t=>t.id.startsWith('film-')).map(t=>{
  return {id:t.id,title:t.title,side,frames}
 })
 writeFileSync(join(dir,'offline-lessons.json'),JSON.stringify(lessons))
+
+// Shared specialist curriculum, opening repertoire, master games and exact final snapshots.
+const {lessons:mastery,lessonFen,groups}=await import('../academy-v19/mastery-lessons.mjs')
+const {repertoire,archive}=await import('../academy-v19/mastery-archive.mjs')
+const {curriculum}=await import('../academy-v19/coach6-data.mjs')
+const {tablebaseCases}=await import('../academy-v19/tablebase-v6.mjs')
+const {extraFinals}=await import('../academy-v19/finals9.mjs')
+const gameFrames=san=>{const c=new Chess(),frames=[c.fen()];for(const m of san.split(' ')){if(!m)continue;c.move(m);frames.push(c.fen())}return frames}
+writeFileSync(join(dir,'specialist.json'),JSON.stringify({
+ mastery:mastery.map(x=>({...x,fen:lessonFen(x),category:groups[x.group]})),
+ curriculum,
+ openings:repertoire.map(x=>({...x,frames:gameFrames(x.san)})),
+ archive:archive.map(x=>({...x,frames:gameFrames(x.san)})),
+ finals:[...tablebaseCases,...extraFinals].map(x=>({id:x.id,name:x.name,fen:x.fen,category:x.category,moves:x.moves.map(m=>({uci:m.uci,san:m.san,category:m.category})),source:x.source}))
+}))

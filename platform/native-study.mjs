@@ -3,6 +3,17 @@ import {Chess} from '../lib/chess.mjs'
 import {library,tasks} from './tasks.mjs'
 import {access} from './access.mjs'
 import {ProError} from './progress-pro.mjs'
+import {stockfishMove} from './native-stockfish.mjs'
+import {chapters} from '../academy-v19/insight11.mjs'
+import {tablebaseCases} from '../academy-v19/tablebase-v6.mjs'
+import {extraFinals} from '../academy-v19/finals9.mjs'
+const finals=[...tablebaseCases,...extraFinals]
+const seas=['Zümrüt Denizi','Mercan Denizi','Kehribar Denizi','Gök Denizi','Gece Denizi','Kutup Denizi']
+function questData(p){try{const q=JSON.parse(p.data['sk-quest11']||'{}');return q&&typeof q==='object'&&!Array.isArray(q)?q:{}}catch{return {}}}
+const unlocked=(q,i)=>chapters.slice(0,i).every((_,n)=>q['boss'+n]===true)
+function chapter(i){return Number.isInteger(i)&&i>=0&&i<chapters.length?chapters[i]:null}
+async function markQuest(progress,uid,key){const p=await progress.read(uid,'personal');const q=questData(p);q[key]=true;await progress.write(uid,'personal',p.revision,{...p.data,'sk-quest11':JSON.stringify(q)})}
+
 const lessons=library.filter(t=>t.id.startsWith('film-'))
 const puzzles=library.filter(t=>t.id.startsWith('p-')).sort((a,b)=>a.rating-b.rating)
 const require=(ok,message,status=400)=>{if(!ok)throw new ProError(message,status)}
@@ -21,8 +32,38 @@ export async function createNativeStudy(db,progress,schoolCommand){
  const {stmt,tx,postgres}=db
  await db.exec('CREATE TABLE IF NOT EXISTS native_study(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,task TEXT NOT NULL,attempt TEXT NOT NULL,cursor INTEGER NOT NULL,mistakes INTEGER NOT NULL,done INTEGER NOT NULL)')
  await db.exec('CREATE TABLE IF NOT EXISTS native_assignment(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,attempt TEXT NOT NULL,school TEXT NOT NULL,assignment TEXT NOT NULL)')
+ await db.exec('CREATE TABLE IF NOT EXISTS native_boss(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,attempt TEXT NOT NULL,island INTEGER NOT NULL,moves TEXT NOT NULL,done INTEGER NOT NULL)')
  return async (uid,a)=>{
   require((await access(db,uid)).mode==='student','Bu bölüm öğrenci hesaplarına aittir.',403)
+  if(a.op==='adventure'){
+   const q=questData(await progress.read(uid,'personal'))
+   return {islands:chapters.map((c,i)=>({index:i,name:c[0],topic:c[1],character:c[2],icon:c[3],sea:seas[Math.floor(i/6)],hint:c[7],unlocked:unlocked(q,i),done:q['boss'+i]===true,missions:[c[4],c[5]].map(id=>({id:'p-'+id,done:q[id]===true}))}))}
+  }
+  if(a.op==='bossStart'||a.op==='bossMove'){
+   return tx(async()=>{
+    const q=questData(await progress.read(uid,'personal')),c=chapter(a.island)
+    require(c&&unlocked(q,a.island)&&q[c[4]]===true&&q[c[5]]===true,'Önce iki ada görevini tamamla.',403)
+    const t=finals.find(t=>t.id===c[6]),initial=t?.fen||c[6],side=new Chess(initial).turn()
+    let row
+    if(a.op==='bossStart'){
+     row={attempt:randomUUID(),moves:'[]',done:0}
+     await stmt('INSERT INTO native_boss VALUES(?,?,?,?,?) ON CONFLICT(account) DO UPDATE SET attempt=excluded.attempt,island=excluded.island,moves=excluded.moves,done=0').run(uid,row.attempt,a.island,row.moves,0)
+    }else{
+     row=await stmt('SELECT * FROM native_boss WHERE account=?'+(postgres?' FOR UPDATE':'')).get(uid)
+     require(row&&row.attempt===a.attempt&&row.island===a.island&&!row.done,'Karşılaşma değişti.',409)
+    }
+    const moves=JSON.parse(row.moves),g=new Chess(initial);for(const u of moves)move(g,u)
+    if(a.op==='bossMove'){
+     require(moves.length===a.ply&&moves.length<300&&g.turn()===side&&legalUci(g).includes(a.move),'Geçersiz hamle.')
+     move(g,a.move);moves.push(a.move)
+     if(!g.isGameOver()){const u=await stockfishMove(g.fen(),Math.min(20,Math.floor(a.island/2)),200);move(g,u);moves.push(u)}
+    }
+    const done=g.isGameOver()||moves.length>=300,win=g.isCheckmate()&&g.turn()!==side,draw=g.isDraw(),success=done&&(win||draw&&t?.category==='draw')
+    if(success)await markQuest(progress,uid,'boss'+a.island)
+    await stmt('UPDATE native_boss SET moves=?,done=? WHERE account=?').run(JSON.stringify(moves),Number(done),uid)
+    return {attempt:row.attempt,island:a.island,title:c[0],character:c[2],hint:c[7],side,fen:g.fen(),moves,legalMoves:done?[]:legalUci(g),done,success}
+   })
+  }
   if(a.op==='recommend'){
    const p=await progress.read(uid,'personal')
    let history=[];try{history=JSON.parse(p.data['sk-events-v4']||'[]');if(!Array.isArray(history))history=[]}catch{}
@@ -42,10 +83,9 @@ export async function createNativeStudy(db,progress,schoolCommand){
     require(!c.isGameOver()&&legalUci(c).includes(a.move),'Geçersiz hamle.')
     move(c,a.move);moves.push(a.move)
     if(!c.isGameOver()){
-     const options=c.moves({verbose:true}),values={p:1,n:3,b:3,r:5,q:9,k:0}
-     const sorted=options.map(m=>({m,score:(values[m.captured]||0)*10+(m.promotion?8:0)+(m.san.includes('+')?1:0)+Math.random()})).sort((x,y)=>y.score-x.score)
-     const choice=a.level==='easy'?options[Math.floor(Math.random()*options.length)]:sorted[0].m
-     const u=choice.from+choice.to+(choice.promotion||'');move(c,u);moves.push(u)
+     const difficulty={easy:0,medium:5,advanced:12,expert:20}
+     const u=await stockfishMove(c.fen(),difficulty[a.level]??5,a.level==='expert'?600:220)
+     move(c,u);moves.push(u)
     }
    }
    return {fen:c.fen(),moves,legalMoves:c.isGameOver()?[]:legalUci(c),result:c.isCheckmate()?(c.turn()==='w'?'0-1':'1-0'):c.isDraw()?'½':''}
@@ -99,6 +139,9 @@ export async function createNativeStudy(db,progress,schoolCommand){
    if(row.done){
     const assignment=await stmt('SELECT * FROM native_assignment WHERE account=? AND attempt=?').get(uid,row.attempt)
     if(assignment)await schoolCommand(uid,{op:'answer',school:assignment.school,assignment:assignment.assignment,moves:t.line.filter((_,i)=>i%2===0)})
+    const q=questData(await progress.read(uid,'personal'))
+    const island=chapters.findIndex((c,i)=>unlocked(q,i)&&[c[4],c[5]].includes(t.id.slice(2)))
+    if(t.id.startsWith('p-')&&island>=0)await markQuest(progress,uid,t.id.slice(2))
     for(const scope of ['personal',...(assignment?[assignment.school]:[])]){
      const p=await progress.read(uid,scope)
      let events=[];try{const old=JSON.parse(p.data['sk-events-v4']||'[]');if(Array.isArray(old))events=old}catch{}

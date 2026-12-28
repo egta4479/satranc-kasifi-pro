@@ -71,3 +71,4 @@ yarn-error.log*
 /native-android/local.properties
 /native-android/app/src/debug/
 /native-android/app/src/main/assets/offline-lessons.json
+/native-android/app/src/main/assets/specialist.json

@@ -465,3 +465,12 @@ ekleme, davet oluşturma, ödev ve turnuva oluşturma akışları eklendi.
 Stockfish değildir; sunucuda basit yasal hamle seçimi kullanır. Native canlı
 kamera/mikrofon görüşmesi, arka plan push bildirimleri ve web müfredatının bütün
 uzmanlık modülleri henüz tamamlanmadı.
+
+### Native Android 0.3.0 — ileri eğitim ve görüşme (önizleme)
+- Eğitimim: 36 ada, gerçek görevler ve ilerleme kaydı web ile ortak; iki görevden sonra Stockfish bölüm sonu rakibi.
+- Uzmanlık: 57 ders, 6 seviyenin sınav soruları, 200 açılış, 200 usta maçı ve 440 oyun sonu. Cihazdaki kütüphane internet gerektirmeden okunabilir; bu yerel çalışmalar doğrulanmış okul puanına eklenmez. Açılış ve maçlar hamle hamle incelenebilir.
+- Bilgisayar rakibi: sunucuda Stockfish 17.1 Lite; 4 zorluk, en fazla 2 eşzamanlı motor işlemi. İnternet/sunucu bağlantısı gerekir.
+- Canlı görüşme: Android WebRTC, TURN-only, sunucudaki mevcut iletişim izinleri ve karşı tarafın açık kabulü. Kamera/mikrofon kullanıcı izni gerekir; arka planda görüşme sürdürülmez.
+- Ayarlar: isteğe bağlı günlük eğitim hatırlatması (WorkManager). Bu yerel bildirimdir; sunucudan gerçek zamanlı davet/ödev/arama push bildirimi için ayrı FCM projesi ve sunucu entegrasyonu gerekir.
+- APK: Actions → Android Native APK → Run workflow; HTTPS adresini ve gerekiyorsa yalnızca LAN açık kök CA sertifikasını girin. Derleme bitince Artifacts bölümünden test APK ZIP'ini indirin. Push derlemesi sadece CI kontrolüdür.
+- Android fiziksel cihaz kabul testi: [NATIVE_DEVICE_TEST.md](NATIVE_DEVICE_TEST.md).
