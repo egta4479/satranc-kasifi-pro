@@ -474,3 +474,14 @@ uzmanlık modülleri henüz tamamlanmadı.
 - Ayarlar: isteğe bağlı günlük eğitim hatırlatması (WorkManager). Bu yerel bildirimdir; sunucudan gerçek zamanlı davet/ödev/arama push bildirimi için ayrı FCM projesi ve sunucu entegrasyonu gerekir.
 - APK: Actions → Android Native APK → Run workflow; HTTPS adresini ve gerekiyorsa yalnızca LAN açık kök CA sertifikasını girin. Derleme bitince Artifacts bölümünden test APK ZIP'ini indirin. Push derlemesi sadece CI kontrolüdür.
 - Android fiziksel cihaz kabul testi: [NATIVE_DEVICE_TEST.md](NATIVE_DEVICE_TEST.md).
+
+#### Native 0.3.4 — Eğitim akışı
+Hesapla girilen 103 sesli ders, web kütüphanesindeki konu sırasıyla listelenir.
+Ders sonunda sonraki derse geçiş, tekrar çalışma, tamamlanan / yardımsız
+tamamlanan ders sayacı ve çalışma durumları gösterilir. Son açık normal
+çalışma, yeni bir çalışma başlatılmadıysa sunucudaki aynı hamleden sürdürülür.
+Eski Android kayıtları ve aynı kişisel alandaki web film kayıtları tanınır;
+yeni Android film sonuçları web film ve tekrar kayıt biçiminde saklanır.
+Ödev bitince sonraki genel derse otomatik geçilmez.
+Bu sürüm hem yeni APK hem de güncel sunucu imajı gerektirir.
+Çevrimdışı ve yerel uzmanlık çalışmaları bu hesap ilerlemesine dahil değildir.

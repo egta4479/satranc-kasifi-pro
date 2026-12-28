@@ -20,7 +20,7 @@ test('native student study: authenticated catalog, legal moves, no duplicate com
  const a=await account('native-student-a'),b=await account('native-student-b')
  const study=(data,cookie=a)=>post('/api/native/study',data,cookie)
  assert.equal((await study({op:'catalog'},'')).status,401)
- const catalog=await study({op:'catalog',kind:'lesson'});assert.ok(catalog.data.total>=100);assert.equal(catalog.data.items.length,40);assert.equal(catalog.data.items[0].line,undefined)
+ const catalog=await study({op:'catalog',kind:'lesson'});assert.ok(catalog.data.total>=100);assert.equal(catalog.data.items.length,40);assert.equal(catalog.data.items[0].line,undefined);assert.equal(catalog.data.completed,0);assert.equal(catalog.data.items[0].id,'film-1');assert.equal(catalog.data.items[0].completed,false)
  const {data: first}=await study({op:'start',id:'film-0'})
  assert.equal(first.cursor,0);assert.ok(first.legalMoves.includes('c4d6'))
  assert.equal((await study({op:'move',attempt:first.attempt,cursor:0,move:'c4d6'},b)).status,409)
@@ -31,9 +31,34 @@ test('native student study: authenticated catalog, legal moves, no duplicate com
  assert.equal(next.cursor,2)
  next=(await study({op:'move',attempt:first.attempt,cursor:2,move:'d6b7'})).data
  assert.equal(next.done,true)
+ assert.equal(next.next.id,'film-2')
+ assert.equal(next.assignment,false)
+ const after=(await study({op:'catalog',kind:'lesson'})).data
+ assert.equal(after.completed,1);assert.equal(after.mastered,0)
+ assert.equal(after.items.find(x=>x.id==='film-0').completed,true)
+ assert.equal(after.items.find(x=>x.id==='film-0').mastered,false)
+ assert.equal((await study({op:'recommend'})).data.items[0].id,'film-1')
+ assert.equal((await study({op:'catalog',kind:'lesson'},b)).data.completed,0)
  assert.equal((await study({op:'move',attempt:first.attempt,cursor:2,move:'d6b7'})).data.done,true)
  const report=await post('/api/pro/report',{scope:'personal'},a)
  assert.equal(report.data.summary.attempts,1);assert.equal(report.data.summary.correct,0)
+ // The same personal progress is exposed to the web player under its film record format.
+ const boot=await (await fetch(root+'/learn/personal/profiles14.js',{headers:{cookie:a}})).text()
+ assert.match(boot,/sk-coach6-v1/);assert.match(boot,/sk-srs-v5/)
+ // Existing web and pre-upgrade Android completions are recognized, even with help.
+ const old=(await post('/api/pro/save',{scope:'personal',revision:0,data:{
+  'sk-events-v4':JSON.stringify([{id:'film-3',ts:Date.now(),clean:false}]),
+  'sk-coach6-v1':JSON.stringify({version:1,attempts:[{kind:'film',id:'1',id2:'web-1',ts:Date.now(),ok:true,group:'film'}]})
+ }},b))
+ assert.equal(old.status,200)
+ const shared=(await study({op:'catalog',kind:'lesson'},b)).data
+ assert.equal(shared.completed,2);assert.equal(shared.mastered,1)
+ assert.equal((await study({op:'recommend'},b)).data.items[0].id,'film-5')
+ const resumed=(await study({op:'start',id:next.next.id,resume:true})).data
+ const pending=(await study({op:'recommend'})).data.items[0]
+ assert.equal(pending.id,resumed.id);assert.equal(pending.inProgress,true)
+ assert.equal((await study({op:'start',id:resumed.id,resume:true})).data.attempt,resumed.attempt)
+ assert.notEqual((await study({op:'start',id:resumed.id,resume:false})).data.attempt,resumed.attempt)
  const id=(await state.stmt('SELECT id FROM accounts WHERE handle=?').get('native-student-b')).id
  await fixtureMode(state,id,'staff')
  assert.equal((await study({op:'catalog'},b)).status,403)
@@ -72,10 +97,12 @@ test('native student study: authenticated catalog, legal moves, no duplicate com
  assert.equal(assigned.status,200);s=assigned.data
  const job=s.assignments[0]
  const exercise=(await study({op:'startAssignment',school:s.id,assignment:job.id})).data
- assert.equal(exercise.cursor,0)
+ assert.equal(exercise.cursor,0);assert.equal(exercise.assignment,true)
  const step=(await study({op:'move',attempt:exercise.attempt,cursor:0,move:'c4d6'})).data
  const finish=await study({op:'move',attempt:step.attempt,cursor:2,move:'d6b7'})
- assert.equal(finish.data.done,true)
+ assert.equal(finish.data.done,true);assert.equal(finish.data.next,null)
+ const mastery=(await study({op:'catalog',kind:'lesson'})).data
+ assert.equal(mastery.items.find(x=>x.id==='film-0').mastered,true)
  assert.equal((await school(b,'read',{school:s.id})).data.attempts[0].ok,true)
  assert.equal((await post('/api/pro/report',{scope:s.id},b)).data.students[0].summary.correct,1)
 

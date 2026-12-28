@@ -64,10 +64,12 @@ class KasifModel : ViewModel() {
     var requestedCallId by mutableStateOf<String?>(null)
     var handledCallId by mutableStateOf<String?>(null)
     var currentStudy by mutableStateOf<JSONObject?>(null)
+    var studyKind by mutableStateOf("lesson")
+    var studyOffset by mutableIntStateOf(0)
     private var onlineSequence=0L
     fun resetOnline(){
         onlineSequence++;liveGame=null;onlineLobby=null;onlineConnection="";botMode=false
-        requestedCallId=null;handledCallId=null;currentStudy=null
+        requestedCallId=null;handledCallId=null;currentStudy=null;studyKind="lesson";studyOffset=0
     }
     suspend fun refreshOnline(poll:Boolean=false,preferLobby:Boolean=false){
         if(!logged||mode!="student")return
@@ -122,12 +124,14 @@ fun KasifApp(m: KasifModel) {
     val playTab=m.logged&&m.mode=="student"&&tab==2
     val inMatch=playTab&&m.liveGame!=null&&!m.botMode
     val menu=if(m.mode=="student")tabs else listOf("Okullarım","İzinler","Ayarlar")
+    val scroll=rememberScrollState()
+    LaunchedEffect(tab,m.currentStudy?.optString("attempt"),m.currentStudy?.optBoolean("done")){scroll.scrollTo(0)}
     Scaffold(containerColor=Cream, bottomBar={
         if(m.logged&&!inMatch) KasifNavigation(menu,tab){tab=it;m.error="";if(it!=2)m.botMode=false}
     }) { insets ->
         if(playTab){
             Box(Modifier.fillMaxSize().padding(insets)){Play(m){m.botMode=false;tab=0}}
-        }else Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
+        }else Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             KasifBrand()
             Box(Modifier.fillMaxWidth().height(4.dp)){if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())}
@@ -207,7 +211,7 @@ private fun Home(m:KasifModel,go:(Int)->Unit) {
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text("Merhaba, ${m.handle}!",color=Color.White,style=MaterialTheme.typography.headlineMedium)
                 Text("Bugün yeni bir şey öğren.",color=Color(0xFFD3EAE0))
-                Button(onClick={go(1)},colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Green)){Text("Eğitime başla")}
+                Button(onClick={go(1)},colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Green)){Text(if(m.currentStudy!=null)"Eğitime devam et" else "Eğitimim")}
             }
             Surface(color=Color(0xFFDAE8D6),shape=RoundedCornerShape(18.dp),modifier=Modifier.size(86.dp)){
                 ClassicPiece('N',Modifier.padding(10.dp))
@@ -232,28 +236,65 @@ private fun Study(m:KasifModel) {
     var area by remember {mutableStateOf("")}
     if(area=="adventure"){Adventure(m){area=""};return}
     if(area=="specialist"){AdvancedAcademy{area=""};return}
-    var kind by remember {mutableStateOf("lesson")}
-    var offset by remember {mutableIntStateOf(0)}
     var catalog by remember {mutableStateOf<JSONObject?>(null)}
-    fun fetch() = m.action { catalog=m.api.study("catalog","kind" to kind,"offset" to offset) }
     var recommendations by remember {mutableStateOf<JSONObject?>(null)}
+    val kind=m.studyKind
+    val offset=m.studyOffset
+    suspend fun refreshCatalog(k:String=m.studyKind,o:Int=m.studyOffset) {
+        val page=m.api.study("catalog","kind" to k,"offset" to o)
+        val rec=m.api.study("recommend")
+        catalog=page;recommendations=rec;m.studyKind=k;m.studyOffset=o
+    }
+    fun fetch(k:String=kind,o:Int=offset) = m.action { refreshCatalog(k,o) }
+    fun open(id:String,resume:Boolean=true)=m.action {
+        val next=m.api.study("start","id" to id,"resume" to resume)
+        m.studyKind=if(id.startsWith("film-"))"lesson" else "puzzle"
+        val number=next.optInt("number")
+        if(number>0)m.studyOffset=((number-1)/40)*40
+        m.currentStudy=next
+    }
+    fun backToList()=m.action{
+        m.currentStudy=null
+        refreshCatalog()
+    }
     LaunchedEffect(Unit){m.action{
         val job=m.assignment
         if(job!=null){m.currentStudy=m.api.study("startAssignment","school" to job.optString("school"),"assignment" to job.optString("id"));m.assignment=null}
-        else if(m.currentStudy==null){recommendations=m.api.study("recommend");catalog=m.api.study("catalog","kind" to kind,"offset" to offset)}
+        else if(m.currentStudy==null)refreshCatalog()
     }}
     val exercise=m.currentStudy
     if(exercise!=null) {
-        TextButton(onClick={m.currentStudy=null;fetch()},enabled=!m.busy){Text("← Ders listesi")}
-        Headline(exercise.optString("title"),exercise.optString("instruction"))
-        SpeakText(exercise.optString("instruction"))
-        Text("Adım ${exercise.optInt("cursor")} / ${exercise.optInt("total")}  ·  Yardım / hata: ${exercise.optInt("mistakes")}")
-        LinearProgressIndicator(progress={exercise.optInt("cursor").toFloat()/exercise.optInt("total",1).coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
-        Board(exercise.optString("fen"),exercise.optString("side")=="b",exercise.strings("legalMoves"),!m.busy) { move ->
+        val done=exercise.optBoolean("done")
+        val lesson=exercise.optString("id").startsWith("film-")
+        val assignment=exercise.optBoolean("assignment")
+        TextButton(onClick={backToList()},enabled=!m.busy){Text("‹ Çalışmalarıma dön")}
+        val number=exercise.optInt("number")
+        if(number>0&&!assignment) Text((if(lesson)"Ders" else "Bulmaca")+" $number / "+exercise.optInt("count"),style=MaterialTheme.typography.labelLarge,color=Green)
+        exercise.optString("topic").takeIf{it.isNotBlank()}?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+        Headline(exercise.optString("title"),if(done)"Çalışmayı tamamladın." else exercise.optString("instruction"))
+        if(done){
+            val helped=exercise.optInt("mistakes")>0
+            Info("✓ "+(if(lesson)"Ders tamamlandı!" else "Çalışma tamamlandı!"),if(helped)"Sonucun kaydedildi. İstersen daha sonra yardımsız tekrar et." else "Tebrikler, yardımsız tamamladın! Sonucun kaydedildi.")
+            val next=exercise.optJSONObject("next")
+            if(!assignment&&next!=null){
+                Button(onClick={open(next.optString("id"),false)},enabled=!m.busy,modifier=Modifier.fillMaxWidth()){
+                    Column(horizontalAlignment=Alignment.CenterHorizontally,modifier=Modifier.padding(vertical=4.dp)){
+                        Text(if(lesson)"Sonraki derse geç →" else "Sonraki bulmacaya geç →")
+                        Text(next.optString("title"),style=MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if(!assignment) OutlinedButton(onClick={open(exercise.optString("id"),false)},enabled=!m.busy,modifier=Modifier.fillMaxWidth()){Text("Tekrar çalış")}
+            OutlinedButton(onClick={backToList()},enabled=!m.busy,modifier=Modifier.fillMaxWidth()){Text(if(assignment)"Eğitimime dön" else if(next==null)"Çalışma listesine dön" else "Ders listesine dön")}
+        }else{
+            SpeakText(exercise.optString("instruction"))
+            Text("Adım ${exercise.optInt("cursor")} / ${exercise.optInt("total")}  ·  Yardım / hata: ${exercise.optInt("mistakes")}")
+            LinearProgressIndicator(progress={exercise.optInt("cursor").toFloat()/exercise.optInt("total",1).coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
+        }
+        Board(exercise.optString("fen"),exercise.optString("side")=="b",exercise.strings("legalMoves"),!m.busy&&!done) { move ->
             m.action { m.currentStudy=m.api.study("move","attempt" to exercise.optString("attempt"),"cursor" to exercise.optInt("cursor"),"move" to move) }
         }
-        if(exercise.optBoolean("done")) Info("Tebrikler!","Çalışma hesabına kaydedildi.")
-        else {
+        if(!done) {
             if(exercise.has("correct")&&!exercise.optBoolean("correct")) Text("Bir daha düşün. Başka bir hamle dene.",color=Green)
             if(exercise.has("hint")) Text("İpucu: ${exercise.optString("hint").take(2)} karesindeki taşı ${exercise.optString("hint").drop(2).take(2)} karesine götür.")
             OutlinedButton(enabled=!m.busy,onClick={m.action {
@@ -263,28 +304,62 @@ private fun Study(m:KasifModel) {
         }
         return
     }
-    Headline("Eğitimim","Bir ders seç veya kolaydan zora bulmaca çöz.")
-    Button(onClick={area="adventure"},modifier=Modifier.fillMaxWidth()){Text("Satranç macerası · 36 ada")}
-    OutlinedButton(onClick={area="specialist"},modifier=Modifier.fillMaxWidth()){Text("Uzmanlık eğitimi")}
+    Headline("Eğitimim","Temelden ileriye, adım adım öğren.")
     recommendations?.let { r ->
-        Info("Macera yolun","Tamamlanan ders: "+r.optInt("completed")+" / "+r.optInt("total"))
-        r.objects("items").forEach{item-> Card(onClick={m.action{m.currentStudy=m.api.study("start","id" to item.optString("id"))}},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(item.optString("reason"));Text(item.optString("title"))}}}
+        val total=r.optInt("total")
+        val completed=r.optInt("completed")
+        Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=MaterialTheme.shapes.large,modifier=Modifier.fillMaxWidth()){
+            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("Ders ilerlemen",style=MaterialTheme.typography.titleMedium)
+                Text("$completed / $total ders tamamlandı",style=MaterialTheme.typography.titleLarge)
+                LinearProgressIndicator(progress={completed.toFloat()/total.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
+                Text("${r.optInt("mastered")} ders yardımsız tamamlandı",style=MaterialTheme.typography.bodySmall)
+                val next=r.objects("items").firstOrNull{it.optString("reason") in listOf("Sıradaki ders","Kaldığın ders")}
+                if(next!=null){
+                    Text(next.optString("title"),style=MaterialTheme.typography.titleMedium)
+                    Button(onClick={open(next.optString("id"))},enabled=!m.busy,modifier=Modifier.fillMaxWidth()){Text(if(next.optBoolean("inProgress"))"Kaldığın yerden devam et" else if(completed==0)"İlk derse başla" else "Sıradaki derse geç")}
+                }else if(total>0&&completed==total) Text("Tüm dersleri tamamladın!")
+            }
+        }
+        r.objects("items").filter{it.optString("reason") !in listOf("Sıradaki ders","Kaldığın ders")}.forEach{item->
+            OutlinedCard(onClick={open(item.optString("id"))},enabled=!m.busy,modifier=Modifier.fillMaxWidth()){
+                Column(Modifier.padding(12.dp)){Text(item.optString("reason"),style=MaterialTheme.typography.labelLarge,color=Green);Text(item.optString("title"))}
+            }
+        }
     }
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        OutlinedButton(onClick={area="adventure"},modifier=Modifier.weight(1f)){Text("Satranç macerası")}
+        OutlinedButton(onClick={area="specialist"},modifier=Modifier.weight(1f)){Text("Uzmanlık eğitimi")}
+    }
+    Text("Ders kütüphanesi",style=MaterialTheme.typography.titleLarge)
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
         listOf("lesson" to "Dersler","puzzle" to "Bulmacalar").forEach { (id,label) ->
-            FilterChip(selected=kind==id,onClick={if(!m.busy){kind=id;offset=0;fetch()}},label={Text(label)})
+            FilterChip(selected=kind==id,onClick={if(!m.busy&&kind!=id)fetch(id,0)},label={Text(label)})
         }
     }
     val total=catalog?.optInt("total")?:0
-    Text("$total çalışma")
+    if(catalog!=null)Text("${catalog?.optInt("completed")} / $total tamamlandı · ${offset+1}–${minOf(offset+40,total)}",style=MaterialTheme.typography.bodySmall)
+    var previousTopic=""
     catalog?.objects("items")?.forEach { item ->
-        Card(onClick={m.action{m.currentStudy=m.api.study("start","id" to item.optString("id"))}},enabled=!m.busy,modifier=Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(16.dp).fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { Text(item.optString("title"),modifier=Modifier.weight(1f));Text("→",color=Green) }
+        val topic=item.optString("topic")
+        if(topic.isNotBlank()&&topic!=previousTopic){Text(topic,style=MaterialTheme.typography.titleSmall);previousTopic=topic}
+        val completed=item.optBoolean("completed")
+        val mastered=item.optBoolean("mastered")
+        val inProgress=item.optBoolean("inProgress")
+        val status=when{inProgress&&completed->"Tekrar sürüyor";inProgress->"Devam ediyor";mastered->"✓ Yardımsız tamamlandı";completed->"✓ Tamamlandı · Tekrar önerilir";else->"Henüz başlanmadı"}
+        OutlinedCard(onClick={open(item.optString("id"))},enabled=!m.busy,modifier=Modifier.fillMaxWidth()) {
+            Row(Modifier.padding(14.dp).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                Surface(shape=MaterialTheme.shapes.medium,color=if(completed)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.size(40.dp)){
+                    Box(contentAlignment=Alignment.Center){Text(if(completed)"✓" else if(inProgress)"▶" else item.optInt("number").takeIf{it>0}?.toString()?:"○",color=Green)}
+                }
+                Column(Modifier.weight(1f)){Text(item.optString("title"),style=MaterialTheme.typography.titleMedium);Text(status,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                Text("›",color=Green,fontSize=24.sp)
+            }
         }
     }
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(enabled=offset>0&&!m.busy,onClick={offset=(offset-40).coerceAtLeast(0);fetch()}){Text("Önceki")}
-        OutlinedButton(enabled=offset+40<total&&!m.busy,onClick={offset+=40;fetch()}){Text("Sonraki")}
+        OutlinedButton(enabled=offset>0&&!m.busy,onClick={fetch(kind,(offset-40).coerceAtLeast(0))}){Text("Önceki")}
+        OutlinedButton(enabled=offset+40<total&&!m.busy,onClick={fetch(kind,offset+40)}){Text("Sonraki")}
         TextButton(enabled=!m.busy,onClick={fetch()}){Text("Yenile")}
     }
 }

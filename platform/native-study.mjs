@@ -1,6 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {Chess} from '../lib/chess.mjs'
 import {library,tasks} from './tasks.mjs'
+import {libraryLeaves} from '../academy-v19/library-index.mjs'
 import {access} from './access.mjs'
 import {ProError} from './progress-pro.mjs'
 import {stockfishMove} from './native-stockfish.mjs'
@@ -14,7 +15,24 @@ const unlocked=(q,i)=>chapters.slice(0,i).every((_,n)=>q['boss'+n]===true)
 function chapter(i){return Number.isInteger(i)&&i>=0&&i<chapters.length?chapters[i]:null}
 async function markQuest(progress,uid,key){const p=await progress.read(uid,'personal');const q=questData(p);q[key]=true;await progress.write(uid,'personal',p.revision,{...p.data,'sk-quest11':JSON.stringify(q)})}
 
-const lessons=library.filter(t=>t.id.startsWith('film-'))
+// Same topic order as the web lesson library, starting with basic rules.
+const lessons=libraryLeaves().filter(x=>x.type==='film').map(x=>({...tasks.get('film-'+x.film),topic:x.trail.join(' · ')}))
+const readJSON=(data,key,fallback)=>{try{return JSON.parse(data[key]||'null')??fallback}catch{return fallback}}
+function historyOf(data){
+ const events=readJSON(data,'sk-events-v4',[]),coach=readJSON(data,'sk-coach6-v1',{})
+ return [...(Array.isArray(events)?events.filter(x=>x&&tasks.has(x.id)&&typeof x.clean==='boolean'):[]),
+ ...(Array.isArray(coach?.attempts)?coach.attempts.filter(x=>x?.kind==='film'&&!x.exam&&tasks.has('film-'+x.id)&&typeof x.ok==='boolean').map(x=>({id:'film-'+x.id,clean:x.ok,ts:x.ts})):[])].sort((a,b)=>a.ts-b.ts)
+}
+function completionOf(data,history=historyOf(data)){
+ const done=new Map(),stored=readJSON(data,'sk-native-study-done-v1',{})
+ for(const [id,level] of Object.entries(stored||{}))if(tasks.has(id)&&[1,2].includes(level))done.set(id,level)
+ for(const x of history)done.set(x.id,Math.max(done.get(x.id)||0,x.clean?2:1))
+ return done
+}
+function itemView(t,done,active){
+ const level=done.get(t.id)||0
+ return {id:t.id,title:t.title,rating:t.rating,topic:t.topic,completed:level>0,mastered:level===2,inProgress:active?.task===t.id&&!active.done,number:(t.id.startsWith('film-')?lessons:puzzles).findIndex(x=>x.id===t.id)+1}
+}
 const puzzles=library.filter(t=>t.id.startsWith('p-')).sort((a,b)=>a.rating-b.rating)
 const require=(ok,message,status=400)=>{if(!ok)throw new ProError(message,status)}
 const move=(c,u)=>c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]})
@@ -26,7 +44,8 @@ function position(t,cursor){
 }
 function view(row,t,extra={}){
  const c=position(t,row.cursor),done=Boolean(row.done)
- return {attempt:row.attempt,id:t.id,title:t.title,cursor:row.cursor,total:t.line.length,done,mistakes:row.mistakes,fen:c.fen(),side:position(t,0).turn(),legalMoves:done?[]:legalUci(c),instruction:t.steps?.[row.cursor]||(done?'Çalışma tamamlandı.':'En iyi hamleyi bul.'),...extra}
+ const seq=t.id.startsWith('film-')?lessons:puzzles,i=seq.findIndex(x=>x.id===t.id),next=seq[i+1]
+ return {attempt:row.attempt,id:t.id,title:t.title,cursor:row.cursor,total:t.line.length,done,mistakes:row.mistakes,fen:c.fen(),side:position(t,0).turn(),legalMoves:done?[]:legalUci(c),instruction:t.steps?.[row.cursor]||(done?'Çalışma tamamlandı.':'En iyi hamleyi bul.'),number:i+1,count:seq.length,topic:seq[i]?.topic,assignment:Boolean(row.assignment),next:!row.assignment&&done&&i>=0&&next?{id:next.id,title:next.title}:null,...extra}
 }
 export async function createNativeStudy(db,progress,schoolCommand){
  const {stmt,tx,postgres}=db
@@ -66,13 +85,15 @@ export async function createNativeStudy(db,progress,schoolCommand){
   }
   if(a.op==='recommend'){
    const p=await progress.read(uid,'personal')
-   let history=[];try{history=JSON.parse(p.data['sk-events-v4']||'[]');if(!Array.isArray(history))history=[]}catch{}
-   const last=new Map(history.filter(x=>x&&typeof x.id==='string').map(x=>[x.id,x]))
+   const history=historyOf(p.data),done=completionOf(p.data,history)
+   const last=new Map(history.map(x=>[x.id,x]))
    const now=Date.now(), intervals=[1,3,7,14,30], review=lessons.find(t=>last.has(t.id)&&(!last.get(t.id).clean||now-last.get(t.id).ts>=intervals[Math.min(4,Math.max(0,history.filter(x=>x.id===t.id&&x.clean).length-1))]*86400000))
-   const next=lessons.find(t=>!last.get(t.id)?.clean)||lessons[0]
+   const next=lessons.find(t=>!done.has(t.id))
    const recent=history.slice(-20),accuracy=recent.length?recent.filter(x=>x.clean).length/recent.length:0
-   const rating=800+Math.floor(accuracy*1000), puzzle=puzzles.find(t=>t.rating>=rating&&!last.get(t.id)?.clean)||puzzles[0]
-   return {items:[{id:next.id,title:next.title,reason:'Sıradaki ders'},...(review?[{id:review.id,title:review.title,reason:'Tekrar zamanı'}]:[]),{id:puzzle.id,title:puzzle.title,reason:'Sana uygun bulmaca'}],completed:lessons.filter(t=>last.get(t.id)?.clean).length,total:lessons.length}
+   const rating=800+Math.floor(accuracy*1000), puzzle=puzzles.find(t=>t.rating>=rating&&!done.has(t.id))||puzzles[0]
+   const active=await stmt('SELECT n.* FROM native_study n LEFT JOIN native_assignment a ON n.account=a.account WHERE n.account=? AND a.account IS NULL AND n.done=0').get(uid)
+   const activeLesson=active&&lessons.find(t=>t.id===active.task)
+   return {items:[...(activeLesson?[{...itemView(activeLesson,done,active),reason:'Kaldığın ders'}]:next?[{...itemView(next,done,active),reason:'Sıradaki ders'}]:[]),...(review&&review.id!==activeLesson?.id?[{...itemView(review,done,active),reason:'Tekrar zamanı'}]:[]),{...itemView(puzzle,done,active),reason:'Sana uygun bulmaca'}],completed:lessons.filter(t=>done.has(t.id)).length,mastered:lessons.filter(t=>done.get(t.id)===2).length,total:lessons.length}
   }
   if(a.op==='bot'){
    require(Array.isArray(a.moves)&&a.moves.length<=300&&a.moves.every(u=>typeof u==='string'&&/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(u)),'Geçersiz oyun.')
@@ -102,7 +123,9 @@ export async function createNativeStudy(db,progress,schoolCommand){
   if(a.op==='catalog'){
    const list=a.kind==='lesson'?lessons:puzzles
    const offset=Number.isSafeInteger(a.offset)?Math.max(0,a.offset):0
-   return {total:list.length,items:list.slice(offset,offset+40).map(({id,title,rating})=>({id,title,rating}))}
+   const done=completionOf((await progress.read(uid,'personal')).data)
+   const active=await stmt('SELECT n.* FROM native_study n LEFT JOIN native_assignment a ON n.account=a.account WHERE n.account=? AND a.account IS NULL AND n.done=0').get(uid)
+   return {total:list.length,completed:list.filter(t=>done.has(t.id)).length,mastered:list.filter(t=>done.get(t.id)===2).length,items:list.slice(offset,offset+40).map(t=>itemView(t,done,active))}
   }
   return tx(async()=>{
    if(a.op==='start'||a.op==='startAssignment'){
@@ -113,7 +136,11 @@ export async function createNativeStudy(db,progress,schoolCommand){
      require(s.me.role==='Oyuncu'&&assignment&&!s.attempts.some(x=>x.assignment===assignment.id&&x.ok),'Ödev bulunamadı veya tamamlandı.',403)
     }
     const t=tasks.get(assignment?.task||a.id);require(t,'Çalışma bulunamadı.',404)
-    const row={attempt:randomUUID(),cursor:0,mistakes:0,done:0}
+    if(!assignment&&a.resume===true){
+     const current=await stmt('SELECT n.* FROM native_study n LEFT JOIN native_assignment a ON n.account=a.account WHERE n.account=? AND a.account IS NULL AND n.done=0').get(uid)
+     if(current?.task===t.id)return view(current,t)
+    }
+    const row={attempt:randomUUID(),cursor:0,mistakes:0,done:0,assignment:Boolean(assignment)}
     await stmt('INSERT INTO native_study(account,task,attempt,cursor,mistakes,done) VALUES(?,?,?,?,?,?) ON CONFLICT(account) DO UPDATE SET task=excluded.task,attempt=excluded.attempt,cursor=0,mistakes=0,done=0').run(uid,t.id,row.attempt,0,0,0)
     await stmt('DELETE FROM native_assignment WHERE account=?').run(uid)
     if(assignment)await stmt('INSERT INTO native_assignment VALUES(?,?,?,?)').run(uid,row.attempt,a.school,assignment.id)
@@ -122,6 +149,8 @@ export async function createNativeStudy(db,progress,schoolCommand){
    const row=await stmt('SELECT * FROM native_study WHERE account=?'+(postgres?' FOR UPDATE':'')).get(uid)
    require(row&&row.attempt===a.attempt,'Çalışma değişti. Yeniden açın.',409)
    const t=tasks.get(row.task)
+   const assignment=await stmt('SELECT * FROM native_assignment WHERE account=? AND attempt=?').get(uid,row.attempt)
+   row.assignment=Boolean(assignment)
    require(t,'Çalışma bulunamadı.',404)
    if(a.op==='resume'||row.done)return view(row,t)
    require(a.cursor===row.cursor,'Çalışma ilerledi. Yeniden açın.',409)
@@ -137,15 +166,32 @@ export async function createNativeStudy(db,progress,schoolCommand){
    else row.mistakes++
    row.done=Number(row.cursor===t.line.length)
    if(row.done){
-    const assignment=await stmt('SELECT * FROM native_assignment WHERE account=? AND attempt=?').get(uid,row.attempt)
     if(assignment)await schoolCommand(uid,{op:'answer',school:assignment.school,assignment:assignment.assignment,moves:t.line.filter((_,i)=>i%2===0)})
     const q=questData(await progress.read(uid,'personal'))
     const island=chapters.findIndex((c,i)=>unlocked(q,i)&&[c[4],c[5]].includes(t.id.slice(2)))
     if(t.id.startsWith('p-')&&island>=0)await markQuest(progress,uid,t.id.slice(2))
     for(const scope of ['personal',...(assignment?[assignment.school]:[])]){
      const p=await progress.read(uid,scope)
-     let events=[];try{const old=JSON.parse(p.data['sk-events-v4']||'[]');if(Array.isArray(old))events=old}catch{}
-     await progress.write(uid,scope,p.revision,{...p.data,'sk-events-v4':JSON.stringify([...events,{id:t.id,ts:Date.now(),clean:row.mistakes===0}].slice(-5000))})
+     const data={...p.data},clean=row.mistakes===0,ts=Date.now(),done=completionOf(data)
+     done.set(t.id,Math.max(done.get(t.id)||0,clean?2:1))
+     data['sk-native-study-done-v1']=JSON.stringify(Object.fromEntries(done))
+     if(t.id.startsWith('film-')){
+      // Write the same record shape as the web lesson player, without double-counting in reports.
+      const raw=readJSON(data,'sk-coach6-v1',{}),coach=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{}
+      const id=t.id.slice(5)
+      data['sk-coach6-v1']=JSON.stringify({...coach,version:1,attempts:[...(Array.isArray(coach.attempts)?coach.attempts:[]),{id,id2:row.attempt,kind:'film',group:'film',ts,ok:clean,sec:0,exam:false}].slice(-5000)})
+      const rawReview=readJSON(data,'sk-srs-v5',{}),reviews=rawReview&&typeof rawReview==='object'&&!Array.isArray(rawReview)?rawReview:{},key='film:'+id,old=reviews[key]||{},day=86400000
+      if(clean&&old.ok&&old.due>ts)reviews[key]={...old,attempts:(old.attempts||0)+1}
+      else{
+       const streak=clean?Math.min(6,(old.streak||0)+1):0,origin=clean?(old.ok?old.origin||old.last||ts:ts):null
+       reviews[key]={type:'film',id,label:t.title,streak,lapses:(old.lapses||0)+(clean?0:1),attempts:(old.attempts||0)+1,last:ts,origin,due:clean?Math.max(ts+day,origin+[1,3,7,14,30,60][streak-1]*day):ts+600000,ok:clean}
+      }
+      data['sk-srs-v5']=JSON.stringify(reviews)
+     }else{
+      const events=readJSON(data,'sk-events-v4',[])
+      data['sk-events-v4']=JSON.stringify([...(Array.isArray(events)?events:[]),{id:t.id,ts,clean}].slice(-5000))
+     }
+     await progress.write(uid,scope,p.revision,data)
     }
    }
    await stmt('UPDATE native_study SET cursor=?,mistakes=?,done=? WHERE account=?').run(row.cursor,row.mistakes,row.done,uid)

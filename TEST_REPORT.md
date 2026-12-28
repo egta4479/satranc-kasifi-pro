@@ -139,3 +139,10 @@ ile kontrol edilmelidir; kamera/mikrofon aktarım ve fiziksel cihaz testi yapıl
 ### Android native 0.3.0
 - Sunucu tarafında gerçek Stockfish hamlesi, görev ilerlemesi ve ada erişim kontrolleri otomatik test kapsamına alınmıştır.
 - Fiziksel cihaz, ağlar arası medya, erişilebilirlik ve Android bildirim kabul senaryoları NATIVE_DEVICE_TEST.md içindedir. Bunlar cihaz testi yapılmadan başarılı sayılmaz.
+
+### Android native 0.3.4 — Ders ilerlemesi
+- API regresyonu: 103 dersin web konu sırası, boş ve tamamlanmış katalog,
+  yardımlı/yardımsız ayrımı, sonraki ders kimliği, yarım kalan dersin aynı
+  denemeyle açılması, eski Android/web kayıtları, hesap ayrımı, ödev sonu
+  ve yinelenen tamamlamada mükerrer rapor oluşmaması.
+- Fiziksel cihazda yeni ders ekranı ve kaydırma davranışı henüz doğrulanmadı.
