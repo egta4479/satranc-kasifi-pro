@@ -30,3 +30,10 @@ Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddia
 - Beyaz/siyah klasik taşlar webdeki açık/koyu renk ve kontur yaklaşımını kullanır. Android sistem glifleri nedeniyle örnek web ekranıyla piksel düzeyinde aynı değildir.
 - Koordinatlar yalnız sol ve alt kenarda; TalkBack her kareyi hâlâ tam koordinatıyla tanımlar. Beyaz ve siyah açısından kontrol edilir.
 - Kamera/mikrofon, son hamle vurgusu, kaydırma ve döndürme senaryolarını yeniden kontrol edin.
+
+## 0.3.3 uygulama içi çağrı
+- İki hesapla devam eden dostluk maçında alıcı Eğitimim, Macera, Ayarlar, Ana Sayfa veya bilgisayar oyunundayken karşı taraf sesli/görüntülü arar. Alıcıda tek zil ve çağrı penceresi görünmeli.
+- Reddet: ders/pozisyon aynı kalmalı, çağrı iki tarafta kapanmalı. Yanıtla: maç ekranına geçip gerekiyorsa Android iznini istemeli; izin verilmeden medya açılmamalı.
+- Arayan vazgeçer veya süre biter: pencere/zil kapanmalı; yeni çağrı tekrar bildirilmelidir.
+- Aktif çağrıda tek zil, ebeveyn/okul iletişim izni kapalıyken hiç uyarı, oturum kapanınca zil durmalı.
+- Bu özellik uygulama ön plandayken çalışır; kapalı uygulama/arka plan push testi değildir.

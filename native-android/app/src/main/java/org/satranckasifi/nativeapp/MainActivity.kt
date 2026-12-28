@@ -58,6 +58,34 @@ class KasifModel : ViewModel() {
     var handle by mutableStateOf("")
     var recovery by mutableStateOf("")
     var liveGame by mutableStateOf<JSONObject?>(null)
+    var onlineLobby by mutableStateOf<JSONObject?>(null)
+    var onlineConnection by mutableStateOf("")
+    var botMode by mutableStateOf(false)
+    var requestedCallId by mutableStateOf<String?>(null)
+    var handledCallId by mutableStateOf<String?>(null)
+    var currentStudy by mutableStateOf<JSONObject?>(null)
+    private var onlineSequence=0L
+    fun resetOnline(){
+        onlineSequence++;liveGame=null;onlineLobby=null;onlineConnection="";botMode=false
+        requestedCallId=null;handledCallId=null;currentStudy=null
+    }
+    suspend fun refreshOnline(poll:Boolean=false,preferLobby:Boolean=false){
+        if(!logged||mode!="student")return
+        val sequence=++onlineSequence
+        val epoch=actionEpoch
+        val id=if(preferLobby)null else liveGame?.optString("id")
+        val data=if(id.isNullOrEmpty())api.play("lobby") else api.play("game","game" to id)
+        if(!logged||sequence!=onlineSequence||epoch!=actionEpoch||(poll&&busy))return
+        if(id.isNullOrEmpty()){onlineLobby=data;liveGame=data.optJSONObject("active")}
+        else data.optJSONObject("game")?.let{next->
+            if(liveGame?.optString("id")==id&&next.strings("moves").size>=(liveGame?.strings("moves")?.size?:0))liveGame=next
+        }
+        onlineConnection=""
+    }
+    fun onlineFailure(e:Exception){
+        if(e is ApiError&&e.status==401){logged=false;resetOnline();api.forget()}
+        else onlineConnection="Bağlantı kesildi, yeniden deneniyor…"
+    }
     var actionEpoch = 0L
         private set
     var busy by mutableStateOf(false)
@@ -70,14 +98,14 @@ class KasifModel : ViewModel() {
             catch(e: CancellationException) { throw e }
             catch(e: Exception) {
                 error = e.message ?: "Bağlantı kurulamadı."
-                if(e is ApiError && e.status==401) { logged=false; liveGame=null; api.forget() }
+                if(e is ApiError && e.status==401) { logged=false; resetOnline(); api.forget() }
             } finally { busy=false }
         }
     }
     fun finishCall(game:String,call:String) { viewModelScope.launch { runCatching { api.play("chatEnd","game" to game,"call" to call) } } }
     fun signOut() = action {
         api.request("/api/auth",json("op" to "logout"))
-        api.forget(); logged=false; liveGame=null; recovery=""; handle="";assignment=null;mode="student"
+        api.forget(); logged=false; resetOnline(); recovery=""; handle="";assignment=null;mode="student"
     }
 }
 class MainActivity : ComponentActivity() {
@@ -92,13 +120,13 @@ private val tabs=listOf("Ana Sayfa","Eğitimim","Maç Yap","Turnuvalar","Gelişi
 fun KasifApp(m: KasifModel) {
     var tab by rememberSaveable(m.logged) { mutableIntStateOf(0) }
     val playTab=m.logged&&m.mode=="student"&&tab==2
-    val inMatch=playTab&&m.liveGame!=null
+    val inMatch=playTab&&m.liveGame!=null&&!m.botMode
     val menu=if(m.mode=="student")tabs else listOf("Okullarım","İzinler","Ayarlar")
     Scaffold(containerColor=Cream, bottomBar={
-        if(m.logged&&!inMatch) KasifNavigation(menu,tab){tab=it;m.error=""}
+        if(m.logged&&!inMatch) KasifNavigation(menu,tab){tab=it;m.error="";if(it!=2)m.botMode=false}
     }) { insets ->
         if(playTab){
-            Box(Modifier.fillMaxSize().padding(insets)){Play(m){tab=0}}
+            Box(Modifier.fillMaxSize().padding(insets)){Play(m){m.botMode=false;tab=0}}
         }else Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             KasifBrand()
@@ -122,6 +150,9 @@ fun KasifApp(m: KasifModel) {
                 }
             }
         }
+    }
+    if(m.logged&&m.mode=="student") ForegroundCallMonitor(m,playTab&&!m.botMode){
+        m.botMode=false;tab=2
     }
 }
 @Composable
@@ -204,32 +235,31 @@ private fun Study(m:KasifModel) {
     var kind by remember {mutableStateOf("lesson")}
     var offset by remember {mutableIntStateOf(0)}
     var catalog by remember {mutableStateOf<JSONObject?>(null)}
-    var current by remember {mutableStateOf<JSONObject?>(null)}
     fun fetch() = m.action { catalog=m.api.study("catalog","kind" to kind,"offset" to offset) }
     var recommendations by remember {mutableStateOf<JSONObject?>(null)}
     LaunchedEffect(Unit){m.action{
         val job=m.assignment
-        if(job!=null){current=m.api.study("startAssignment","school" to job.optString("school"),"assignment" to job.optString("id"));m.assignment=null}
-        else {recommendations=m.api.study("recommend");catalog=m.api.study("catalog","kind" to kind,"offset" to offset)}
+        if(job!=null){m.currentStudy=m.api.study("startAssignment","school" to job.optString("school"),"assignment" to job.optString("id"));m.assignment=null}
+        else if(m.currentStudy==null){recommendations=m.api.study("recommend");catalog=m.api.study("catalog","kind" to kind,"offset" to offset)}
     }}
-    val exercise=current
+    val exercise=m.currentStudy
     if(exercise!=null) {
-        TextButton(onClick={current=null},enabled=!m.busy){Text("← Ders listesi")}
+        TextButton(onClick={m.currentStudy=null;fetch()},enabled=!m.busy){Text("← Ders listesi")}
         Headline(exercise.optString("title"),exercise.optString("instruction"))
         SpeakText(exercise.optString("instruction"))
         Text("Adım ${exercise.optInt("cursor")} / ${exercise.optInt("total")}  ·  Yardım / hata: ${exercise.optInt("mistakes")}")
         LinearProgressIndicator(progress={exercise.optInt("cursor").toFloat()/exercise.optInt("total",1).coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
         Board(exercise.optString("fen"),exercise.optString("side")=="b",exercise.strings("legalMoves"),!m.busy) { move ->
-            m.action { current=m.api.study("move","attempt" to exercise.optString("attempt"),"cursor" to exercise.optInt("cursor"),"move" to move) }
+            m.action { m.currentStudy=m.api.study("move","attempt" to exercise.optString("attempt"),"cursor" to exercise.optInt("cursor"),"move" to move) }
         }
         if(exercise.optBoolean("done")) Info("Tebrikler!","Çalışma hesabına kaydedildi.")
         else {
             if(exercise.has("correct")&&!exercise.optBoolean("correct")) Text("Bir daha düşün. Başka bir hamle dene.",color=Green)
             if(exercise.has("hint")) Text("İpucu: ${exercise.optString("hint").take(2)} karesindeki taşı ${exercise.optString("hint").drop(2).take(2)} karesine götür.")
             OutlinedButton(enabled=!m.busy,onClick={m.action {
-                current=m.api.study("hint","attempt" to exercise.optString("attempt"),"cursor" to exercise.optInt("cursor"))
+                m.currentStudy=m.api.study("hint","attempt" to exercise.optString("attempt"),"cursor" to exercise.optInt("cursor"))
             }}){Text("İpucu al")}
-            TextButton(enabled=!m.busy,onClick={m.action {current=m.api.study("resume","attempt" to exercise.optString("attempt"))}}){Text("Pozisyonu yenile")}
+            TextButton(enabled=!m.busy,onClick={m.action {m.currentStudy=m.api.study("resume","attempt" to exercise.optString("attempt"))}}){Text("Pozisyonu yenile")}
         }
         return
     }
@@ -238,7 +268,7 @@ private fun Study(m:KasifModel) {
     OutlinedButton(onClick={area="specialist"},modifier=Modifier.fillMaxWidth()){Text("Uzmanlık eğitimi")}
     recommendations?.let { r ->
         Info("Macera yolun","Tamamlanan ders: "+r.optInt("completed")+" / "+r.optInt("total"))
-        r.objects("items").forEach{item-> Card(onClick={m.action{current=m.api.study("start","id" to item.optString("id"))}},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(item.optString("reason"));Text(item.optString("title"))}}}
+        r.objects("items").forEach{item-> Card(onClick={m.action{m.currentStudy=m.api.study("start","id" to item.optString("id"))}},modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp)){Text(item.optString("reason"));Text(item.optString("title"))}}}
     }
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
         listOf("lesson" to "Dersler","puzzle" to "Bulmacalar").forEach { (id,label) ->
@@ -248,7 +278,7 @@ private fun Study(m:KasifModel) {
     val total=catalog?.optInt("total")?:0
     Text("$total çalışma")
     catalog?.objects("items")?.forEach { item ->
-        Card(onClick={m.action{current=m.api.study("start","id" to item.optString("id"))}},enabled=!m.busy,modifier=Modifier.fillMaxWidth()) {
+        Card(onClick={m.action{m.currentStudy=m.api.study("start","id" to item.optString("id"))}},enabled=!m.busy,modifier=Modifier.fillMaxWidth()) {
             Row(Modifier.padding(16.dp).fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) { Text(item.optString("title"),modifier=Modifier.weight(1f));Text("→",color=Green) }
         }
     }
@@ -341,45 +371,21 @@ private fun Settings(m:KasifModel) {
     if(m.mode=="student") { StudentJoin(m); ReminderSettings() }
     Permissions(m)
     Info("Sunucu",BuildConfig.SERVER_ORIGIN)
-    Info("Android uygulaması","Native önizleme 0.3.2 · Kotlin / Jetpack Compose")
+    Info("Android uygulaması","Native önizleme 0.3.3 · Kotlin / Jetpack Compose")
     Button(onClick={m.signOut()},enabled=!m.busy){Text("Çıkış yap")}
 }
 @Composable
 private fun Play(m:KasifModel,leave:()->Unit) {
-    var lobby by remember {mutableStateOf<JSONObject?>(null)}
+    val lobby=m.onlineLobby
     var code by rememberSaveable {mutableStateOf("")}
     var notice by remember {mutableStateOf("")}
-    var bot by rememberSaveable {mutableStateOf(false)}
-    var connection by remember {mutableStateOf("")}
-    var refreshSequence by remember {mutableLongStateOf(0L)}
-    suspend fun refresh(poll:Boolean=false) {
-        val sequence=++refreshSequence
-        val epoch=m.actionEpoch
-        val id=m.liveGame?.optString("id")
-        val data=if(id.isNullOrEmpty())m.api.play("lobby") else m.api.play("game","game" to id)
-        // A late poll must never replace the result of a newer move or action.
-        if(sequence!=refreshSequence||epoch!=m.actionEpoch||(poll&&m.busy))return
-        if(id.isNullOrEmpty()){lobby=data;m.liveGame=data.optJSONObject("active")}
-        else data.optJSONObject("game")?.let { next ->
-            if(m.liveGame?.optString("id")==id && next.strings("moves").size >= (m.liveGame?.strings("moves")?.size?:0)) m.liveGame=next
-        }
-        connection=""
-    }
-    LaunchedEffect(bot) {
-        if(bot)return@LaunchedEffect
-        while(true) {
-            if(!m.busy)try{refresh(true)}catch(e:CancellationException){throw e}catch(e:Exception){
-                connection="Bağlantı kesildi, yeniden deneniyor…"
-                if(e is ApiError&&e.status==401){m.logged=false;m.liveGame=null;m.api.forget();break}
-            }
-            delay(2500)
-        }
-    }
+    val connection=m.onlineConnection
+    suspend fun refresh(){m.refreshOnline()}
     fun send(op:String,vararg args:Pair<String,Any?>) = m.action {
         m.api.play(op,*args);notice="İşlem tamamlandı.";refresh()
     }
-    if(bot){
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){BotGame(m){bot=false}}
+    if(m.botMode){
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){BotGame(m){m.botMode=false}}
         return
     }
     val g=m.liveGame
@@ -401,7 +407,7 @@ private fun Play(m:KasifModel,leave:()->Unit) {
     if(connection.isNotBlank()) Text(connection,color=MaterialTheme.colorScheme.error)
     if(m.error.isNotBlank())Text(m.error,color=MaterialTheme.colorScheme.error)
     Headline("Maç yap","Onaylı arkadaşlarınla dostluk maçı oyna.")
-    Button(onClick={bot=true},enabled=!m.busy){Text("Bilgisayara karşı oyna")}
+    Button(onClick={m.botMode=true},enabled=!m.busy){Text("Bilgisayara karşı oyna")}
     if(notice.isNotBlank())Text(notice,color=Green)
     lobby?.optJSONObject("me")?.let {
         Info("Arkadaş kodun",it.optString("code"))

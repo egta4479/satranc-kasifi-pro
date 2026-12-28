@@ -3,7 +3,6 @@ package org.satranckasifi.nativeapp
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.RingtoneManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -23,6 +22,8 @@ import org.json.JSONObject
 import org.webrtc.*
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+private fun incomingCallStillValid(call:JSONObject?,id:String)=call!=null&&call.optString("id")==id&&call.optString("caller")=="theirs"&&call.optString("status")=="ringing"
 
 private class NativeRtc(context:Context,private val video:Boolean,credentials:JSONObject) {
     private val app=context.applicationContext
@@ -144,6 +145,7 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
     var consent by remember(id){mutableStateOf(false)}
     var status by remember(id){mutableStateOf("")}
     var pendingPermission by remember(id){mutableStateOf("")}
+    var pendingPermissionCall by remember(id){mutableStateOf("")}
     var mic by remember(id){mutableStateOf(true)}
     var camera by remember(id){mutableStateOf(true)}
     fun end(){
@@ -154,13 +156,16 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
         val video=action=="video"||action=="accept"&&kind=="video"||action=="join"&&kind=="video"
         val perms=if(video)arrayOf(Manifest.permission.RECORD_AUDIO,Manifest.permission.CAMERA) else arrayOf(Manifest.permission.RECORD_AUDIO)
         pendingPermission=if(perms.all{context.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED})"" else action
-        if(pendingPermission.isNotEmpty())return
+        if(pendingPermission.isNotEmpty()){pendingPermissionCall=if(action=="accept")callId else "";return}
         consent=true;mic=true;camera=true
+        if(action=="accept"&&(!incomingCallStillValid(latest,callId))){consent=false;status="Arama artık geçerli değil.";return}
         if(action!="join")m.action {if(action=="accept")m.api.play("chatAccept","game" to id,"call" to callId) else m.api.play("chatCall","game" to id,"kind" to action);refresh()}
     }
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){result->
-        val action=pendingPermission;pendingPermission=""
-        if(result.values.all{it}&&action.isNotEmpty())begin(action)else status="Kamera/mikrofon izni verilmedi."
+        val action=pendingPermission;val expected=pendingPermissionCall
+        pendingPermission="";pendingPermissionCall=""
+        if(action=="accept"&&!incomingCallStillValid(latest,expected)){status="Arama artık geçerli değil."}
+        else if(result.values.all{it}&&action.isNotEmpty())begin(action)else status="Kamera/mikrofon izni verilmedi."
     }
     fun request(action:String){
         begin(action)
@@ -197,9 +202,14 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
         }catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Görüşme kurulamadı.";end()}
     }
     val incoming=call!=null&&!accepted&&call.optString("caller")=="theirs"
-    DisposableEffect(callId,incoming){
-        val ringtone=if(incoming)runCatching{RingtoneManager.getRingtone(context,RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)).apply{if(android.os.Build.VERSION.SDK_INT>=28)isLooping=true;play()}}.getOrNull()else null
-        onDispose{ringtone?.stop()}
+    LaunchedEffect(callId,incoming,m.requestedCallId,m.busy){
+        val requested=m.requestedCallId
+        if(requested!=null&&requested==callId&&incoming&&!m.busy){
+            m.requestedCallId=null
+            request("accept")
+        }else if(requested!=null&&(!incoming||requested!=callId)){
+            m.requestedCallId=null
+        }
     }
     Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
         Text("Canlı görüşme",style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f))
