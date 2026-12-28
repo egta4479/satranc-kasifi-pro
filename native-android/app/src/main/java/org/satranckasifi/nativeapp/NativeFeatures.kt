@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -196,24 +197,38 @@ internal fun Tournaments(m:KasifModel){
     }}
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MatchChat(m:KasifModel,g:JSONObject,refresh:suspend ()->Unit){
     val comm=g.optJSONObject("communication")?:return
     val allowed=comm.optJSONObject("allowed")?:return
     val id=g.optString("id")
-    var message by remember(id){mutableStateOf("")}
-    val messages=comm.objects("messages")
+    var message by rememberSaveable(id){mutableStateOf("")}
+    val messages=(comm.objects("messages")+g.objects("messages").map{legacy->
+        json("id" to ("preset-"+legacy.optLong("at")+"-"+legacy.optString("side")),"side" to legacy.optString("side"),"text" to legacy.optString("text"),"at" to legacy.optLong("at"),"kind" to "preset")
+    }).sortedBy{it.optLong("at")}
     val scroll=rememberScrollState()
-    LaunchedEffect(messages.lastOrNull()?.optString("id")){scroll.animateScrollTo(scroll.maxValue)}
+    LaunchedEffect(messages.lastOrNull()?.optString("id")){withFrameNanos{};scroll.scrollTo(scroll.maxValue)}
     fun send(op:String,vararg args:Pair<String,Any?>)=m.action{m.api.play(op,"game" to id,*args);refresh()}
-    Column(Modifier.fillMaxWidth().heightIn(max=220.dp).verticalScroll(scroll)){
-        messages.forEach{msg->Text((if(msg.optString("side")=="mine")"Sen: " else "Rakip: ")+if(msg.optString("kind")=="voice")"Sesli mesaj" else msg.optString("text"))
-            if(msg.optString("kind")=="voice"&&allowed.optBoolean("voice"))VoicePlayback(m,id,msg.optString("id"))
-        }
+    Column(Modifier.fillMaxWidth().heightIn(min=64.dp,max=180.dp).verticalScroll(scroll)){
+        if(messages.isEmpty())Text("Henüz mesaj yok.",style=MaterialTheme.typography.bodySmall)
+        messages.forEach{msg->key(msg.optString("id")){
+            val mine=msg.optString("side")=="mine"
+            Surface(color=if(mine)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                shape=MaterialTheme.shapes.medium,modifier=Modifier.align(if(mine)Alignment.End else Alignment.Start).padding(vertical=3.dp)){
+                Column(Modifier.padding(horizontal=10.dp,vertical=6.dp)){
+                    Text(if(mine)"Sen" else "Rakip",style=MaterialTheme.typography.labelSmall)
+                    Text(if(msg.optString("kind")=="voice")"Sesli mesaj" else msg.optString("text"))
+                    if(msg.optString("kind")=="voice"&&allowed.optBoolean("voice"))VoicePlayback(m,id,msg.optString("id"))
+                }
+            }
+        }}
     }
-    if(allowed.optBoolean("preset"))Row{listOf("👍","👏","🙂","🎉").forEach{emoji->TextButton(enabled=!m.busy,onClick={send("chatSend","kind" to "emoji","text" to emoji)}){Text(emoji)}}}
+    if(allowed.optBoolean("preset")){
+        FlowRow{listOf("İyi oyunlar!","Güzel hamle!").forEach{text->TextButton(onClick={send("message","message" to text)},enabled=!m.busy){Text(text)}}}
+        FlowRow{listOf("👍","👏","🙂","🎉").forEach{emoji->TextButton(enabled=!m.busy,onClick={send("chatSend","kind" to "emoji","text" to emoji)}){Text(emoji)}}}}
     if(allowed.optBoolean("text")){
-        OutlinedTextField(message,{message=it.take(240)},label={Text("Mesaj yaz")},modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(message,{message=it.take(240)},label={Text("Mesaj yaz")},modifier=Modifier.fillMaxWidth(),maxLines=2)
         Button(enabled=!m.busy&&message.isNotBlank(),onClick={val text=message;m.action{m.api.play("chatSend","game" to id,"kind" to "text","text" to text);message="";refresh()}}){Text("Gönder")}
     }
     if(allowed.optBoolean("voice"))VoiceRecord(m,id,refresh)

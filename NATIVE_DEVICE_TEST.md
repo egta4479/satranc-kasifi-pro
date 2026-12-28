@@ -17,3 +17,10 @@ Durum: cihazda uygulanmadı. Her satırın sonucunu, model/Android sürümü, a�
 | Uzmanlık kütüphanesi | 57 ders, 6 seviye, 200 açılış, 200 maç, 440 final; doğru hamle ve pozisyon gösterimi. |
 
 Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddiası değildir.
+
+## 0.3.1 ekran yerleşimi regresyonu
+- Canlı maçta portre → yatay → portre dönüşünde 64 kare eksiksiz görünmeli. Taş seçimi ve aktif görüşme korunmalı.
+- Küçük telefon, büyük ekran ve tablet: tahta sabit; yan/alt iletişim paneli bağımsız kayar. Sistem çubukları ve klavye ile kesilme kontrol edilmeli.
+- En az 10 otomatik güncelleme boyunca seçilen taş, sohbet metni ve panel konumu değişmemeli. Rakip hamlesi/mesajı geldiğinde yalnız içerik güncellenmeli.
+- Bir hamle gönderilirken gecikmiş sorgu eski pozisyona döndürmemeli. Ağ kopmasından sonra tekrar bağlanabilmeli.
+- Bunlar fiziksel cihaz kabul senaryolarıdır; test edilmiş cihaz sonucu değildir.

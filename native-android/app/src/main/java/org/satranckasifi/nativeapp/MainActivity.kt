@@ -11,6 +11,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,24 +42,27 @@ class KasifModel : ViewModel() {
     var offline by mutableStateOf(false)
     var handle by mutableStateOf("")
     var recovery by mutableStateOf("")
+    var liveGame by mutableStateOf<JSONObject?>(null)
+    var actionEpoch = 0L
+        private set
     var busy by mutableStateOf(false)
     var error by mutableStateOf("")
     fun action(block: suspend () -> Unit) {
         if (busy) return
         viewModelScope.launch {
-            busy=true; error=""
+            actionEpoch++; busy=true; error=""
             try { block() }
             catch(e: CancellationException) { throw e }
             catch(e: Exception) {
                 error = e.message ?: "Bağlantı kurulamadı."
-                if(e is ApiError && e.status==401) { logged=false; api.forget() }
+                if(e is ApiError && e.status==401) { logged=false; liveGame=null; api.forget() }
             } finally { busy=false }
         }
     }
     fun finishCall(game:String,call:String) { viewModelScope.launch { runCatching { api.play("chatEnd","game" to game,"call" to call) } } }
     fun signOut() = action {
         api.request("/api/auth",json("op" to "logout"))
-        api.forget(); logged=false; recovery=""; handle="";assignment=null;mode="student"
+        api.forget(); logged=false; liveGame=null; recovery=""; handle="";assignment=null;mode="student"
     }
 }
 class MainActivity : ComponentActivity() {
@@ -69,10 +75,12 @@ class MainActivity : ComponentActivity() {
 private val tabs=listOf("Ana Sayfa","Eğitimim","Maç Yap","Turnuvalar","Gelişimim","Ayarlar")
 @Composable
 fun KasifApp(m: KasifModel) {
-    var tab by remember(m.logged) { mutableIntStateOf(0) }
+    var tab by rememberSaveable(m.logged) { mutableIntStateOf(0) }
+    val playTab=m.logged&&m.mode=="student"&&tab==2
+    val inMatch=playTab&&m.liveGame!=null
     val menu=if(m.mode=="student")tabs else listOf("Okullarım","İzinler","Ayarlar")
     Scaffold(containerColor=Cream, bottomBar={
-        if(m.logged) Surface(tonalElevation=3.dp) {
+        if(m.logged&&!inMatch) Surface(tonalElevation=3.dp) {
             Column(Modifier.navigationBarsPadding().padding(4.dp)) {
                 menu.chunked(3).forEachIndexed { r, group ->
                     Row(Modifier.fillMaxWidth()) {
@@ -89,10 +97,12 @@ fun KasifApp(m: KasifModel) {
             }
         }
     }) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
+        if(playTab){
+            Box(Modifier.fillMaxSize().padding(insets)){Play(m){tab=0}}
+        }else Column(Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text("Satranç Kaşifi Pro", style=MaterialTheme.typography.titleMedium,color=Green)
-            if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Box(Modifier.fillMaxWidth().height(4.dp)){if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())}
             if(m.error.isNotBlank()) Text(m.error,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
             if(!m.logged) { if(m.offline) OfflineStudy {m.offline=false} else Login(m) } else {
                 if(m.recovery.isNotEmpty()) Card {
@@ -105,7 +115,7 @@ fun KasifApp(m: KasifModel) {
                 if(m.mode!="student") when(tab){0->SchoolPanel(m);1->Permissions(m);2->Settings(m)} else when(tab){
                     0 -> Home(m){tab=it}
                     1 -> Study(m)
-                    2 -> Play(m)
+                    2 -> Unit
                     3 -> Tournaments(m)
                     4 -> Progress(m){tab=1}
                     5 -> Settings(m)
@@ -233,23 +243,31 @@ private fun Study(m:KasifModel) {
     }
 }
 @Composable
-internal fun Board(fen:String,black:Boolean,legal:List<String>,enabled:Boolean,onMove:(String)->Unit) {
+internal fun Board(fen:String,black:Boolean,legal:List<String>,enabled:Boolean,
+    maxSize:Dp=520.dp,showContrast:Boolean=true,highContrast:Boolean=false,onMove:(String)->Unit) {
     val pieces=remember(fen){runCatching{ChessModel.squares(fen)}.getOrDefault(emptyMap())}
     val squares=remember(black){ChessModel.coordinates(black)}
     var selected by remember(fen){mutableStateOf("")}
     var promotion by remember(fen){mutableStateOf<List<String>>(emptyList())}
-    var contrast by remember {mutableStateOf(false)}
-    Row(verticalAlignment=Alignment.CenterVertically){Checkbox(contrast,{contrast=it});Text("Yüksek kontrast")}
+    var contrast by rememberSaveable {mutableStateOf(false)}
+    val useContrast=if(showContrast)contrast else highContrast
+    if(showContrast) Row(verticalAlignment=Alignment.CenterVertically){Checkbox(contrast,{contrast=it});Text("Yüksek kontrast")}
     val glyphs="♔♕♖♗♘♙♚♛♜♝♞♟"
     val keys="KQRBNPkqrbnp"
-    Column(Modifier.fillMaxWidth().widthIn(max=520.dp).border(2.dp,Green)) {
+    val config=LocalConfiguration.current
+    val limit=if(showContrast&&config.orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+        minOf(maxSize,(config.screenHeightDp-96).coerceAtLeast(80).dp) else maxSize
+    BoxWithConstraints(Modifier.widthIn(max=limit).fillMaxWidth()) {
+    val pieceSize=(maxWidth.value/8f*.76f).coerceIn(8f,48f).sp
+    val coordinateSize=(maxWidth.value/8f*.22f).coerceIn(5f,10f).sp
+    Column(Modifier.fillMaxWidth().border(2.dp,Green)) {
         squares.chunked(8).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { sq ->
                     val light=(sq[0]-'a'+sq[1].digitToInt())%2==0
                     val p=pieces[sq];val target=selected.isNotEmpty()&&legal.any{it.startsWith(selected+sq)}
                     Box(Modifier.weight(1f).aspectRatio(1f)
-                        .background(if(sq==selected) Color(0xFFF5CA67) else if(target) Color(0xFFD5C16D) else if(contrast&&light)Color.White else if(contrast)Color(0xFF8B8B8B) else if(light)Color(0xFFEBEDD3) else Color(0xFF83A894))
+                        .background(if(sq==selected) Color(0xFFF5CA67) else if(target) Color(0xFFD5C16D) else if(useContrast&&light)Color.White else if(useContrast)Color(0xFF8B8B8B) else if(light)Color(0xFFEBEDD3) else Color(0xFF83A894))
                         .semantics { contentDescription=ChessModel.label(sq,p) }
                         .clickable(enabled=enabled&&legal.isNotEmpty()) {
                             val options=legal.filter{it.startsWith(selected+sq)&&selected.length==2}
@@ -260,12 +278,13 @@ internal fun Board(fen:String,black:Boolean,legal:List<String>,enabled:Boolean,o
                                 else -> selected=""
                             }
                         },contentAlignment=Alignment.Center) {
-                        if(p!=null) Text(glyphs[keys.indexOf(p)].toString(),fontSize=31.sp,color=Color(0xFF14271F))
-                        Text(sq,fontSize=8.sp,modifier=Modifier.align(Alignment.BottomEnd).padding(2.dp),color=Dark)
+                        if(p!=null) Text(glyphs[keys.indexOf(p)].toString(),fontSize=pieceSize,color=Color(0xFF14271F),maxLines=1,softWrap=false)
+                        Text(sq,fontSize=coordinateSize,modifier=Modifier.align(Alignment.BottomEnd).padding(2.dp),color=Dark)
                     }
                 }
             }
         }
+    }
     }
     if(promotion.isNotEmpty()) AlertDialog(onDismissRequest={promotion=emptyList()},title={Text("Terfi taşı seç")},text={
         Column { promotion.forEach { u -> TextButton(onClick={promotion=emptyList();selected="";onMove(u)}){Text(ChessModel.name(u.last()).replaceFirstChar{it.uppercase()})} } }
@@ -303,78 +322,65 @@ private fun Settings(m:KasifModel) {
     if(m.mode=="student") { StudentJoin(m); ReminderSettings() }
     Permissions(m)
     Info("Sunucu",BuildConfig.SERVER_ORIGIN)
-    Info("Android uygulaması","Native önizleme 0.3.0 · Kotlin / Jetpack Compose")
+    Info("Android uygulaması","Native önizleme 0.3.1 · Kotlin / Jetpack Compose")
     Button(onClick={m.signOut()},enabled=!m.busy){Text("Çıkış yap")}
 }
 @Composable
-private fun Play(m:KasifModel) {
+private fun Play(m:KasifModel,leave:()->Unit) {
     var lobby by remember {mutableStateOf<JSONObject?>(null)}
-    var game by remember {mutableStateOf<JSONObject?>(null)}
-    var code by remember {mutableStateOf("")}
+    var code by rememberSaveable {mutableStateOf("")}
     var notice by remember {mutableStateOf("")}
-    var resign by remember {mutableStateOf(false)}
-    var bot by remember {mutableStateOf(false)}
-    if(bot){BotGame(m){bot=false};return}
-    suspend fun refresh() {
-        val id=game?.optString("id")
-        if(!id.isNullOrEmpty()) game=m.api.play("game","game" to id).optJSONObject("game")
-        else {
-            lobby=m.api.play("lobby")
-            game=lobby?.optJSONObject("active")
+    var bot by rememberSaveable {mutableStateOf(false)}
+    var connection by remember {mutableStateOf("")}
+    var refreshSequence by remember {mutableLongStateOf(0L)}
+    suspend fun refresh(poll:Boolean=false) {
+        val sequence=++refreshSequence
+        val epoch=m.actionEpoch
+        val id=m.liveGame?.optString("id")
+        val data=if(id.isNullOrEmpty())m.api.play("lobby") else m.api.play("game","game" to id)
+        // A late poll must never replace the result of a newer move or action.
+        if(sequence!=refreshSequence||epoch!=m.actionEpoch||(poll&&m.busy))return
+        if(id.isNullOrEmpty()){lobby=data;m.liveGame=data.optJSONObject("active")}
+        else data.optJSONObject("game")?.let { next ->
+            if(m.liveGame?.optString("id")==id && next.strings("moves").size >= (m.liveGame?.strings("moves")?.size?:0)) m.liveGame=next
         }
+        connection=""
     }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(bot) {
+        if(bot)return@LaunchedEffect
         while(true) {
-            if(!m.busy) m.action{refresh()}
-            delay(4500)
+            if(!m.busy)try{refresh(true)}catch(e:CancellationException){throw e}catch(e:Exception){
+                connection="Bağlantı kesildi, yeniden deneniyor…"
+                if(e is ApiError&&e.status==401){m.logged=false;m.liveGame=null;m.api.forget();break}
+            }
+            delay(2500)
         }
     }
     fun send(op:String,vararg args:Pair<String,Any?>) = m.action {
         m.api.play(op,*args);notice="İşlem tamamlandı.";refresh()
     }
-    val g=game
-    if(g!=null) {
-        val id=g.optString("id")
-        val side=g.optString("side")
-        val ended=g.optString("result").isNotBlank()
-        val white=g.optJSONObject("white")?.optString("alias")?:"Beyaz"
-        val black=g.optJSONObject("black")?.optString("alias")?:"Siyah"
-        Headline("Canlı maç","$white – $black")
-        Text(if(ended)"Sonuç: "+g.optString("result")+" · "+g.optString("reason") else if(g.strings("legalMoves").isNotEmpty())"Sıra sende!" else "Rakibin hamlesi bekleniyor.")
-        g.optJSONArray("time")?.let { clock ->
-            fun remaining(i:Int):String {
-                val elapsed=if(!ended&&g.strings("moves").size%2==i)(g.optLong("now")-g.optLong("since")).coerceAtLeast(0) else 0
-                val seconds=((clock.optLong(i)-elapsed).coerceAtLeast(0))/1000
-                return "%d:%02d".format(seconds/60,seconds%60)
-            }
-            Text("Beyaz "+remaining(0)+" · Siyah "+remaining(1)+" (son eşitleme)")
-        }
-        Board(g.optString("fen"),side=="b",g.strings("legalMoves"),!m.busy&&!ended) { u ->
-            m.action { game=m.api.play("move","game" to id,"ply" to g.strings("moves").size,"from" to u.take(2),"to" to u.substring(2,4),"promotion" to (u.getOrNull(4)?.toString()?:"q")).optJSONObject("game") }
-        }
-        Text("Hamleler: "+g.strings("moves").joinToString(" "))
-        if(!ended) {
-            val offer=g.optString("drawOffer")
-            if(offer=="theirs") Row {
-                TextButton(onClick={send("drawAccept","game" to id)},enabled=!m.busy){Text("Beraberliği kabul et")}
-                TextButton(onClick={send("drawDecline","game" to id)},enabled=!m.busy){Text("Reddet")}
-            } else OutlinedButton(onClick={send("draw","game" to id)},enabled=!m.busy&&offer!="mine"){Text(if(offer=="mine")"Teklif gönderildi" else "Beraberlik teklif et")}
-            TextButton(onClick={resign=true},enabled=!m.busy){Text("Maçı terk et")}
-            if(g.optJSONObject("communication")?.optJSONObject("allowed")?.optBoolean("preset")==true){
-                Text("Maç sohbeti",style=MaterialTheme.typography.titleLarge)
-                g.objects("messages").forEach { msg -> Text((if(msg.optString("side")=="mine")"Sen: " else (if(side=="w") black else white)+": ")+msg.optString("text")) }
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    listOf("İyi oyunlar!","Güzel hamle!").forEach { text ->
-                        OutlinedButton(enabled=!m.busy,onClick={send("message","game" to id,"message" to text)}){Text(text)}
-                    }
-                }
-            }
-            NativeCallPanel(m,g){refresh()}
-            MatchChat(m,g){refresh()}
-            if(resign) AlertDialog(onDismissRequest={resign=false},title={Text("Maçı terk etmek istiyor musun?")},confirmButton={TextButton(onClick={resign=false;send("resign","game" to id)}){Text("Terk et")}},dismissButton={TextButton(onClick={resign=false}){Text("Devam et")}})
-        }else Button(onClick={game=null;m.action{refresh()}},enabled=!m.busy){Text("Oyun merkezine dön")}
+    if(bot){
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){BotGame(m){bot=false}}
         return
     }
+    val g=m.liveGame
+    if(g!=null){
+        key(g.optString("id")){
+            LiveMatchScreen(m,g,connection,leave,
+                backToLobby={m.liveGame=null;m.action{refresh()}},
+                refresh={refresh()},
+                send={op->send(op,"game" to g.optString("id"))},
+                move={u->m.action {
+                    val next=m.api.play("move","game" to g.optString("id"),"ply" to g.strings("moves").size,"from" to u.take(2),"to" to u.substring(2,4),"promotion" to (u.getOrNull(4)?.toString()?:"q")).optJSONObject("game")
+                    if(next!=null)m.liveGame=next
+                }})
+        }
+        return
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    Text("Satranç Kaşifi Pro",style=MaterialTheme.typography.titleMedium,color=Green)
+    if(connection.isNotBlank()) Text(connection,color=MaterialTheme.colorScheme.error)
+    if(m.error.isNotBlank())Text(m.error,color=MaterialTheme.colorScheme.error)
     Headline("Maç yap","Onaylı arkadaşlarınla dostluk maçı oyna.")
     Button(onClick={bot=true},enabled=!m.busy){Text("Bilgisayara karşı oyna")}
     if(notice.isNotBlank())Text(notice,color=Green)
@@ -406,4 +412,5 @@ private fun Play(m:KasifModel) {
         }
     }
     OutlinedButton(enabled=!m.busy,onClick={m.action{refresh()}}){Text("Yenile")}
+}
 }

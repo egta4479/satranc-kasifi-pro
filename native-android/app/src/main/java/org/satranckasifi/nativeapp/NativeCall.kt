@@ -124,6 +124,7 @@ private class NativeRtc(context:Context,private val video:Boolean,credentials:JS
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
     val context=LocalContext.current
@@ -198,10 +199,10 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
         val ringtone=if(incoming)runCatching{RingtoneManager.getRingtone(context,RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)).apply{if(android.os.Build.VERSION.SDK_INT>=28)isLooping=true;play()}}.getOrNull()else null
         onDispose{ringtone?.stop()}
     }
-    Text("Canlı görüşme",style=MaterialTheme.typography.titleLarge)
+    Text("Canlı görüşme",style=MaterialTheme.typography.titleMedium)
     if(callId.isBlank()){
         if(consent)LaunchedEffect(Unit){delay(6000);consent=false}
-        Row {OutlinedButton(enabled=!m.busy&&allowed.optBoolean("audio"),onClick={request("audio")}){Text("Sesli ara")}
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {OutlinedButton(enabled=!m.busy&&allowed.optBoolean("audio"),onClick={request("audio")}){Text("Sesli ara")}
             OutlinedButton(enabled=!m.busy&&allowed.optBoolean("video"),onClick={request("video")}){Text("Görüntülü ara")}}
         if(!allowed.optBoolean("audio")&&!allowed.optBoolean("video"))Text("Görüşme izni veya TURN sunucusu yok.")
     }else{
@@ -210,10 +211,10 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
         if(accepted&&!consent)Text("Bu cihazda görüşme başlatılmadı. Yeni arama için görüşmeyi bitir.")
         rtc?.let{engine->
             if(kind=="video")Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                Column(Modifier.weight(1f)){Text("Rakip");AndroidView(factory={engine.remote},modifier=Modifier.fillMaxWidth().height(150.dp))}
-                Column(Modifier.weight(1f)){Text("Sen");AndroidView(factory={engine.local},modifier=Modifier.fillMaxWidth().height(150.dp))}
+                Column(Modifier.weight(1f)){Text("Rakip");AndroidView(factory={engine.remote},modifier=Modifier.fillMaxWidth().aspectRatio(1.25f))}
+                Column(Modifier.weight(1f)){Text("Sen");AndroidView(factory={engine.local},modifier=Modifier.fillMaxWidth().aspectRatio(1.25f))}
             }
-            Row{TextButton(onClick={mic=!mic;engine.mic(mic)}){Text(if(mic)"Mikrofonu kapat" else "Mikrofonu aç")}
+            FlowRow{TextButton(onClick={mic=!mic;engine.mic(mic)}){Text(if(mic)"Mikrofonu kapat" else "Mikrofonu aç")}
                 if(kind=="video")TextButton(onClick={camera=!camera;engine.camera(camera)}){Text(if(camera)"Kamerayı kapat" else "Kamerayı aç")}}
         }
         Button(onClick={end()}){Text("Görüşmeyi bitir / reddet")}
