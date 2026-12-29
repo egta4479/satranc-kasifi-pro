@@ -109,6 +109,7 @@ internal fun KnightArtwork(modifier:Modifier=Modifier){
 internal fun LearningHero(title:String,description:String,action:String,onClick:()->Unit,modifier:Modifier=Modifier){
     BoxWithConstraints(modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge)
         .background(Brush.linearGradient(listOf(KasifForest,Color(0xFF22554C),Color(0xFF287765))))){
+        val artworkWidth=minOf(162.dp,maxWidth*.32f)
         val compact=maxWidth<310.dp||LocalDensity.current.fontScale>1.25f
         Row(Modifier.fillMaxWidth().padding(20.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -117,7 +118,7 @@ internal fun LearningHero(title:String,description:String,action:String,onClick:
                 Button(onClick=onClick,colors=ButtonDefaults.buttonColors(containerColor=KasifGold,contentColor=KasifInk),
                     modifier=Modifier.heightIn(min=48.dp),shape=RoundedCornerShape(14.dp)){Text(action)}
             }
-            if(!compact)KnightArtwork(Modifier.widthIn(max=162.dp).width(maxWidth*.32f).aspectRatio(1f))
+            if(!compact)KnightArtwork(Modifier.width(artworkWidth).aspectRatio(1f))
         }
     }
 }
