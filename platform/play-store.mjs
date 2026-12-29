@@ -38,7 +38,7 @@ export async function createPlay(db){
  async function profile(uid,now,touch=false){
   let p=await stmt('SELECT * FROM play_profiles WHERE account=?').get(uid)
   if(!p){
-   await stmt('INSERT INTO play_profiles VALUES(?,?,?,?,?,?) ON CONFLICT(account) DO NOTHING').run(uid,randomUUID(),randomBytes(16).toString('hex'),'Kaşif '+randomBytes(4).toString('hex').toUpperCase(),now,JSON.stringify({enabled:true,cross:false,rating:initial()}))
+   await stmt('INSERT INTO play_profiles VALUES(?,?,?,?,?,?) ON CONFLICT(account) DO NOTHING').run(uid,randomUUID(),randomBytes(16).toString('hex'),'Kaşif '+randomBytes(4).toString('hex').toUpperCase(),now,JSON.stringify({enabled:true,cross:false,personalFriends:true,rating:initial()}))
    p=await stmt('SELECT * FROM play_profiles WHERE account=?').get(uid)
   }
   // Default-on for student accounts without a saved visibility decision.
@@ -68,6 +68,7 @@ export async function createPlay(db){
  async function scope(uid,p){
   const own=json(p),mem=(await memberships(uid)).filter(m=>m.role==='Oyuncu')
   let enabled=own.enabled,cross=own.cross,regions=[]
+  const student=(await access(db,uid)).mode==='student'
   for(const m of mem){
    const policy=await schoolPolicy(m.school)
    const staff=await stmt('SELECT k,data FROM members WHERE school=?').all(m.school)
@@ -86,11 +87,11 @@ export async function createPlay(db){
    if(classRules.some(r=>!r.enabled&&staff.some(x=>x.k===r.teacher&&json(x).role==='Öğretmen')))enabled=false
    regions.push({school:m.school,group})
   }
-  return {enabled:!!enabled,cross:!!(enabled&&cross),regions}
+  return {enabled:!!enabled,cross:!!(enabled&&cross),personalFriends:!!(student&&enabled&&!mem.length&&own.personalFriends===true),regions}
  }
  async function blocked(a,b){return !!(await stmt('SELECT owner FROM play_blocks WHERE (owner=? AND target=?) OR (owner=? AND target=?)').get(a,b,b,a))}
- async function compatible(a,b,sa,sb){
-  return a!==b&&sa.enabled&&sb.enabled&&!await blocked(a,b)&&(sa.regions.some(x=>sb.regions.some(y=>x.school===y.school))||sa.cross&&sb.cross)
+ async function compatible(a,b,sa,sb,known=false){
+  return a!==b&&sa.enabled&&sb.enabled&&!await blocked(a,b)&&(sa.regions.some(x=>sb.regions.some(y=>x.school===y.school))||sa.cross&&sb.cross||known&&sa.personalFriends&&sb.personalFriends)
  }
  async function lookup(id){return stmt('SELECT * FROM play_profiles WHERE id=?').get(id)}
  async function relation(a,b){return stmt('SELECT * FROM play_friends WHERE a=? AND b=?').get(...keyPair(a,b))}
@@ -175,7 +176,7 @@ export async function createPlay(db){
   for(const r of await stmt('SELECT * FROM play_friends WHERE a=? OR b=? ORDER BY stamp DESC').all(uid,uid)){
    const other=r.a===uid?r.b:r.a,p2=await profile(other,now)
    if(await blocked(uid,other))continue
-   const mayPlay=await compatible(uid,other,sc,await scope(other,p2))
+   const mayPlay=await compatible(uid,other,sc,await scope(other,p2),true)
    friends.push({...publicProfile(p2,now),online:mayPlay&&now-Number(p2.seen)<onlineMs,status:r.status==='accepted'?'friend':r.requester===uid?'sent':'received',mayPlay})
   }
   const invites=[]
@@ -191,7 +192,7 @@ export async function createPlay(db){
    history.push({id:r.id,result:g.result,reason:g.reason,control:g.control,rated:g.rated,closed:g.closed,side:r.white===uid?'w':'b',opponent:publicProfile(await profile(await opponent(r,uid),now),now).alias})
   }
   const queued=await stmt('SELECT control,rated,until FROM play_queue WHERE account=? AND until>?').get(uid,now)
-  return {me:{...publicProfile(p,now),username:(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle,showUsername:json(p).showUsername===true,canShowUsername:(await access(db,uid)).mode==='student',code:p.code,enabled:json(p).enabled,cross:json(p).cross,channels:defaultChatChannels(json(p).chat),effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current?await presentGame(current,uid,now):null,history}
+  return {me:{...publicProfile(p,now),username:(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle,showUsername:json(p).showUsername===true,canShowUsername:(await access(db,uid)).mode==='student',code:p.code,enabled:json(p).enabled,cross:json(p).cross,personalFriends:json(p).personalFriends===true,channels:defaultChatChannels(json(p).chat),effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current?await presentGame(current,uid,now):null,history}
  }
  async function leaderboard(uid,p,kind,now){
   ensure(['class','school','global'].includes(kind),'Geçersiz sıralama türü.')
@@ -215,13 +216,15 @@ export async function createPlay(db){
    let result
    const otherById=async()=>{const q=await lookup(a.person);ensure(q&&q.account!==uid,'Oyuncu bulunamadı.');return q}
    const mark=q=>changed.add(q)
-   const requireCompatible=async(q)=>ensure(await compatible(uid,q.account,sc,await scope(q.account,q)),'Bu maç veya arkadaşlık için gerekli izinler bulunmuyor.')
+   const requireCompatible=async(q,known=true)=>ensure(await compatible(uid,q.account,sc,await scope(q.account,q),known),'Bu maç veya arkadaşlık için gerekli izinler bulunmuyor.')
    switch(a.op){
     case 'lobby':result=await lobby(uid,p,now);changed.clear();break
     case 'settings':{
      ensure(typeof a.enabled==='boolean'&&typeof a.cross==='boolean')
      if(a.cross&&!data.cross)ensure(a.adultConfirmed===true,'Okul dışı oyun için yetişkin gözetimi onayı gerekir.')
+     if(a.personalFriends!==undefined)ensure(typeof a.personalFriends==='boolean','Arkadaş izni geçersiz.')
      data.enabled=a.enabled;data.cross=a.cross
+     if(a.personalFriends!==undefined)data.personalFriends=a.personalFriends
      await stmt('UPDATE play_profiles SET data=? WHERE account=?').run(JSON.stringify(data),uid)
      if(!data.enabled)await stmt('DELETE FROM play_queue WHERE account=?').run(uid)
      for(const x of await chat.revalidateCalls(now,{account:uid}))mark(x)
@@ -309,7 +312,7 @@ export async function createPlay(db){
       const row=await stmt('SELECT * FROM play_games WHERE id=? AND closed>0 AND (white=? OR black=?)').get(a.game,uid,uid)
       ensure(row,'Maç bulunamadı.');q=await profile(await opponent(row,uid),now)
      }else{q=await otherById();ensure((await relation(uid,q.account))?.status==='accepted','Önce arkadaşlık isteğini kabul edin.')}
-     await requireCompatible(q)
+     await requireCompatible(q,(await relation(uid,q.account))?.status==='accepted')
      ensure(!(await active(uid))&&!(await active(q.account)),'Oyunculardan birinin devam eden maçı var.')
      ensure(!(await stmt('SELECT id FROM play_invites WHERE sender=? AND target=? AND until>?').get(uid,q.account,now)),'Bu oyuncuya zaten maç daveti gönderdin.')
      const count=await stmt('SELECT COUNT(*) AS n FROM play_invites WHERE sender=? AND until>?').get(uid,now)
@@ -321,7 +324,7 @@ export async function createPlay(db){
      const invite=await stmt('SELECT * FROM play_invites WHERE id=? AND until>?').get(a.id,now)
      ensure(invite&&(invite.target===uid||a.op==='decline'&&invite.sender===uid),'Davet geçersiz veya süresi doldu.')
      if(a.op==='accept'){
-      const q=await profile(invite.sender,now);await requireCompatible(q)
+      const q=await profile(invite.sender,now);await requireCompatible(q,(await relation(uid,q.account))?.status==='accepted')
       result={game:await start(uid,invite.sender,invite.control,false,now)}
      }else{await stmt('DELETE FROM play_invites WHERE id=?').run(invite.id);result={ok:true}}
      mark(invite.sender);mark(invite.target);break

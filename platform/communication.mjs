@@ -55,12 +55,13 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
  }
  async function allowed(row,uid,now){
   const other=row.white===uid?row.black:row.white,p=await profile(uid,now),q=await profile(other,now),sa=await scope(uid,p),sb=await scope(other,q)
-  const basic=isOpen(row)&&await compatible(uid,other,sa,sb)
+  const friendship=(await relation(uid,other))?.status==='accepted'
+  const basic=isOpen(row)&&await compatible(uid,other,sa,sb,friendship)
   if(!basic)return {basic,preset:false,reason:'blocked',media:{audio:false,video:false},...off()}
   const a=await rights(uid,p,now),b=await rights(other,q,now),preset=a.text&&b.text
   // Live calls are available in any compatible match, with two-party consent.
   // Recorded voice messages keep the existing friend/unrated restriction.
-  const friends=!parse(row.data).rated&&(await relation(uid,other))?.status==='accepted'
+  const friends=!parse(row.data).rated&&friendship
   const media={audio:a.audio&&b.audio,video:a.video&&b.video},relay=!!config()
   return {basic,preset,reason:'permissions',media,text:preset,voice:friends&&a.voice&&b.voice,audio:media.audio&&relay,video:media.video&&relay}
  }

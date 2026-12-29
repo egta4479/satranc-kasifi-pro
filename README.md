@@ -485,3 +485,17 @@ yeni Android film sonuçları web film ve tekrar kayıt biçiminde saklanır.
 Ödev bitince sonraki genel derse otomatik geçilmez.
 Bu sürüm hem yeni APK hem de güncel sunucu imajı gerektirir.
 Çevrimdışı ve yerel uzmanlık çalışmaları bu hesap ilerlemesine dahil değildir.
+
+#### Native 0.3.5 — Çevrimiçi oyun merkezi ve tam eğitim kütüphanesi
+- Native çevrimiçi lobide süre seçimi, hızlı/dereceli maç, arkadaş kodunu kopyalama/yenileme,
+  davetler, geçmiş, sıralama, oyun ve iletişim izinleri, engelleme ve rövanş bulunur.
+- Yeni okul bağlantısı olmayan öğrenci hesaplarında tanıdık bireysel arkadaşlarla kod ve
+  karşılıklı onay üzerinden oyun varsayılan açıktır. Rastgele okul dışı eşleşme için
+  önceki yetişkin beyanı ve okul/veli izinleri korunur. Önceden kaydedilmiş tercihlerin
+  yanlışlıkla değiştirilmemesi için eski hesaplarda Güvenlik ekranında bu yeni tercih açılabilir.
+- Eğitimim → Tüm eğitimler, mevcut web eğitim modüllerini aynı HTTPS oturumu ve kişisel
+  çalışma alanıyla uygulama içindeki kısıtlı WebView'da açar. Native ders ve oyun ekranları
+  korunur. Dış bağlantılar, web yedek dosyası indirme/yükleme ve WebView kamera erişimi
+  kapalıdır; bunlar için web tarayıcısı kullanılmalıdır. Bu modül bütün derslerin Kotlin'e
+  yeniden yazıldığı anlamına gelmez. Gerçek cihazda WebView oturum/yerleşim testi gereklidir.
+- Yeni APK ve güncel sunucu imajı birlikte kurulmalıdır.

@@ -93,4 +93,15 @@ internal fun ForegroundCallMonitor(m:KasifModel,matchArea:Boolean,openMatch:()->
             }){Text("Reddet")}}
         )
     }
+    // A match invitation is also visible during study; the pupil chooses whether to leave the lesson.
+    var ignoredInvite by remember{mutableStateOf("")}
+    val invite=m.onlineLobby?.objects("invites")?.firstOrNull{it.optBoolean("incoming")}
+    if(foreground&&!matchArea&&!ringing&&m.liveGame==null&&invite!=null&&invite.optString("id")!=ignoredInvite){
+        val id=invite.optString("id")
+        val name=invite.optJSONObject("person")?.optString("alias")?:"Arkadaşın"
+        AlertDialog(onDismissRequest={ignoredInvite=id},title={Text("Maç daveti")},text={Text("$name seni maça davet ediyor. Eğitimine daha sonra devam edebilirsin.")},
+            confirmButton={Button(enabled=!m.busy,onClick={m.action{m.api.play("accept","id" to id);m.refreshOnline(preferLobby=true);openMatch()}}){Text("Maça başla")}},
+            dismissButton={TextButton(enabled=!m.busy,onClick={ignoredInvite=id;m.action{m.api.play("decline","id" to id);m.refreshOnline(preferLobby=true)}}){Text("Reddet")}})
+    }
+
 }

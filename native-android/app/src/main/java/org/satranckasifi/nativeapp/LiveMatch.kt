@@ -2,6 +2,9 @@ package org.satranckasifi.nativeapp
 
 import android.content.res.Configuration
 import android.app.Activity
+import android.content.Intent
+import android.os.SystemClock
+import kotlinx.coroutines.delay
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -37,6 +40,8 @@ internal fun LiveMatchScreen(m:KasifModel,g:JSONObject,connection:String,leave:(
     val landscape=LocalConfiguration.current.orientation==Configuration.ORIENTATION_LANDSCAPE
     var contrast by rememberSaveable{mutableStateOf(false)}
     var resign by rememberSaveable{mutableStateOf(false)}
+    var block by rememberSaveable{mutableStateOf(false)}
+    var flipped by rememberSaveable{mutableStateOf(false)}
     var immersive by rememberSaveable{mutableStateOf(true)}
     val activity=LocalContext.current as? Activity
     DisposableEffect(activity,landscape,immersive){
@@ -66,7 +71,7 @@ internal fun LiveMatchScreen(m:KasifModel,g:JSONObject,connection:String,leave:(
                 if(!landscape) MatchHeading(g,white,black,ended,if(ended)backToLobby else leave)
                 BoxWithConstraints(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){
                     val size=minOf(maxWidth,maxHeight)
-                    if(size>0.dp)Board(fen,side=="b",g.strings("legalMoves"),!m.busy&&!ended,
+                    if(size>0.dp)Board(fen,(side=="b") xor flipped,g.strings("legalMoves"),!m.busy&&!ended,
                         maxSize=size,showContrast=false,highContrast=contrast,recent=recent,onMove=move)
                 }
             }
@@ -97,6 +102,7 @@ internal fun LiveMatchScreen(m:KasifModel,g:JSONObject,connection:String,leave:(
                     Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         Text("Maç işlemleri",style=MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment=Alignment.CenterVertically){Checkbox(contrast,{contrast=it});Text("Yüksek kontrast")}
+                        TextButton(onClick={flipped=!flipped}){Text("Tahtayı çevir")}
                         if(!ended){
                             if(g.optString("drawOffer")=="theirs"){
                                 Text("Rakibin beraberlik teklif etti.")
@@ -104,7 +110,18 @@ internal fun LiveMatchScreen(m:KasifModel,g:JSONObject,connection:String,leave:(
                                 TextButton(enabled=!m.busy,onClick={send("drawDecline")}){Text("Reddet")}
                             }else OutlinedButton(enabled=!m.busy&&g.optString("drawOffer")!="mine",onClick={send("draw")}){Text(if(g.optString("drawOffer")=="mine")"Teklif gönderildi" else "Beraberlik teklif et")}
                             TextButton(enabled=!m.busy,onClick={resign=true}){Text("Maçı terk et",color=MaterialTheme.colorScheme.error)}
-                        }else Button(onClick=backToLobby){Text("Oyun merkezine dön")}
+                            TextButton(enabled=!m.busy,onClick={block=true}){Text("Rakibi engelle")}
+                        }else {
+                            Text(g.optString("reason"),style=MaterialTheme.typography.bodySmall)
+                            OutlinedButton(enabled=!m.busy,onClick={send("rematch")}){Text("Rövanş iste")}
+                            TextButton(onClick={
+                                val san=g.strings("moves").chunked(2).mapIndexed{i,p->"${i+1}. "+p.joinToString(" ")}.joinToString(" ")
+                                val result=if(g.optString("result")=="½")"1/2-1/2" else g.optString("result")
+                                val pgn="[White \""+white.replace("\"","")+"\"]\n[Black \""+black.replace("\"","")+"\"]\n[Result \""+result+"\"]\n\n"+san+" "+result
+                                activity?.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,pgn),"Maçı paylaş"))
+                            }){Text("PGN maç kaydını paylaş")}
+                            Button(onClick=backToLobby){Text("Oyun merkezine dön")}
+                        }
                         Text("Hamleler",style=MaterialTheme.typography.titleSmall)
                         Text(g.strings("moves").joinToString(" ").ifBlank{"Henüz hamle yok."},style=MaterialTheme.typography.bodySmall)
                     }
@@ -120,6 +137,7 @@ internal fun LiveMatchScreen(m:KasifModel,g:JSONObject,connection:String,leave:(
         val panel=measurables[1].measure(Constraints.fixed(split.panelWidth,split.panelHeight))
         layout(w,h){board.placeRelative(0,0);panel.placeRelative(split.panelX,split.panelY)}
     }
+    if(block)AlertDialog(onDismissRequest={block=false},title={Text("Rakibi engelle?")},text={Text("Yeni maçlar ve iletişim engellenir.")},confirmButton={TextButton(onClick={block=false;send("block")}){Text("Engelle")}},dismissButton={TextButton(onClick={block=false}){Text("Vazgeç")}})
     if(resign)AlertDialog(onDismissRequest={resign=false},title={Text("Maçı terk etmek istiyor musun?")},confirmButton={TextButton(onClick={resign=false;send("resign")}){Text("Terk et")}},dismissButton={TextButton(onClick={resign=false}){Text("Devam et")}})
 }
 
@@ -135,8 +153,13 @@ private fun MatchHeading(g:JSONObject,white:String,black:String,ended:Boolean,ba
                 Text(if(ended)"Sonuç: "+g.optString("result") else if(turn)"● Sıra sende!" else "Rakibin hamlesi bekleniyor.",
                     style=MaterialTheme.typography.bodySmall,color=if(turn)Green else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
                 g.optJSONArray("time")?.let{clock->
+                    var extra by remember(g.optLong("now")){mutableLongStateOf(0L)}
+                    LaunchedEffect(g.optLong("now"),ended){
+                        val start=SystemClock.elapsedRealtime()
+                        while(!ended){extra=SystemClock.elapsedRealtime()-start;delay(200)}
+                    }
                     fun remaining(i:Int):String{
-                        val elapsed=if(!ended&&g.strings("moves").size%2==i)(g.optLong("now")-g.optLong("since")).coerceAtLeast(0) else 0
+                        val elapsed=if(!ended&&g.strings("moves").size%2==i)(g.optLong("now")-g.optLong("since")+extra).coerceAtLeast(0) else 0
                         val seconds=((clock.optLong(i)-elapsed).coerceAtLeast(0))/1000
                         return "%d:%02d".format(seconds/60,seconds%60)
                     }

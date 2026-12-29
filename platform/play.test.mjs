@@ -442,3 +442,26 @@ test('Default username visibility migrates legacy accounts without changing expl
  assert.equal((await ok(a,'lobby')).me.alias,'Kaşif OLDTEST')
  assert.equal((await ok(a,'lobby')).me.showUsername,false)
 })
+
+test('New individual accounts can play known friends by default, not random strangers; denials persist',async t=>{
+ const {account,play,ok}=await setup(t)
+ const a=await account('known-friend-a'),b=await account('known-friend-b')
+ const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me
+ assert.equal(pa.enabled,true);assert.equal(pa.effective.personalFriends,true);assert.equal(pa.effective.cross,false)
+ assert.equal(pa.channels.text,true)
+ assert.equal((await ok(a,'queue',{control:'rapid',rated:false})).waiting,true)
+ assert.equal((await ok(b,'queue',{control:'rapid',rated:false})).waiting,true)
+ await ok(a,'unqueue');await ok(b,'unqueue')
+ await ok(a,'friendRequest',{code:pb.code})
+ await ok(b,'friendAccept',{person:pa.id})
+ await ok(a,'challenge',{person:pb.id,control:'free'})
+ const invite=(await ok(b,'lobby')).invites[0]
+ const game=(await ok(b,'accept',{id:invite.id})).game
+ assert.equal((await ok(a,'game',{game})).game.communication.allowed.text,true)
+ await ok(a,'chatSend',{game,kind:'text',text:'Merhaba!'})
+ await ok(b,'settings',{enabled:true,cross:false,personalFriends:false})
+ assert.equal((await ok(a,'game',{game})).game.communication.allowed.text,false)
+ assert.equal((await ok(b,'lobby')).me.personalFriends,false)
+ await ok(a,'resign',{game})
+ assert.equal((await play(a,'challenge',{person:pb.id,control:'free'})).status,400)
+})

@@ -151,6 +151,28 @@ internal fun Permissions(m:KasifModel){
     val me=lobby?.optJSONObject("me")
     val channels=listOf("text" to "Yazışma","voice" to "Sesli mesaj","audio" to "Sesli görüşme","video" to "Görüntülü görüşme")
     if(m.mode=="student"&&me!=null){
+        Text("Güvenli oyun ayarları",style=MaterialTheme.typography.titleLarge)
+        val storedEnabled=me.optBoolean("enabled")
+        val storedCross=me.optBoolean("cross")
+        val storedKnown=me.optBoolean("personalFriends")
+        var enabled by remember(storedEnabled){mutableStateOf(storedEnabled)}
+        var cross by remember(storedCross){mutableStateOf(storedCross)}
+        var known by remember(storedKnown){mutableStateOf(storedKnown)}
+        var adult by remember{mutableStateOf(false)}
+        Row(verticalAlignment=Alignment.CenterVertically){Checkbox(enabled,{enabled=it});Text("Çevrimiçi maç ve arkadaşlık")}
+        Row(verticalAlignment=Alignment.CenterVertically){Checkbox(known,{known=it});Text("Tanıdığım bireysel arkadaşlarla kodla oyna")}
+        Row(verticalAlignment=Alignment.CenterVertically){Checkbox(cross,{cross=it});Text("Okul dışı / genel eşleşme")}
+        if(cross&&!storedCross)Row(verticalAlignment=Alignment.CenterVertically){Checkbox(adult,{adult=it});Text("Yetişkinim veya velimle birlikte bu tercihi yapıyorum")}
+        Button(enabled=!m.busy&&(!cross||storedCross||adult),onClick={m.action{
+            m.api.play("settings","enabled" to enabled,"cross" to cross,"personalFriends" to known,"adultConfirmed" to adult)
+            lobby=m.api.play("lobby");m.refreshOnline(preferLobby=true)
+        }},modifier=Modifier.fillMaxWidth()){Text("Oyun izinlerini kaydet")}
+        val effective=me.optJSONObject("effective")
+        Text("Etkin izin: "+if(effective?.optBoolean("enabled")==true)"Oyun açık" else "Oyun kapalı")
+        if(me.optBoolean("canShowUsername"))OutlinedButton(enabled=!m.busy,onClick={m.action{
+            m.api.play("playerName","show" to !me.optBoolean("showUsername"));lobby=m.api.play("lobby")
+        }}){Text(if(me.optBoolean("showUsername"))"Kullanıcı adımı gizle" else "Güvenli kullanıcı adımı göster")}
+        Text("Maç iletişimi",style=MaterialTheme.typography.titleMedium)
         val prefs=me.optJSONObject("channels")?:JSONObject()
         channels.forEach{(id,label)->Row(verticalAlignment=Alignment.CenterVertically){Checkbox(prefs.optBoolean(id),{checked->m.action{
             val next=json(*channels.map{(k,_)->k to if(k==id)checked else prefs.optBoolean(k)}.toTypedArray())
@@ -159,11 +181,23 @@ internal fun Permissions(m:KasifModel){
     }
     lobby?.objects("rules")?.forEach{r->
         Info(r.optString("name"),r.optString("role")+" "+r.optString("group"))
+        val role=r.optString("role")
+        Row(verticalAlignment=Alignment.CenterVertically){Checkbox(r.optBoolean("enabled"),{checked->m.action{
+            m.api.play("schoolPolicy","school" to r.optString("school"),"group" to r.optString("group"),"enabled" to checked,"cross" to r.optBoolean("cross"));lobby=m.api.play("lobby")
+        }},enabled=!m.busy);Text("Serbest maç ve arkadaşlık izni")}
+        if(role!="Öğretmen")Row(verticalAlignment=Alignment.CenterVertically){Checkbox(r.optBoolean("cross"),{checked->m.action{
+            m.api.play("schoolPolicy","school" to r.optString("school"),"enabled" to r.optBoolean("enabled"),"cross" to checked);lobby=m.api.play("lobby")
+        }},enabled=!m.busy);Text("Okul dışı oyun izni")}
         val prefs=r.optJSONObject("channels")?:JSONObject()
         channels.forEach{(id,label)->Row(verticalAlignment=Alignment.CenterVertically){Checkbox(prefs.optBoolean(id),{checked->m.action{
             val next=json(*channels.map{(k,_)->k to if(k==id)checked else prefs.optBoolean(k)}.toTypedArray())
             m.api.play("chatPolicy","school" to r.optString("school"),"group" to r.optString("group"),"channels" to next);lobby=m.api.play("lobby")
         }},enabled=!m.busy);Text(label)}}
+    }
+    if(m.mode=="student"){
+        var blocked by remember{mutableStateOf<List<JSONObject>>(emptyList())}
+        OutlinedButton(enabled=!m.busy,onClick={m.action{blocked=m.api.play("blocks").objects("rows")}}){Text("Engellenen oyuncuları göster")}
+        blocked.forEach{b->Row(verticalAlignment=Alignment.CenterVertically){Text(b.optString("alias"),Modifier.weight(1f));TextButton(enabled=!m.busy,onClick={m.action{m.api.play("unblock","person" to b.optString("id"));blocked=m.api.play("blocks").objects("rows")}}){Text("Engeli kaldır")}}}
     }
     OutlinedButton(enabled=!m.busy,onClick={refresh()}){Text("İzinleri yenile")}
 }
@@ -225,13 +259,15 @@ internal fun MatchChat(m:KasifModel,g:JSONObject,refresh:suspend ()->Unit){
         }}
     }
     if(allowed.optBoolean("preset")){
-        FlowRow{listOf("İyi oyunlar!","Güzel hamle!").forEach{text->TextButton(onClick={send("message","message" to text)},enabled=!m.busy){Text(text)}}}
-        FlowRow{listOf("👍","👏","🙂","🎉").forEach{emoji->TextButton(enabled=!m.busy,onClick={send("chatSend","kind" to "emoji","text" to emoji)}){Text(emoji)}}}}
+        FlowRow{listOf("İyi oyunlar!","Güzel hamle!","Teşekkürler!","Tebrikler!").forEach{text->TextButton(onClick={send("message","message" to text)},enabled=!m.busy){Text(text)}}}
+        FlowRow{listOf("👍","👏","🙂","🤝","🎉","♟️","❤️","😮").forEach{emoji->TextButton(enabled=!m.busy,onClick={send("chatSend","kind" to "emoji","text" to emoji)}){Text(emoji)}}}}
     if(allowed.optBoolean("text")){
         OutlinedTextField(message,{message=it.take(240)},label={Text("Mesaj yaz")},modifier=Modifier.fillMaxWidth(),maxLines=2)
         Button(enabled=!m.busy&&message.isNotBlank(),onClick={val text=message;m.action{m.api.play("chatSend","game" to id,"kind" to "text","text" to text);message="";refresh()}}){Text("Gönder")}
     }
+    if(!allowed.optBoolean("text"))Text("Yazışma izni kapalı. Oyun ve iletişim izinlerini kontrol et.",style=MaterialTheme.typography.bodySmall)
     if(allowed.optBoolean("voice"))VoiceRecord(m,id,refresh)
+    Text("Kişisel bilgilerini, adresini veya telefonunu paylaşma.",style=MaterialTheme.typography.bodySmall)
     var report by remember {mutableStateOf(false)}
     TextButton(onClick={report=true}){Text("Oyuncuyu bildir")}
     if(report)AlertDialog(onDismissRequest={report=false},title={Text("Bildirim nedeni")},text={Column{listOf("Uygunsuz mesaj","Rahatsız etme","Kişisel bilgi isteme","Uygunsuz ses veya görüntü","Diğer").forEach{reason->TextButton(onClick={report=false;send("chatReport","reason" to reason)}){Text(reason)}}}},confirmButton={},dismissButton={TextButton(onClick={report=false}){Text("Vazgeç")}})

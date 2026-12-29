@@ -50,6 +50,15 @@ class Api(private val origin: String) {
     }
     suspend fun study(op: String, vararg args: Pair<String, Any?>) = request("/api/native/study", json("op" to op, *args))
     suspend fun play(op: String, vararg args: Pair<String, Any?>) = request("/api/play", json("op" to op, *args))
-    fun forget() { cookie = "" }
+    // Same authenticated session, not a second sign-in or token in a URL/JavaScript.
+    fun attachAcademySession(ready:(Boolean)->Unit) {
+        val session=cookie
+        if(session.isBlank()){ready(false);return}
+        android.webkit.CookieManager.getInstance().setCookie(origin,session+"; Path=/; Secure; HttpOnly; SameSite=Strict"){ok->ready(ok)}
+    }
+    fun forget() {
+        cookie = ""
+        android.webkit.CookieManager.getInstance().setCookie(origin,"okul=; Path=/; Max-Age=0; Secure; HttpOnly")
+    }
 }
 class ApiError(message: String, val status: Int): Exception(message)

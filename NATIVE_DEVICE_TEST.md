@@ -37,3 +37,16 @@ Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddia
 - Arayan vazgeçer veya süre biter: pencere/zil kapanmalı; yeni çağrı tekrar bildirilmelidir.
 - Aktif çağrıda tek zil, ebeveyn/okul iletişim izni kapalıyken hiç uyarı, oturum kapanınca zil durmalı.
 - Bu özellik uygulama ön plandayken çalışır; kapalı uygulama/arka plan push testi değildir.
+
+## Native 0.3.5 kabul senaryoları (cihazda çalıştırılmalı)
+- İki yeni bireysel öğrenci: arkadaş kodunu kopyala, diğer cihazdan isteği gönder,
+  karşılıklı kabul et, süreli dostluk maçı aç, yazılı mesaj ve emoji gönder.
+- Genel eşleşme onayı yokken rastgele eşleşme gerçekleşmemeli; okul/veli yasağı
+  ve açıkça kapatılan oyun/iletişim izni bu yeni seçenekle aşılamamalı.
+- Eski öğrencide Güvenlik → Tanıdığım bireysel arkadaşlarla seçeneği açılabilmeli.
+- Eğitimim → Tüm eğitimler: ikinci giriş istememeli; yönlendirmeli ders yolu,
+  kütüphane, animasyon, sınav, macera, açılış, oyun sonu ve tekrar ekranları
+  açılmalı. Kaydedilen ilerleme, web'de aynı kişisel hesapta görünmeli.
+- Eğitimdeyken karşılıklı maç daveti/arama kabul et; native maç ekranına geç;
+  eğitim sekmesine dönünce aynı web eğitim görünümü korunmalı.
+- Oturum kapatıp başka hesapla giriş: eski öğrencinin eğitim sayfası açılmamalı.
