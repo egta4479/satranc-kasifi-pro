@@ -62,3 +62,8 @@ Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddia
 - Ayrı Wi-Fi ve mobil internet bağlantılarında aynı testler. Hatalı sertifika, isim uyuşmazlığı ve değişmiş sertifika ile görüşme başarısız olmalı; sertifika doğrulaması atlanmamalı.
 - TLS hatası, ICE hata kodu ve cevap/gathering zaman aşımı sonrasında anlaşılır durum görülmeli; yeniden arama mümkün olmalı. TURN kimlik bilgileri, SDP veya öğrenci verileri günlüklenmemeli.
 - Yerel düz TURN test modunun ve öğretmen/veli izinlerinin davranışı değişmemeli.
+
+## Native 0.3.8 / sunucu 2.4.3 — Android kaynaklı karma görüşme
+- Güncel Android APK ile Chrome tarafını arayın; Chrome kabul edip kamera/mikrofonla bağlansın. Sunucu teklif rolünü Chrome tarafına vermeli, Android yanıtlamalı ve iki yönlü medya en az 60 saniye sürmelidir. Sesli ve görüntülü ayrı ayrı deneyin.
+- Chrome → Android, Android → Android, Chrome → Chrome ve eski istemci regresyonlarını deneyin. Kamera/mikrofon kullanıcı onayı ve okul/veli engeli değişmemelidir.
+- Fiziksel cihazda gözlenen hata ve ICE kodunu not edin; öğrenci verisi, TURN parolası veya SDP paylaşmayın.

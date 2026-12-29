@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 2.4.2
+# Satranç Kaşifi Pro 2.4.3
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -511,3 +511,8 @@ Bu sürüm hem yeni APK hem de güncel sunucu imajı gerektirir.
 - TURN/TLS için Android'in varsayılan güven deposu ve sunucu adı doğrulaması ile her görüşmede ön bağlantı yapılır. Native WebRTC özel doğrulayıcısı yalnız bu güvenli bağlantıda doğrulanan sunucu sertifikasının birebir eşini kabul eder. TLS doğrulaması kapatılmaz; açık TURN kullanan yerel geliştirme modu korunur.
 - ICE hata kodları ve zaman aşımı daha anlaşılır bildirilir. Görüşme başarısız olduğunda medya kaynakları kapatılır.
 - Uyumlu mevcut sunucuyla yeni APK yeterlidir; Chrome–Android ve iki Android cihaz arasında gerçek medya testi gereklidir.
+
+#### Native 0.3.8 / sunucu 2.4.3 — Karma platform görüşmesi
+- Android başlattığında ve güncel web istemcisi kabul ettiğinde medya SDP teklifini web hazırlar, Android yanıtlar. Çağrı sahibi, zil ve kullanıcı onayı değişmez. Bu, bildirilen tek yönlü ICE toplama sorununa yönelik uyumluluk düzenlemesidir. Eski istemciler ve aynı platformlar önceki davranışı korur.
+- TURN zorunluluğu, TLS sertifika doğrulaması ve okul/veli izinleri korunur. Güncel sunucu ve yeni APK birlikte gereklidir; web sayfasını yenileyin.
+- Fiziksel Android–Chrome ses/görüntü kabul testi gereklidir.

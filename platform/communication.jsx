@@ -54,19 +54,21 @@ function Recorder({send}){
  async function submit(){S('sending');try{const b=ref.current.blob;await send('chatSend',{kind:'voice',mime:b.type,audio:await blob64(b)});clear()}catch(e){E(e.message);if(alive.current)S('preview')}}
  return <div className="chat-recorder">{state==='idle'?<button onClick={start}><Mic/> Ses kaydet (12 sn)</button>:state==='request'?<button onClick={clear}>İptal</button>:state==='recording'?<><button className="chat-danger" onClick={()=>ref.current.rec?.stop()}><Square/> Kaydı bitir</button><button onClick={clear}>İptal</button></>:<><audio controls src={preview}/><button disabled={state==='sending'} onClick={submit}><Send/> Gönder</button><button disabled={state==='sending'} onClick={clear}>Sil</button></>}{err&&<small role="alert">{err}</small>}</div>
 }
-function Call({call,send,gameNow}){
+function Call({call,send,gameNow,onFailure}){
+ const offerer=call.offerer||call.caller
  const ref=useRef({}),local=useRef(null),remote=useRef(null),alive=useRef(true)
  const [status,S]=useState('idle'),[error,E]=useState(''),[mic,M]=useState(true),[camera,C]=useState(true)
  const [diagnostic,J]=useState(null)
  useEffect(()=>{if(status!=='connected'){J(null);return}let active=true;async function read(){try{const pc=ref.current.pc;if(pc){const stats=summarizeMedia(await pc.getStats());if(active)J(stats)}}catch{}}read();const timer=setInterval(read,2000);return()=>{active=false;clearInterval(timer)}},[status])
+ const fail=message=>{if(alive.current){E(message);onFailure(message)}}
  const fresh=useRef(Date.now()),now=useRef(gameNow);if(now.current!==gameNow){now.current=gameNow;fresh.current=Date.now()}
  function close(){const x=ref.current;x.cancel=true;x.pc?.close();stopStream(x.stream);if(local.current)local.current.srcObject=null;if(remote.current)remote.current.srcObject=null;ref.current={};if(alive.current)S('idle')}
- useEffect(()=>{alive.current=true;const t=setInterval(()=>{if(Date.now()-fresh.current>10000&&(ref.current.pc||ref.current.stream)){close();E('İzin denetimi bağlantısı kesildi. Görüşme durduruldu.');send('chatEnd',{call:call.id}).catch(()=>{})}},1000);return()=>{alive.current=false;clearInterval(t);const wasOpen=!!ref.current.pc||!!ref.current.stream;close();if(wasOpen)send('chatEnd',{call:call.id}).catch(()=>{})}},[])
+ useEffect(()=>{alive.current=true;const t=setInterval(()=>{if(Date.now()-fresh.current>10000&&(ref.current.pc||ref.current.stream)){close();fail('İzin denetimi bağlantısı kesildi. Görüşme durduruldu.');send('chatEnd',{call:call.id}).catch(()=>{})}},1000);return()=>{alive.current=false;clearInterval(t);const wasOpen=!!ref.current.pc||!!ref.current.stream;close();if(wasOpen)send('chatEnd',{call:call.id}).catch(()=>{})}},[])
  const end=async()=>{close();try{await send('chatEnd',{call:call.id})}catch(e){E(e.message)}}
  async function join(){
   S('connecting');E('');const x={};ref.current=x
   try{
-   if((call.caller==='mine'&&call.offer)||(call.caller==='theirs'&&call.answer))throw Error('Eski görüşme yeniden bağlanamaz; yeni görüşme isteği gönder.')
+   if((offerer==='mine'&&call.offer)||(offerer==='theirs'&&call.answer))throw Error('Eski görüşme yeniden bağlanamaz; yeni görüşme isteği gönder.')
    if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('Görüşme için HTTPS ve uyumlu tarayıcı gerekir.')
    const cfg=await send('chatRTC',{call:call.id})
    if(x.cancel||!alive.current)return
@@ -76,24 +78,24 @@ function Call({call,send,gameNow}){
    const pc=new RTCPeerConnection(cfg);x.pc=pc
    for(const t of stream.getTracks())pc.addTrack(t,stream)
    pc.ontrack=e=>{if(!x.cancel&&remote.current){remote.current.srcObject=e.streams[0];remote.current.play().catch(()=>{})}}
-   pc.onconnectionstatechange=()=>{if(x.cancel)return;if(pc.connectionState==='connected')S('connected');if(['failed','closed'].includes(pc.connectionState)){close();E('Görüşme bağlantısı kapandı.');send('chatEnd',{call:call.id}).catch(()=>{})}}
-   if(call.caller==='mine'){
+   pc.onconnectionstatechange=()=>{if(x.cancel)return;if(pc.connectionState==='connected')S('connected');if(['failed','closed'].includes(pc.connectionState)){close();fail('Görüşme bağlantısı kapandı.');send('chatEnd',{call:call.id}).catch(()=>{})}}
+   if(offerer==='mine'){
     await pc.setLocalDescription(await pc.createOffer());await gather(pc);if(x.cancel)return
     await send('chatSDP',{call:call.id,type:'offer',sdp:pc.localDescription.sdp})
    }
    if(!x.cancel)S(pc.connectionState==='connected'?'connected':'waiting')
-  }catch(e){if(!x.cancel&&alive.current){close();E(e.message);send('chatEnd',{call:call.id}).catch(()=>{})}}
+  }catch(e){if(!x.cancel&&alive.current){close();fail(e.message);send('chatEnd',{call:call.id}).catch(()=>{})}}
  }
  useEffect(()=>{
   const x=ref.current,pc=x.pc;if(!pc||x.cancel||status==='idle'||status==='connecting')return
   async function signal(){
    try{
-    if(call.caller==='theirs'&&call.offer&&!x.answered){x.answered=true;await pc.setRemoteDescription({type:'offer',sdp:call.offer});await pc.setLocalDescription(await pc.createAnswer());await gather(pc);if(x.cancel)return;await send('chatSDP',{call:call.id,type:'answer',sdp:pc.localDescription.sdp})}
-    if(call.caller==='mine'&&call.answer&&!x.answered){x.answered=true;await pc.setRemoteDescription({type:'answer',sdp:call.answer})}
-   }catch(e){if(!x.cancel){close();E(e.message);send('chatEnd',{call:call.id}).catch(()=>{})}}
+    if(offerer==='theirs'&&call.offer&&!x.answered){x.answered=true;await pc.setRemoteDescription({type:'offer',sdp:call.offer});await pc.setLocalDescription(await pc.createAnswer());await gather(pc);if(x.cancel)return;await send('chatSDP',{call:call.id,type:'answer',sdp:pc.localDescription.sdp})}
+    if(offerer==='mine'&&call.answer&&!x.answered){x.answered=true;await pc.setRemoteDescription({type:'answer',sdp:call.answer})}
+   }catch(e){if(!x.cancel){close();fail(e.message);send('chatEnd',{call:call.id}).catch(()=>{})}}
   }
   signal()
- },[status,call.offer,call.answer])
+ },[status,call.offer,call.answer,offerer])
  const toggle=(kind,on,set)=>{ref.current.stream?.getTracks().filter(t=>t.kind===kind).forEach(t=>t.enabled=!on);set(!on)}
  return <div className="chat-call">
   {call.status==='ringing'?<>
@@ -125,6 +127,7 @@ export function MatchLiveCall({game}){
  const [error,E]=useState(''),[soundReady,SoundReady]=useState(false)
  const ringer=useRef(null)
  const ringing=!game.result&&c.call?.status==='ringing'?c.call:null
+ useEffect(()=>{if(c.call?.id)E('')},[c.call?.id])
  const ringId=ringing?.id,ringCaller=ringing?.caller,ringExpires=ringing?.expires
  useEffect(()=>{
   const sound=createCallRinger({onReady:SoundReady});ringer.current=sound
@@ -143,13 +146,13 @@ export function MatchLiveCall({game}){
  const send=async(op,data={})=>{
   if(op==='chatCall')void ringer.current?.unlock()
   if(op==='chatAccept'||op==='chatEnd')ringer.current?.stop()
-  return req({op,game:game.id,...data})
+  return req({op,game:game.id,...data,...(['chatCall','chatAccept'].includes(op)?{client:'web'}:{})})
  }
  if(game.result)return null
  return <section className="match-live-panel" aria-label="Canlı görüşme">
   <h2>{c.call?.kind==='video'?<Video/>:<Phone/>}{c.call?c.call.kind==='video'?'Görüntülü görüşme':'Sesli görüşme':'Canlı görüşme'}</h2>
   {ringing&&!soundReady&&<button className="chat-ring-unlock" onClick={()=>void ringer.current?.unlock()}><Bell/> Zil sesini etkinleştir</button>}
-  {c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now}/>:<>
+  {c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now} onFailure={E}/>:<>
    <div className="chat-call-buttons">
     <button disabled={!r.audio} onClick={()=>{E('');send('chatCall',{kind:'audio'}).catch(e=>E(e.message))}}><Phone/> Sesli görüşme</button>
     <button disabled={!r.video} onClick={()=>{E('');send('chatCall',{kind:'video'}).catch(e=>E(e.message))}}><Video/> Görüntülü görüşme</button>

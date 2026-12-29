@@ -71,7 +71,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   if(!c)return null
   const v=parse(c.data)
   if(Number(c.expires)<=now||!r[v.kind]){await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id);return null}
-  return {...v,caller:v.caller===uid?'mine':'theirs',expires:Number(c.expires)}
+  return {...v,caller:v.caller===uid?'mine':'theirs',offerer:(v.offerer||v.caller)===uid?'mine':'theirs',expires:Number(c.expires)}
  }
  async function view(row,uid,now){
   if(!isOpen(row))return {allowed:{basic:false,preset:false,...off()},messages:[],call:null,relay:!!config()}
@@ -169,12 +169,14 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
     ensure(!last||now-Number(last.stamp)>=30000,'Yeni görüşme isteği için 30 saniye bekle.')
     await stmt('INSERT INTO chat_call_requests VALUES(?,?,?) ON CONFLICT(game,caller) DO UPDATE SET stamp=excluded.stamp').run(row.id,uid,now)
    }
-   await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:randomUUID(),kind:a.kind,caller:uid,status:'ringing'}),now+45000);return {ok:true}
+   await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:randomUUID(),kind:a.kind,caller:uid,callerClient:['android','web'].includes(a.client)?a.client:'legacy',status:'ringing'}),now+45000);return {ok:true}
   }
   ensure(current&&a.call===current.id,'Görüşme bulunamadı.')
-  const c={...current,caller:current.caller==='mine'?uid:other};delete c.expires
+  const c={...current,caller:current.caller==='mine'?uid:other,offerer:current.offerer==='mine'?uid:other};delete c.expires
   if(a.op==='chatAccept'){
    ensure(current.caller==='theirs'&&current.status==='ringing','Bu görüşme isteğini kabul edemezsin.')
+   // Only two opted-in clients may reverse negotiation. Ringing and consent remain unchanged.
+   c.offerer=c.callerClient==='android'&&a.client==='web'?uid:c.caller
    c.status='accepted';await stmt('UPDATE chat_calls SET data=?,expires=? WHERE game=?').run(JSON.stringify(c),now+callTTL,row.id);return {ok:true}
   }
   ensure(current.status==='accepted','Önce görüşmeyi kabul et.')
@@ -185,8 +187,8 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   }
   if(a.op==='chatSDP'){
    ensure(cleanSDP(a.sdp),'Yalnızca TURN aktarma bağlantısı kabul edilir.')
-   if(a.type==='offer'){ensure(current.caller==='mine'&&!c.offer,'Teklif geçersiz.');c.offer=a.sdp}
-   else if(a.type==='answer'){ensure(current.caller==='theirs'&&c.offer&&!c.answer,'Yanıt geçersiz.');c.answer=a.sdp}
+   if(a.type==='offer'){ensure(current.offerer==='mine'&&!c.offer,'Teklif geçersiz.');c.offer=a.sdp}
+   else if(a.type==='answer'){ensure(current.offerer==='theirs'&&c.offer&&!c.answer,'Yanıt geçersiz.');c.answer=a.sdp}
    else throw Error('Görüşme sinyali geçersiz.')
    await stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify(c),row.id);return {ok:true}
   }

@@ -172,7 +172,7 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
         if(pendingPermission.isNotEmpty()){pendingPermissionCall=if(action=="accept")callId else "";return}
         consent=true;mic=true;camera=true
         if(action=="accept"&&(!incomingCallStillValid(latest,callId))){consent=false;status="Arama artık geçerli değil.";return}
-        if(action!="join")m.action {if(action=="accept")m.api.play("chatAccept","game" to id,"call" to callId) else m.api.play("chatCall","game" to id,"kind" to action);refresh()}
+        if(action!="join")m.action {if(action=="accept")m.api.play("chatAccept","game" to id,"call" to callId,"client" to "android") else m.api.play("chatCall","game" to id,"kind" to action,"client" to "android");refresh()}
     }
     val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){result->
         val action=pendingPermission;val expected=pendingPermissionCall
@@ -205,15 +205,19 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
             }
             status="Medya bağlantısı hazırlanıyor"
             val engine=NativeRtc(context,kind=="video",credentials,verified);rtc=engine
-            val caller=latest?.optString("caller")=="mine"
-            if(caller){
+            val negotiation=latest
+            val offerer=negotiation?.optString("offerer")?.takeIf{it=="mine"||it=="theirs"}?:negotiation?.optString("caller")
+            if(offerer=="mine"){
+                status="Medya teklifi hazırlanıyor"
                 val offer=engine.localSdp(true)
                 m.api.play("chatSDP","game" to id,"call" to callId,"type" to "offer","sdp" to offer)
                 withTimeout(45000){while(latest?.optString("answer").isNullOrBlank())delay(250)}
                 engine.remoteSdp(latest!!.optString("answer"),false)
             }else{
-                withTimeout(45000){while(latest?.optString("offer").isNullOrBlank())delay(250)}
+                status="Rakibin medya teklifi bekleniyor"
+                withTimeout(90000){while(latest?.optString("offer").isNullOrBlank())delay(250)}
                 engine.remoteSdp(latest!!.optString("offer"),true)
+                status="Medya yanıtı hazırlanıyor"
                 val answer=engine.localSdp(false)
                 m.api.play("chatSDP","game" to id,"call" to callId,"type" to "answer","sdp" to answer)
             }

@@ -146,3 +146,8 @@ ile kontrol edilmelidir; kamera/mikrofon aktarım ve fiziksel cihaz testi yapıl
   denemeyle açılması, eski Android/web kayıtları, hesap ayrımı, ödev sonu
   ve yinelenen tamamlamada mükerrer rapor oluşmaması.
 - Fiziksel cihazda yeni ders ekranı ve kaydırma davranışı henüz doğrulanmadı.
+
+### Sunucu 2.4.3 / Native 0.3.8 — karma görüşme
+- `node --test platform/play.test.mjs`: 9/9 başarılı. Android kaynaklı sesli/görüntülü karma çağrı, web kaynaklı çağrı, iki Android ve eski istemci sinyalleşmesi; izinsiz SDP rolü reddi ve önceki izin/engelleme senaryoları.
+- `npm run okul:build`: başarılı (588 dosya doğrulandı).
+- Fiziksel ses/görüntü aktarımı bu ortamda doğrulanmadı. Android ve Chrome birlikte güncellenip NATIVE_DEVICE_TEST.md senaryoları gerçek cihazlarda uygulanmalıdır.

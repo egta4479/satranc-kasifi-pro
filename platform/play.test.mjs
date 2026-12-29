@@ -465,3 +465,47 @@ test('New individual accounts can play known friends by default, not random stra
  await ok(a,'resign',{game})
  assert.equal((await play(a,'challenge',{person:pb.id,control:'free'})).status,400)
 })
+
+test('Hybrid calls negotiate in the known working direction and retain legacy compatibility',{timeout:15000},async t=>{
+ const names=['CHAT_TURN_URLS','CHAT_TURN_SECRET'],old=names.map(k=>process.env[k])
+ t.after(()=>names.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]))
+ process.env.CHAT_TURN_URLS='turns:relay.example.invalid:5349?transport=tcp'
+ process.env.CHAT_TURN_SECRET='synthetic-test-secret-only-used-for-signaling'
+ const {account,ok,play}=await setup(t)
+ const a=await account('hybrid-a'),b=await account('hybrid-b')
+ for(const u of [a,b])await ok(u,'settings',{enabled:true,cross:true,adultConfirmed:true})
+ const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me
+ await ok(a,'friendRequest',{code:pb.code});await ok(b,'friendAccept',{person:pa.id})
+ await ok(a,'challenge',{person:pb.id,control:'free'})
+ const game=(await ok(b,'accept',{id:(await ok(b,'lobby')).invites[0].id})).game
+ const good=(u,op,extra={})=>ok(u,op,{game,...extra})
+ const send=(u,op,extra={})=>play(u,op,{game,...extra})
+ const view=async u=>(await good(u,'game')).game.communication
+ let call
+ const sdp='v=0\r\na=candidate:1 1 udp 100 203.0.113.1 1234 typ relay\r\n'
+ // Caller identity remains stable while the negotiated offerer can be the accepting web client.
+ for(const [callerClient,receiverClient,reverse,kind] of [
+  ['android','web',true,'video'],['android','web',true,'audio'],['web','android',false,'video'],['android','android',false,'video'],['android',undefined,false,'video']
+ ]){
+  if(call)await good(a,'chatEnd',{call:call.id})
+  await good(a,'chatCall',{kind,client:callerClient})
+  call=(await view(b)).call
+  assert.equal(call.caller,'theirs');assert.equal(call.status,'ringing')
+  assert.equal((await send(a,'chatAccept',{call:call.id,client:'web'})).status,400)
+  await good(b,'chatAccept',{call:call.id,client:receiverClient})
+  assert.equal((await view(a)).call.caller,'mine')
+  assert.equal((await view(b)).call.caller,'theirs')
+  assert.equal((await view(a)).call.offerer,reverse?'theirs':'mine')
+  assert.equal((await view(b)).call.offerer,reverse?'mine':'theirs')
+  const offerer=reverse?b:a,answerer=reverse?a:b
+  assert.equal((await send(answerer,'chatSDP',{call:call.id,type:'offer',sdp})).status,400)
+  assert.equal((await send(offerer,'chatSDP',{call:call.id,type:'answer',sdp})).status,400)
+  assert.equal((await send(answerer,'chatSDP',{call:call.id,type:'answer',sdp})).status,400)
+  await good(offerer,'chatSDP',{call:call.id,type:'offer',sdp})
+  assert.equal((await view(answerer)).call.offer,sdp)
+  await good(answerer,'chatSDP',{call:call.id,type:'answer',sdp})
+  assert.equal((await view(offerer)).call.answer,sdp)
+ }
+ await good(a,'chatEnd',{call:call.id})
+ assert.equal((await view(b)).call,null)
+})
