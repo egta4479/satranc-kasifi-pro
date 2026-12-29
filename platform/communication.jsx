@@ -4,6 +4,7 @@ import {messages} from '../lib/play-rules.mjs'
 import {chatScrollKey,scrollLatest} from './chat-scroll.mjs'
 import {summarizeMedia} from './media-diagnostics.mjs'
 import {createCallRinger} from './call-ringer.mjs'
+import {acknowledgedCallConsent,mayAutoJoin} from './call-consent.mjs'
 export const channelNames={text:'Yazışma ve emojiler',voice:'Sesli mesaj',audio:'Sesli görüşme',video:'Görüntülü görüşme'}
 const emojis=['👍','👏','🙂','🤝','🎉','♟️','❤️','😮']
 const reasons=['Uygunsuz mesaj','Rahatsız etme','Kişisel bilgi isteme','Uygunsuz ses veya görüntü','Diğer']
@@ -55,18 +56,21 @@ function Recorder({send}){
  async function submit(){S('sending');try{const b=ref.current.blob;await send('chatSend',{kind:'voice',mime:b.type,audio:await blob64(b)});clear()}catch(e){E(e.message);if(alive.current)S('preview')}}
  return <div className="chat-recorder">{state==='idle'?<button onClick={start}><Mic/> Ses kaydet (12 sn)</button>:state==='request'?<button onClick={clear}>İptal</button>:state==='recording'?<><button className="chat-danger" onClick={()=>ref.current.rec?.stop()}><Square/> Kaydı bitir</button><button onClick={clear}>İptal</button></>:<><audio controls src={preview}/><button disabled={state==='sending'} onClick={submit}><Send/> Gönder</button><button disabled={state==='sending'} onClick={clear}>Sil</button></>}{err&&<small role="alert">{err}</small>}</div>
 }
-function Call({call,send,gameNow,onFailure}){
+function Call({call,send,gameNow,onFailure,consent,actionPending}){
  const offerer=call.offerer||call.caller
- const ref=useRef({}),local=useRef(null),remote=useRef(null),alive=useRef(true)
+ const ref=useRef({}),local=useRef(null),remote=useRef(null),alive=useRef(true),attempted=useRef(false)
+ const autoJoin=mayAutoJoin(call,consent)
  const [status,S]=useState('idle'),[error,E]=useState(''),[mic,M]=useState(true),[camera,C]=useState(true)
  const [diagnostic,J]=useState(null)
  useEffect(()=>{if(status!=='connected'){J(null);return}let active=true;async function read(){try{const pc=ref.current.pc;if(pc){const stats=summarizeMedia(await pc.getStats());if(active)J(stats)}}catch{}}read();const timer=setInterval(read,2000);return()=>{active=false;clearInterval(timer)}},[status])
  const fail=message=>{if(alive.current){E(message);onFailure(message)}}
  const fresh=useRef(Date.now()),now=useRef(gameNow);if(now.current!==gameNow){now.current=gameNow;fresh.current=Date.now()}
  function close(){const x=ref.current;x.cancel=true;x.pc?.close();stopStream(x.stream);if(local.current)local.current.srcObject=null;if(remote.current)remote.current.srcObject=null;ref.current={};if(alive.current)S('idle')}
- useEffect(()=>{alive.current=true;const t=setInterval(()=>{if(Date.now()-fresh.current>10000&&(ref.current.pc||ref.current.stream)){close();fail('İzin denetimi bağlantısı kesildi. Görüşme durduruldu.');send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}},1000);return()=>{alive.current=false;clearInterval(t);const wasOpen=!!ref.current.pc||!!ref.current.stream;close();if(wasOpen)send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}},[])
+ useEffect(()=>{alive.current=true;const t=setInterval(()=>{if(Date.now()-fresh.current>10000&&(ref.current.pc||ref.current.stream)){close();fail('İzin denetimi bağlantısı kesildi. Görüşme durduruldu.');send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}},1000);return()=>{alive.current=false;clearInterval(t);const wasOpen=!!ref.current.ownsMedia||!!ref.current.pc||!!ref.current.stream;close();if(wasOpen)send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}},[])
  const end=async()=>{close();try{await send('chatEnd',{call:call.id})}catch(e){E(e.message)}}
  async function join(){
+  if(!autoJoin||attempted.current)return
+  attempted.current=true
   S('connecting');E('');const x={};ref.current=x
   try{
    if((offerer==='mine'&&call.offer)||(offerer==='theirs'&&call.answer))throw Error('Eski görüşme yeniden bağlanamaz; yeni görüşme isteği gönder.')
@@ -87,6 +91,7 @@ function Call({call,send,gameNow,onFailure}){
    if(!x.cancel)S(pc.connectionState==='connected'?'connected':'waiting')
   }catch(e){if(!x.cancel&&alive.current){const own=x.ownsMedia;close();fail(e.message);if(own)send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}}
  }
+ useEffect(()=>{if(autoJoin)void join()},[autoJoin])
  useEffect(()=>{
   const x=ref.current,pc=x.pc;if(!pc||x.cancel||status==='idle'||status==='connecting')return
   async function signal(){
@@ -101,8 +106,8 @@ function Call({call,send,gameNow,onFailure}){
  return <div className="chat-call">
   {call.status==='ringing'?<>
    {call.caller==='mine'?<p role="status">Rakibinin onayı bekleniyor…</p>:<>
-    <p>Rakibin görüşme istiyor. Kabul etmek mikrofonu veya kamerayı otomatik açmaz. Tanımadığın bir oyuncuyla kişisel bilgilerini paylaşma.</p>
-    <button className="primary" onClick={()=>send('chatAccept',{call:call.id}).catch(e=>E(e.message))}>Kabul et</button>
+    <p>Rakibin görüşmek istiyor. Kabul ettiğinde {call.kind==='video'?'kameran ve mikrofonun':'mikrofonun'} açılır. Kişisel bilgilerini paylaşma.</p>
+    <button className="primary" disabled={actionPending} onClick={()=>send('chatAccept',{call:call.id}).catch(e=>E(e.message))}>Kabul et ve {call.kind==='video'?'kamerayı aç':'mikrofonu aç'}</button>
    </>}
    <button onClick={end}><PhoneOff/> {call.caller==='mine'?'İptal':'Reddet'}</button>
   </>:<>
@@ -110,12 +115,12 @@ function Call({call,send,gameNow,onFailure}){
     <div className="chat-remote"><video ref={remote} playsInline autoPlay controls aria-label="Rakibin görüşme akışı"/>{call.kind==='video'&&<span className="chat-video-name">Rakip</span>}</div>
     <div className={'chat-self'+(!camera?' camera-off':'')}><video ref={local} muted playsInline autoPlay aria-label="Kendi kameram"/>{call.kind==='video'&&<span className="chat-video-name">{camera?'Sen':'Kameran kapalı'}</span>}</div>
    </div>
-   {status==='idle'?<button className="primary chat-join" onClick={join}><Phone/> {call.kind==='video'?'Mikrofon ve kamerayla bağlan':'Mikrofonla bağlan'}</button>:<>
+   {status==='idle'?<p className="chat-connection" role="status">{autoJoin?(error?'Görüşme başlatılamadı.':'Bağlantı hazırlanıyor…'):'Görüşme bu cihazda başlatılmadı veya kabul edilmedi.'}</p>:<>
     <p className="chat-connection" role="status">{status==='connected'?'Görüşme açık':'Bağlantı kuruluyor…'}</p>
-    <div className="chat-call-controls">
+    {status!=='connecting'&&<div className="chat-call-controls">
      <button aria-pressed={!mic} onClick={()=>toggle('audio',mic,M)}>{mic?<Mic/>:<MicOff/>}{mic?'Mikrofonu kapat':'Mikrofonu aç'}</button>
      {call.kind==='video'&&<button aria-pressed={!camera} onClick={()=>toggle('video',camera,C)}>{camera?<Video/>:<VideoOff/>}{camera?'Kamerayı kapat':'Kamerayı aç'}</button>}
-    </div>
+    </div>}
    </>}
    {diagnostic&&<details><summary>Bağlantı tanılama</summary><p>Aktarım: {diagnostic.route} · {diagnostic.protocol} · Gecikme: {diagnostic.rttMs??'—'} ms</p><p>Alınan ses: {diagnostic.audioBytes} bayt · görüntü: {diagnostic.videoBytes} bayt · kayıp paket: {diagnostic.packetsLost}</p><button onClick={()=>navigator.clipboard?.writeText(JSON.stringify(diagnostic)).catch(()=>{})}>Tanılama verisini kopyala</button></details>}
    <button className="chat-danger chat-end" onClick={end}><PhoneOff/> Görüşmeyi bitir</button>
@@ -125,10 +130,16 @@ function Call({call,send,gameNow,onFailure}){
 }
 export function MatchLiveCall({game}){
  const c=game.communication||{allowed:{},messages:[]},r=c.allowed
- const [error,E]=useState(''),[soundReady,SoundReady]=useState(false)
+ const [error,E]=useState(''),[soundReady,SoundReady]=useState(false),[consent,Consent]=useState(null),[actionPending,Pending]=useState(false)
+ const pending=useRef(false),consentEpoch=useRef(0)
  const ringer=useRef(null)
  const ringing=!game.result&&c.call?.status==='ringing'?c.call:null
  useEffect(()=>{if(c.call?.id)E('')},[c.call?.id])
+ const lastCall=useRef(null)
+ useEffect(()=>{
+  const previous=lastCall.current;lastCall.current=c.call?.id||null
+  if(previous&&previous!==lastCall.current)Consent(current=>current===previous?null:current)
+ },[c.call?.id])
  const ringId=ringing?.id,ringCaller=ringing?.caller,ringExpires=ringing?.expires
  useEffect(()=>{
   const sound=createCallRinger({onReady:SoundReady});ringer.current=sound
@@ -145,20 +156,33 @@ export function MatchLiveCall({game}){
   return()=>sound?.stop()
  },[game.id,ringId,ringCaller,ringExpires])
  const send=async(op,data={})=>{
+  const isConsent=op==='chatCall'||op==='chatAccept'
   if(op==='chatCall')void ringer.current?.unlock()
   if(op==='chatAccept'||op==='chatEnd')ringer.current?.stop()
-  return req({op,game:game.id,...data,device:mediaDevice,...(['chatCall','chatAccept'].includes(op)?{client:'web'}:{})})
+  if(op==='chatEnd'){if(!data.automatic)consentEpoch.current++;Consent(current=>current===data.call?null:current)}
+  if(isConsent){
+   if(pending.current)return
+   pending.current=true;Pending(true);E('')
+  }
+  const epoch=consentEpoch.current
+  try{
+   const result=await req({op,game:game.id,...data,device:mediaDevice,...(isConsent?{client:'web'}:{})})
+   const acknowledged=acknowledgedCallConsent(op,result)
+   if(isConsent&&!acknowledged)throw Error('Görüşme için sunucuyu güncelleyin.')
+   if(acknowledged&&epoch===consentEpoch.current)Consent(acknowledged)
+   return result
+  }finally{if(isConsent){pending.current=false;Pending(false)}}
  }
  if(game.result)return null
  return <section className="match-live-panel" aria-label="Canlı görüşme">
   <h2>{c.call?.kind==='video'?<Video/>:<Phone/>}{c.call?c.call.kind==='video'?'Görüntülü görüşme':'Sesli görüşme':'Canlı görüşme'}</h2>
   {ringing&&!soundReady&&<button className="chat-ring-unlock" onClick={()=>void ringer.current?.unlock()}><Bell/> Zil sesini etkinleştir</button>}
-  {c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now} onFailure={E}/>:<>
+  {c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now} onFailure={E} consent={consent} actionPending={actionPending}/>:<>
    <div className="chat-call-buttons">
-    <button disabled={!r.audio} onClick={()=>{E('');send('chatCall',{kind:'audio'}).catch(e=>E(e.message))}}><Phone/> Sesli görüşme</button>
-    <button disabled={!r.video} onClick={()=>{E('');send('chatCall',{kind:'video'}).catch(e=>E(e.message))}}><Video/> Görüntülü görüşme</button>
+    <button disabled={actionPending||!r.audio} onClick={()=>{E('');send('chatCall',{kind:'audio'}).catch(e=>E(e.message))}}><Phone/> Sesli görüşme</button>
+    <button disabled={actionPending||!r.video} onClick={()=>{E('');send('chatCall',{kind:'video'}).catch(e=>E(e.message))}}><Video/> Görüntülü görüşme</button>
    </div>
-   {(!r.media?.audio&&!r.media?.video)?<small>Görüşme izni kapalı. Oyun ve iletişim izinlerini kontrol edin.</small>:!c.relay?<small role="status">Görüşme izni açık. Sunucuda TURN medya hizmeti kurulmadığı için görüşme başlatılamıyor.</small>:<small>Görüşme daveti gönder. Her oyuncu kendi kamera ve mikrofonunu kendisi açar.</small>}
+   {(!r.media?.audio&&!r.media?.video)?<small>Görüşme izni kapalı. Oyun ve iletişim izinlerini kontrol edin.</small>:!c.relay?<small role="status">Görüşme izni açık. Sunucuda TURN medya hizmeti kurulmadığı için görüşme başlatılamıyor.</small>:<small>Aradığında rakibin kabul ederse mikrofonun, görüntülü görüşmede kameran da açılır.</small>}
    {error&&<p role="alert">{error}</p>}
   </>}
  </section>

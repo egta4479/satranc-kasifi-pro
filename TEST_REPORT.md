@@ -155,3 +155,7 @@ ile kontrol edilmelidir; kamera/mikrofon aktarım ve fiziksel cihaz testi yapıl
 ### Sunucu 2.4.4 / native 0.3.9 — görüşme kararlılığı
 - `node --test platform/play.test.mjs`: 10/10 başarılı; yeni cihaz sahipliği, başka cihazın SDP ve TURN erişim reddi, otomatik kapatmanın yalıtımı, açıkça bitirme ve önceki görüşme/izin regresyonları.
 - `npm run okul:build`: başarılı (588 dosya). Android yeniden deneme politikası için JVM testi eklendi; Android CI ve gerçek cihaz aktarımı ayrıca doğrulanmalıdır.
+
+### Sunucu/web 2.4.5 — tek adımlı görüşme
+- Çağrı onayı, çağrı kimliği eşleşmesi, pasif sekmede bağlanmama, medya paneli ve zil regresyonları ile sunucu oyun/cihaz yalıtım testleri: 16/16 başarılı. Web derlemesi başarılı (588 dosya).
+- Gerçek mikrofon/kamera izin pencereleri ve iki yönlü Chrome–Android bağlantısı fiziksel cihazda ayrıca kontrol edilmelidir.
