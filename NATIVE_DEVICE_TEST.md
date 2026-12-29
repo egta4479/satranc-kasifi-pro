@@ -73,7 +73,7 @@ Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddia
 - Aynı hesap Chrome ve Android açıkken diğer cihazın maç ekranına girip çıkın veya arka plana alın; görüşme sahibi cihaz etkilenmemeli. Diğer cihazın medya katılımı reddedilmeli; açıkça görüşmeyi bitirme çalışmalı.
 - Geçici ICE toplama hatası sonrası bir yeniden deneme; iki başarısız deneme sonrası anlaşılır hata, kamera/mikrofon serbest. Okul/veli engeli, geçersiz sertifika ve aktarma zorunluluğu değişmemeli.
 
-## Native 0.3.10 / sunucu 2.4.6 — STUN + TURN
-- Onaylı iki hesapla aynı Wi-Fi ve ayrı internet ağlarında web/web, web/Android ve Android/Android. Etiketin her iki uçta gerçek seçilen rotayı göstermesini kontrol edin; TURN adayının toplanması TURN medya kullanıldığı anlamına gelmez.
+## Native 0.3.10 / sunucu 2.4.7 — STUN + TURN
+- Ek işletmeci onayı olmadan karşılıklı arkadaş iki hesapla aynı Wi-Fi ve ayrı internet ağlarında web/web, web/Android ve Android/Android. Etiketin her iki uçta gerçek seçilen rotayı göstermesini kontrol edin; TURN adayının toplanması TURN medya kullanıldığı anlamına gelmez.
 - Doğrudan ulaşım mümkün olmayan iki ayrı ağda TURN fallback, onaysız rakipte yalnız TURN, eski APK ile yalnız TURN. Öğrenci tercihi veya bağlı veli/öğretmen engeli aktif çağrıyı sona erdirmeli; çağrı başında kamera/mikrofon izni şartı korunmalı.
 - STUN portu kapalı veya TURN sertifikası geçersizken hata/kalan güvenli rota test edilir. Sertifika kontrolü atlanmamalı; tanılamada IP/SDP/kimlik bilgisi gösterilmemeli.

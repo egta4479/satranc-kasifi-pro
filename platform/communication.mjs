@@ -19,7 +19,6 @@ export function cleanMediaSDP(s,hybrid=false){
  return candidates.length>0&&candidates.every(l=>{const fields=l.trim().split(/\s+/);return fields[6]==='typ'&&(hybrid?['host','srflx','prflx','relay'].includes(fields[7]):fields[7]==='relay')})
 }
 const stunUrls=()=>[...new Set((process.env.CHAT_STUN_URLS||'').split(',').map(v=>v.trim()).filter(v=>/^stun:(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::[0-9]{1,5})?$/i.test(v)))]
-const trustedIndividual=uid=>(process.env.CHAT_DIRECT_TRUSTED_ACCOUNTS||'').split(',').map(v=>v.trim()).includes(uid)
 
 const callDevice=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)?v:null
 const config=()=>{const urls=(process.env.CHAT_TURN_URLS||'').split(',').map(v=>v.trim()).filter(v=>/^turns?:[^\s]+$/.test(v));const secret=process.env.CHAT_TURN_SECRET||'';return urls.length&&secret.length>=32?{urls,secret}:null}
@@ -46,7 +45,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   const ms=(await memberships(uid)).filter(x=>x.role==='Oyuncu')
   const own=await prefs(uid)
   const self=parse(p.data).directMedia!==false
-  own.directMedia=self&&(ms.length>0||trustedIndividual(uid))
+  own.directMedia=self
   // Schools and linked guardians can veto any channel. Missing rules are open; stored denials win.
   for(const m of ms){
    if(Number((await stmt('SELECT until FROM chat_holds WHERE school=? AND account=?').get(m.school,uid))?.until)>now)return off()
@@ -56,7 +55,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
     if(r.role==='Veli'&&r.kid===m.kid&&(await access(db,x.k)).mode==='parent')parents.push(x.k)}
    if(!admins.length)return off()
    const approvals=await Promise.all([...admins.map(u=>policy(m.school,u,'school')),...parents.map(u=>policy(m.school,u,'kid:'+m.kid))])
-   own.directMedia=own.directMedia&&parents.length>0&&approvals.every(v=>v.directMedia===true)
+   own.directMedia=own.directMedia&&approvals.every(v=>v.directMedia!==false)
    const kid=parse((await stmt('SELECT data FROM kids WHERE school=? AND k=?').get(m.school,m.kid))?.data)
    const teachers=people.filter(x=>parse(x.data).role==='Öğretmen')
    for(const t of teachers){if((await access(db,t.k)).mode==='staff'){const v=await policy(m.school,t.k,'class:'+kid.group);if(Object.keys(v).length)approvals.push(v);if(v.directMedia===false)own.directMedia=false}}
@@ -100,7 +99,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
  }
  async function directRule(uid,m,group){
   const p=await policy(m.school,uid,m.role==='Yönetici'?'school':m.role==='Veli'?'kid:'+m.kid:'class:'+group)
-  return m.role==='Öğretmen'?p.directMedia!==false:p.directMedia===true
+  return p.directMedia!==false
  }
  async function savePolicy(uid,a){
   const m=(await memberships(uid)).find(x=>x.school===a.school&&['Veli','Yönetici','Öğretmen'].includes(x.role))

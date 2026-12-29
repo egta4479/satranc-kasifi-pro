@@ -163,3 +163,7 @@ ile kontrol edilmelidir; kamera/mikrofon aktarım ve fiziksel cihaz testi yapıl
 ### Sunucu 2.4.6 / native 0.3.10 — izinli hibrit ICE
 - `node --test platform/play.test.mjs platform/media24.test.mjs platform/call-layout.test.mjs platform/call-consent.test.mjs`: 17/17 başarılı. İki güncel karma istemci ve onaylı bireysel/okul arkadaşları; eski istemci, izin reddi ve izin kaldırma; SDP türü reddi; seçilen çiftin doğrudan veya relay olarak saptanması.
 - Web derlemesi başarılı (588 dosya). Android rota sınıflandırma JVM testi eklendi; Android CI, Linux STUN dinleyicisi ve gerçek cihazlar arası P2P/TURN fallback testi henüz doğrulanmadı.
+
+### Sunucu 2.4.7 — varsayılan hibrit ICE
+- `node --test platform/play.test.mjs platform/media24.test.mjs platform/call-layout.test.mjs platform/call-consent.test.mjs platform/docker.test.mjs`: 21/21 başarılı. Bireysel ve aynı okuldaki karşılıklı arkadaşlarda ek işletmeci onayı olmadan hibrit görüşme; STUN bulunmadığında ve eski istemcide yalnız TURN; öğrenci/okul/veli/öğretmen retleri ve eski kayıt işlemlerinde retlerin korunması; arkadaşlık kaldırıldığında P2P engeli.
+- `npm run okul:build`: başarılı (588 dosya). Native 0.3.10 değişmedi; gerçek cihaz ve farklı ağlarda seçilen medya yolunun doğrulanması bekleniyor.

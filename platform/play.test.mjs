@@ -551,13 +551,12 @@ test('Call device ownership isolates media signaling and automatic teardown',{ti
  assert.equal((await view(b)).call,null)
 })
 
-test('Hybrid ICE is opt-in for operator-approved individual friends and two compatible clients',{timeout:15000},async t=>{
- const keys=['CHAT_TURN_URLS','CHAT_TURN_SECRET','CHAT_STUN_URLS','CHAT_DIRECT_TRUSTED_ACCOUNTS'],old=keys.map(k=>process.env[k])
+test('Hybrid ICE defaults on for individual friends and two compatible clients',{timeout:15000},async t=>{
+ const keys=['CHAT_TURN_URLS','CHAT_TURN_SECRET','CHAT_STUN_URLS'],old=keys.map(k=>process.env[k])
  t.after(()=>keys.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]))
  process.env.CHAT_TURN_URLS='turns:relay.example.invalid:5349?transport=tcp'
  process.env.CHAT_TURN_SECRET='synthetic-test-secret-only-used-for-signaling'
  process.env.CHAT_STUN_URLS='stun:stun.example.invalid:3478'
- delete process.env.CHAT_DIRECT_TRUSTED_ACCOUNTS
  const {account,ok,play}=await setup(t)
  const a=await account('direct-individual-a'),b=await account('direct-individual-b')
  const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me
@@ -568,10 +567,12 @@ test('Hybrid ICE is opt-in for operator-approved individual friends and two comp
  const view=async u=>(await good(u,'game')).game.communication
  const host='v=0\r\na=candidate:1 1 udp 100 203.0.113.1 1234 typ host\r\n'
  const relay=host.replace('typ host','typ relay')
+ assert.equal(pa.directMedia,true)
+ assert.equal(pb.directMedia,true)
+ assert.equal((await view(a)).allowed.direct,true)
+ delete process.env.CHAT_STUN_URLS
  assert.equal((await view(a)).allowed.direct,false)
- process.env.CHAT_DIRECT_TRUSTED_ACCOUNTS=a.id
- assert.equal((await view(a)).allowed.direct,false)
- process.env.CHAT_DIRECT_TRUSTED_ACCOUNTS=[a.id,b.id].join(',')
+ process.env.CHAT_STUN_URLS='stun:stun.example.invalid:3478'
  assert.equal((await view(a)).allowed.direct,true)
  // One old client must keep relay-only.
  let call=(await good(a,'chatCall',{kind:'video',client:'android',hybrid:true})).callId
@@ -596,8 +597,13 @@ test('Hybrid ICE is opt-in for operator-approved individual friends and two comp
  await good(b,'chatAccept',{call,client:'android',hybrid:true})
  assert.equal((await good(a,'chatRTC',{call})).iceTransportPolicy,'relay')
  assert.equal((await send(a,'chatSDP',{call,type:'offer',sdp:host.trim()+' typ relay\r\n'})).status,400)
+ await good(a,'chatEnd',{call})
+ await ok(a,'chatPrefs',{channels:{text:true,voice:true,audio:true,video:true}})
+ assert.equal((await view(b)).allowed.direct,false)
+ await ok(a,'chatPrefs',{channels:{text:true,voice:true,audio:true,video:true},directMedia:true})
+ assert.equal((await view(b)).allowed.direct,true)
 })
-test('School hybrid calls require administrator and both guardians; teacher revocation closes them',{timeout:20000},async t=>{
+test('School hybrid calls default on; school, guardian and teacher denials take precedence',{timeout:20000},async t=>{
  const keys=['CHAT_TURN_URLS','CHAT_TURN_SECRET','CHAT_STUN_URLS'],old=keys.map(k=>process.env[k])
  t.after(()=>keys.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]))
  process.env.CHAT_TURN_URLS='turns:relay.example.invalid:5349?transport=tcp'
@@ -616,11 +622,12 @@ test('School hybrid calls require administrator and both guardians; teacher revo
  const game=(await ok(b,'accept',{id:(await ok(b,'lobby')).invites[0].id})).game
  const view=async u=>(await ok(u,'game',{game})).game.communication
  const channels={text:true,voice:true,audio:true,video:true}
+ assert.equal((await view(a)).allowed.direct,true)
+ await ok(owner,'chatPolicy',{school:cls.id,channels,directMedia:false})
+ assert.equal((await view(a)).allowed.direct,false)
+ await ok(owner,'chatPolicy',{school:cls.id,channels})
  assert.equal((await view(a)).allowed.direct,false)
  await ok(owner,'chatPolicy',{school:cls.id,channels,directMedia:true})
- await ok(p1,'chatPolicy',{school:cls.id,channels,directMedia:true})
- assert.equal((await view(a)).allowed.direct,false)
- await ok(p2,'chatPolicy',{school:cls.id,channels,directMedia:true})
  assert.equal((await view(a)).allowed.direct,true)
  const call=(await ok(a,'chatCall',{game,kind:'video',hybrid:true,client:'web'})).callId
  await ok(b,'chatAccept',{game,call,hybrid:true,client:'android'})
@@ -633,5 +640,11 @@ test('School hybrid calls require administrator and both guardians; teacher revo
  await ok(p2,'chatPolicy',{school:cls.id,channels}) // Legacy save must preserve direct permission.
  assert.equal((await view(b)).allowed.direct,true)
  await ok(p2,'chatPolicy',{school:cls.id,channels,directMedia:false})
+ assert.equal((await view(b)).allowed.direct,false)
+ await ok(p2,'chatPolicy',{school:cls.id,channels})
+ assert.equal((await view(b)).allowed.direct,false)
+ await ok(p2,'chatPolicy',{school:cls.id,channels,directMedia:true})
+ assert.equal((await view(b)).allowed.direct,true)
+ await ok(a,'friendRemove',{person:pb.id})
  assert.equal((await view(b)).allowed.direct,false)
 })
