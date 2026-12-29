@@ -5,6 +5,7 @@ import {chatScrollKey,scrollLatest} from './chat-scroll.mjs'
 import {summarizeMedia,mediaPathLabel} from './media-diagnostics.mjs'
 import {createCallRinger} from './call-ringer.mjs'
 import {acknowledgedCallConsent,mayAutoJoin} from './call-consent.mjs'
+import {gatherMedia,mayRetryMedia} from './media-attempt.mjs'
 export const channelNames={text:'Yazışma ve emojiler',voice:'Sesli mesaj',audio:'Sesli görüşme',video:'Görüntülü görüşme'}
 const emojis=['👍','👏','🙂','🤝','🎉','♟️','❤️','😮']
 const reasons=['Uygunsuz mesaj','Rahatsız etme','Kişisel bilgi isteme','Uygunsuz ses veya görüntü','Diğer']
@@ -21,12 +22,6 @@ async function req(a){
 }
 const mediaDevice=globalThis.crypto?.randomUUID?.()
 const stopStream=s=>s?.getTracks().forEach(t=>t.stop())
-const gather=pc=>new Promise((resolve,reject)=>{
- let timer
- const done=()=>{clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',change);resolve()}
- const change=()=>{if(pc.iceGatheringState==='complete')done()}
- pc.addEventListener('icegatheringstatechange',change);timer=setTimeout(()=>{pc.removeEventListener('icegatheringstatechange',change);reject(Error('Medya sunucusuna bağlanılamadı.'))},15000);change()
-})
 const blob64=b=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(b)})
 function VoiceMessage({m,send}){
  const [url,U]=useState(''),[err,E]=useState(''),[busy,B]=useState(false)
@@ -58,52 +53,78 @@ function Recorder({send}){
  return <div className="chat-recorder">{state==='idle'?<button onClick={start}><Mic/> Ses kaydet (12 sn)</button>:state==='request'?<button onClick={clear}>İptal</button>:state==='recording'?<><button className="chat-danger" onClick={()=>ref.current.rec?.stop()}><Square/> Kaydı bitir</button><button onClick={clear}>İptal</button></>:<><audio controls src={preview}/><button disabled={state==='sending'} onClick={submit}><Send/> Gönder</button><button disabled={state==='sending'} onClick={clear}>Sil</button></>}{err&&<small role="alert">{err}</small>}</div>
 }
 function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed}){
- const offerer=call.offerer||call.caller
- const ref=useRef({}),local=useRef(null),remote=useRef(null),alive=useRef(true),attempted=useRef(false)
+ const offerer=call.offerer||call.caller,attempt=call.attempt||0
+ const latestAttempt=useRef(attempt);latestAttempt.current=attempt
+ const ref=useRef({}),local=useRef(null),remote=useRef(null),alive=useRef(true),attempted=useRef(null)
  const autoJoin=mayAutoJoin(call,consent)
  const [status,S]=useState('idle'),[error,E]=useState(''),[mic,M]=useState(true),[camera,C]=useState(true)
  const [diagnostic,J]=useState(null)
+ const choices=useRef({mic:true,camera:true}),carry=useRef(null)
  useEffect(()=>{if(status!=='connected'){J(null);return}let active=true;async function read(){try{const pc=ref.current.pc;if(pc){const stats=summarizeMedia(await pc.getStats());if(active)J(stats)}}catch{}}read();const timer=setInterval(read,2000);return()=>{active=false;clearInterval(timer)}},[status])
  const fail=message=>{if(alive.current){E(message);onFailure(message)}}
  const fresh=useRef(Date.now()),now=useRef(gameNow);if(now.current!==gameNow){now.current=gameNow;fresh.current=Date.now()}
- function close(){const x=ref.current;x.cancel=true;x.pc?.close();stopStream(x.stream);if(local.current)local.current.srcObject=null;if(remote.current)remote.current.srcObject=null;ref.current={};if(alive.current)S('idle')}
- useEffect(()=>{alive.current=true;const t=setInterval(()=>{if(Date.now()-fresh.current>10000&&(ref.current.pc||ref.current.stream)){close();fail('İzin denetimi bağlantısı kesildi. Görüşme durduruldu.');send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}},1000);return()=>{alive.current=false;clearInterval(t);const wasOpen=!!ref.current.ownsMedia||!!ref.current.pc||!!ref.current.stream;close();if(wasOpen)send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}},[])
+ function close(keepStream=false){const x=ref.current;x.cancel=true;clearTimeout(x.timer);clearTimeout(x.disconnectTimer);x.pc?.close();if(keepStream&&x.stream){carry.current=x.stream}else if(!keepStream){stopStream(x.stream);stopStream(carry.current);carry.current=null}if(local.current)local.current.srcObject=null;if(remote.current)remote.current.srcObject=null;ref.current={};if(alive.current)S('idle')}
+ const autoEnd=(generation)=>send('chatEnd',{call:call.id,attempt:generation,automatic:true}).catch(()=>{})
+ useEffect(()=>{alive.current=true;const t=setInterval(()=>{if(Date.now()-fresh.current>10000&&(ref.current.pc||ref.current.stream||carry.current)){const generation=ref.current.attempt;close();fail('İzin denetimi bağlantısı kesildi. Görüşme durduruldu.');autoEnd(generation)}},1000);return()=>{alive.current=false;clearInterval(t);const x=ref.current;close();if(x.ownsMedia||x.pc||x.stream||x.retrying)autoEnd(x.attempt??latestAttempt.current)}},[])
  const end=async()=>{close();try{await send('chatEnd',{call:call.id})}catch(e){E(e.message)}}
+ async function recover(x,reason,message){
+  if(x.cancel||!alive.current||x.attempt!==latestAttempt.current)return
+  const retry=(x.ownsMedia||x.stale)&&mayRetryMedia(call,x.attempt)
+  close(retry)
+  if(retry){
+   ref.current={attempt:x.attempt,retrying:true};S('retrying')
+   try{await send('chatRetry',{call:call.id,attempt:x.attempt,reason});if(latestAttempt.current===x.attempt&&ref.current.retrying)ref.current.timer=setTimeout(()=>{if(latestAttempt.current===x.attempt&&ref.current.retrying){close();fail('Yeniden bağlantı bilgisi alınamadı.');autoEnd(x.attempt)}},15000);return}
+   catch(e){if(!alive.current||latestAttempt.current!==x.attempt)return;close();fail(e.message||message)}
+  }else fail(message)
+  if(x.ownsMedia)autoEnd(x.attempt)
+ }
  async function join(){
-  if(!autoJoin||attempted.current)return
-  attempted.current=true
-  S('connecting');E('');const x={};ref.current=x
+  if(!autoJoin||attempted.current===attempt)return
+  attempted.current=attempt
+  S('connecting');E('');const x={attempt};ref.current=x
   try{
    if((offerer==='mine'&&call.offer)||(offerer==='theirs'&&call.answer))throw Error('Eski görüşme yeniden bağlanamaz; yeni görüşme isteği gönder.')
    if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('Görüşme için HTTPS ve uyumlu tarayıcı gerekir.')
-   const cfg=await send('chatRTC',{call:call.id});x.ownsMedia=true
+   const cfg=await send('chatRTC',{call:call.id,attempt});x.ownsMedia=true
    if(x.cancel||!alive.current)return
-   const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:call.kind==='video'?{width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20}}:false})
+   const saved=carry.current;carry.current=null
+   const stream=saved||await navigator.mediaDevices.getUserMedia({audio:true,video:call.kind==='video'?{width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20}}:false})
    if(x.cancel||!alive.current){stopStream(stream);return}
-   x.stream=stream;local.current.srcObject=stream;M(true);C(true)
-   const pc=new RTCPeerConnection(cfg);x.pc=pc
+   x.stream=stream;local.current.srcObject=stream
+   for(const t of stream.getTracks())t.enabled=t.kind==='audio'?choices.current.mic:choices.current.camera
+   x.mediaReady=true;const pc=new RTCPeerConnection(cfg);x.pc=pc
+   pc.onicecandidateerror=e=>{x.iceError=e.errorCode}
    for(const t of stream.getTracks())pc.addTrack(t,stream)
-   pc.ontrack=e=>{if(!x.cancel&&remote.current){remote.current.srcObject=e.streams[0];remote.current.play().catch(()=>{})}}
-   pc.onconnectionstatechange=()=>{if(x.cancel)return;if(pc.connectionState==='connected')S('connected');if(['failed','closed'].includes(pc.connectionState)){close();fail('Görüşme bağlantısı kapandı.');send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}}
+   const signal=(reason,message)=>void recover(x,reason,message)
+   x.timer=setTimeout(()=>signal('connect','Medya bağlantısı zaman aşımına uğradı.'),65000)
+   pc.ontrack=e=>{if(!x.cancel&&remote.current){remote.current.srcObject=e.streams[0]||new MediaStream([e.track]);remote.current.play().catch(()=>{})}}
+   pc.onconnectionstatechange=()=>{if(x.cancel)return
+    if(pc.connectionState==='connected'){clearTimeout(x.timer);clearTimeout(x.disconnectTimer);S('connected')}
+    if(pc.connectionState==='disconnected'){clearTimeout(x.disconnectTimer);x.disconnectTimer=setTimeout(()=>{if(pc.connectionState==='disconnected')signal('disconnect','Medya bağlantısı kesildi.')},12000)}
+    if(['failed','closed'].includes(pc.connectionState))signal('connect','Görüşme bağlantısı kurulamadı.')
+   }
    if(offerer==='mine'){
-    await pc.setLocalDescription(await pc.createOffer());await gather(pc);if(x.cancel)return
-    await send('chatSDP',{call:call.id,type:'offer',sdp:pc.localDescription.sdp})
+    await pc.setLocalDescription(await pc.createOffer());await gatherMedia(pc);if(x.cancel)return
+    await send('chatSDP',{call:call.id,attempt,type:'offer',sdp:pc.localDescription.sdp})
    }
    if(!x.cancel)S(pc.connectionState==='connected'?'connected':'waiting')
-  }catch(e){if(!x.cancel&&alive.current){const own=x.ownsMedia;close();fail(e.message);if(own)send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}}
+  }catch(e){if(!x.cancel&&alive.current){if(x.mediaReady||e.message==='Medya bağlantısı yenilendi.'){x.stale=e.message==='Medya bağlantısı yenilendi.';await recover(x,'gather',e.message+(x.iceError?' (ICE '+x.iceError+')':''))}else{const own=x.ownsMedia;close();fail(e.message);if(own)autoEnd(attempt)}}}
  }
- useEffect(()=>{if(autoJoin)void join()},[autoJoin])
  useEffect(()=>{
-  const x=ref.current,pc=x.pc;if(!pc||x.cancel||status==='idle'||status==='connecting')return
+  if(ref.current.attempt!==undefined&&ref.current.attempt!==attempt)close(attempt>0&&autoJoin)
+  if(autoJoin)void join()
+ },[autoJoin,attempt])
+ useEffect(()=>{
+  const x=ref.current,pc=x.pc;if(!pc||x.cancel||x.attempt!==attempt||status==='idle'||status==='connecting'||status==='retrying')return
   async function signal(){
    try{
-    if(offerer==='theirs'&&call.offer&&!x.answered){x.answered=true;await pc.setRemoteDescription({type:'offer',sdp:call.offer});await pc.setLocalDescription(await pc.createAnswer());await gather(pc);if(x.cancel)return;await send('chatSDP',{call:call.id,type:'answer',sdp:pc.localDescription.sdp})}
+    if(offerer==='theirs'&&call.offer&&!x.answered){x.answered=true;await pc.setRemoteDescription({type:'offer',sdp:call.offer});await pc.setLocalDescription(await pc.createAnswer());await gatherMedia(pc);if(x.cancel)return;await send('chatSDP',{call:call.id,attempt,type:'answer',sdp:pc.localDescription.sdp})}
     if(offerer==='mine'&&call.answer&&!x.answered){x.answered=true;await pc.setRemoteDescription({type:'answer',sdp:call.answer})}
-   }catch(e){if(!x.cancel){close();fail(e.message);send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}}
+   }catch(e){if(!x.cancel)await recover(x,'signaling',e.message)}
   }
   signal()
- },[status,call.offer,call.answer,offerer])
- const toggle=(kind,on,set)=>{ref.current.stream?.getTracks().filter(t=>t.kind===kind).forEach(t=>t.enabled=!on);set(!on)}
+ },[status,call.offer,call.answer,offerer,attempt])
+ const toggle=(kind,on,set)=>{choices.current[kind==='audio'?'mic':'camera']=!on;ref.current.stream?.getTracks().filter(t=>t.kind===kind).forEach(t=>t.enabled=!on);set(!on)}
  return <div className="chat-call">
   {call.status==='ringing'?<>
    {call.caller==='mine'?<p role="status">Rakibinin onayı bekleniyor…</p>:<>
@@ -117,9 +138,9 @@ function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed})
     <div className={'chat-self'+(!camera?' camera-off':'')}><video ref={local} muted playsInline autoPlay aria-label="Kendi kameram"/>{call.kind==='video'&&<span className="chat-video-name">{camera?'Sen':'Kameran kapalı'}</span>}</div>
    </div>
    {status==='idle'?<p className="chat-connection" role="status">{autoJoin?(error?'Görüşme başlatılamadı.':'Bağlantı hazırlanıyor…'):'Görüşme bu cihazda başlatılmadı veya kabul edilmedi.'}</p>:<>
-    <p className="chat-connection" role="status">{status==='connected'?'Görüşme açık':'Bağlantı kuruluyor…'}</p>
+    <p className="chat-connection" role="status">{status==='connected'?'Görüşme açık':status==='retrying'||attempt>0?'TURN üzerinden yeniden bağlanılıyor…':'Bağlantı kuruluyor…'}</p>
     {status==='connected'&&<p className="chat-media-route" role="status">{mediaPathLabel(diagnostic?.path)}</p>}
-    {status!=='connecting'&&<div className="chat-call-controls">
+    {status!=='connecting'&&status!=='retrying'&&<div className="chat-call-controls">
      <button aria-pressed={!mic} onClick={()=>toggle('audio',mic,M)}>{mic?<Mic/>:<MicOff/>}{mic?'Mikrofonu kapat':'Mikrofonu aç'}</button>
      {call.kind==='video'&&<button aria-pressed={!camera} onClick={()=>toggle('video',camera,C)}>{camera?<Video/>:<VideoOff/>}{camera?'Kamerayı kapat':'Kamerayı aç'}</button>}
     </div>}
@@ -161,14 +182,14 @@ export function MatchLiveCall({game}){
   const isConsent=op==='chatCall'||op==='chatAccept'
   if(op==='chatCall')void ringer.current?.unlock()
   if(op==='chatAccept'||op==='chatEnd')ringer.current?.stop()
-  if(op==='chatEnd'){if(!data.automatic)consentEpoch.current++;Consent(current=>current===data.call?null:current)}
+  if(op==='chatEnd'&&!data.automatic){consentEpoch.current++;Consent(current=>current===data.call?null:current)}
   if(isConsent){
    if(pending.current)return
    pending.current=true;Pending(true);E('')
   }
   const epoch=consentEpoch.current
   try{
-   const result=await req({op,game:game.id,...data,device:mediaDevice,...(isConsent?{client:'web',hybrid:true}:{})})
+   const result=await req({op,game:game.id,...data,device:mediaDevice,...(isConsent?{client:'web',hybrid:true,retry:true}:{})})
    const acknowledged=acknowledgedCallConsent(op,result)
    if(isConsent&&!acknowledged)throw Error('Görüşme için sunucuyu güncelleyin.')
    if(acknowledged&&epoch===consentEpoch.current)Consent(acknowledged)

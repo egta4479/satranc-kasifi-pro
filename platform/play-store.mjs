@@ -253,7 +253,7 @@ export async function createPlay(db){
     case 'chatPolicy':await chat.savePolicy(uid,a);for(const x of await chat.revalidateCalls(now,{school:a.school}))mark(x);result={ok:true};break
     case 'chatReports':result={rows:await chat.reports(uid,a.school)};changed.clear();break
     case 'chatModerate':{const target=await chat.moderate(uid,a,now);mark(target);for(const x of await chat.revalidateCalls(now,{account:target}))mark(x);result={rows:await chat.reports(uid,a.school)};break}
-    case 'chatSend':case 'chatVoice':case 'chatCall':case 'chatAccept':case 'chatEnd':case 'chatRTC':case 'chatSDP':case 'chatReport':{
+    case 'chatSend':case 'chatVoice':case 'chatCall':case 'chatAccept':case 'chatEnd':case 'chatRTC':case 'chatRetry':case 'chatSDP':case 'chatReport':{
      const row=await stmt('SELECT * FROM play_games WHERE id=? AND (white=? OR black=?)').get(a.game,uid,uid)
      ensure(row,'Maç bulunamadı.')
      const g=json(row)

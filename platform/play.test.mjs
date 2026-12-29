@@ -648,3 +648,54 @@ test('School hybrid calls default on; school, guardian and teacher denials take 
  await ok(a,'friendRemove',{person:pb.id})
  assert.equal((await view(b)).allowed.direct,false)
 })
+
+test('Both updated call devices can safely restart hybrid once in relay mode without ringing again',{timeout:15000},async t=>{
+ const keys=['CHAT_TURN_URLS','CHAT_TURN_SECRET','CHAT_STUN_URLS'],old=keys.map(k=>process.env[k])
+ t.after(()=>keys.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]))
+ process.env.CHAT_TURN_URLS='turns:relay.example.invalid:5349?transport=tcp'
+ process.env.CHAT_TURN_SECRET='synthetic-test-secret-only-used-for-signaling'
+ process.env.CHAT_STUN_URLS='stun:stun.example.invalid:3478'
+ const {account,ok,play}=await setup(t)
+ const a=await account('retry-a'),b=await account('retry-b')
+ const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me
+ await ok(a,'friendRequest',{code:pb.code});await ok(b,'friendAccept',{person:pa.id})
+ await ok(a,'challenge',{person:pb.id,control:'free'})
+ const game=(await ok(b,'accept',{id:(await ok(b,'lobby')).invites[0].id})).game
+ const da='11111111-1111-4111-8111-111111111111',db='22222222-2222-4222-8222-222222222222',passive='33333333-3333-4333-8333-333333333333'
+ const send=(u,op,extra={})=>play(u,op,{game,device:u===a?da:db,...extra}),good=(u,op,extra={})=>ok(u,op,{game,device:u===a?da:db,...extra})
+ const view=async u=>(await good(u,'game')).game.communication
+ const host='v=0\r\na=candidate:1 1 udp 100 203.0.113.1 1234 typ host\r\n'
+ const relay=host.replace('typ host','typ relay')
+ const start=async retry=>{
+  const call=(await good(a,'chatCall',{kind:'video',client:'android',hybrid:true,retry:true})).callId
+  await good(b,'chatAccept',{call,client:'web',hybrid:true,retry})
+  return call
+ }
+ let call=await start(false)
+ assert.equal((await send(b,'chatRetry',{call,attempt:0,reason:'gather'})).status,400)
+ await good(a,'chatEnd',{call})
+ call=await start(true)
+ assert.equal((await view(a)).call.attempt,0)
+ assert.equal((await view(a)).call.offerer,'theirs')
+ assert.equal((await good(b,'chatRTC',{call,attempt:0})).iceTransportPolicy,'all')
+ await good(b,'chatSDP',{call,attempt:0,type:'offer',sdp:host})
+ assert.equal((await send(a,'chatRetry',{call,device:passive,attempt:0,reason:'gather'})).status,400)
+ assert.equal((await send(a,'chatRetry',{call,attempt:0,reason:'not-allowed'})).status,400)
+ await good(a,'chatRetry',{call,attempt:0,reason:'connect'})
+ await good(b,'chatRetry',{call,attempt:0,reason:'gather'}) // race: idempotent
+ const v=(await view(a)).call
+ assert.equal(v.id,call);assert.equal(v.status,'accepted');assert.equal(v.attempt,1)
+ assert.equal(v.mediaMode,'relay');assert.equal(v.offer,undefined);assert.equal(v.answer,undefined)
+ assert.equal(v.retryReason,'connect')
+ assert.equal((await send(b,'chatRTC',{call,attempt:0})).status,400)
+ assert.equal((await send(b,'chatSDP',{call,attempt:0,type:'offer',sdp:relay})).status,400)
+ await good(a,'chatEnd',{call,attempt:0,automatic:true})
+ assert.equal((await view(a)).call.id,call)
+ assert.equal((await good(b,'chatRTC',{call,attempt:1})).iceTransportPolicy,'relay')
+ assert.equal((await send(b,'chatSDP',{call,attempt:1,type:'offer',sdp:host})).status,400)
+ await good(b,'chatSDP',{call,attempt:1,type:'offer',sdp:relay})
+ await good(a,'chatSDP',{call,attempt:1,type:'answer',sdp:relay})
+ assert.equal((await send(a,'chatRetry',{call,attempt:1,reason:'connect'})).status,400)
+ await good(a,'chatEnd',{call,attempt:1,automatic:true})
+ assert.equal((await view(a)).call,null)
+})

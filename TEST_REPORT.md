@@ -167,3 +167,8 @@ ile kontrol edilmelidir; kamera/mikrofon aktarım ve fiziksel cihaz testi yapıl
 ### Sunucu 2.4.7 — varsayılan hibrit ICE
 - `node --test platform/play.test.mjs platform/media24.test.mjs platform/call-layout.test.mjs platform/call-consent.test.mjs platform/docker.test.mjs`: 21/21 başarılı. Bireysel ve aynı okuldaki karşılıklı arkadaşlarda ek işletmeci onayı olmadan hibrit görüşme; STUN bulunmadığında ve eski istemcide yalnız TURN; öğrenci/okul/veli/öğretmen retleri ve eski kayıt işlemlerinde retlerin korunması; arkadaşlık kaldırıldığında P2P engeli.
 - `npm run okul:build`: başarılı (588 dosya). Native 0.3.10 değişmedi; gerçek cihaz ve farklı ağlarda seçilen medya yolunun doğrulanması bekleniyor.
+
+### Sunucu/web 2.4.8 / Native 0.3.11 — görüşme yeniden bağlantısı
+- `node --test platform/play.test.mjs platform/media-attempt.test.mjs platform/call-layout.test.mjs platform/call-consent.test.mjs platform/media24.test.mjs platform/docker.test.mjs`: 24/24 başarılı. Yeni testler: ICE süre sınırında mevcut adayları koruma; iki istemci desteği olmadan yeniden denemenin reddi, bir defalık aynı çağrıda TURN yeniden bağlantısı, pasif cihaz reddi, yarışan retry istekleri, eski SDP/otomatik kapatma reddi ve ikinci denemede yalnız relay.
+- `npm run okul:build`: başarılı (588 dosya). Android için birim testi eklendi; bu ortamda Android SDK/Gradle yok, GitHub CI ve gerçek cihaz testi gerekir.
+- Gerçek STUN erişimi, seçilen P2P rotası, TURN yeniden bağlantısı, ağ değişimi ve fiziksel kamera/mikrofon bu otomatik testlerle kanıtlanmış değildir. Tam trickle ICE ve in-place ICE restart bu sürümde uygulanmadı.

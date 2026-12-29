@@ -164,7 +164,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    if(v&&c.id===a.call){
     const owner=c.caller===uid?c.callerDevice:c.receiverDevice
     // A background tab/device must never end another device's call. Explicit hang-up remains possible.
-    if(a.automatic===true&&owner&&owner!==callDevice(a.device))return {ok:true}
+    if(a.automatic===true&&(owner&&owner!==callDevice(a.device)||(c.attempt||0)>0&&a.attempt!==c.attempt))return {ok:true}
     await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id)
    }
    return {ok:true}
@@ -202,7 +202,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
     await stmt('INSERT INTO chat_call_requests VALUES(?,?,?) ON CONFLICT(game,caller) DO UPDATE SET stamp=excluded.stamp').run(row.id,uid,now)
    }
    const callId=randomUUID()
-   await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:callId,kind:a.kind,caller:uid,callerDevice:callDevice(a.device),callerClient:['android','web'].includes(a.client)?a.client:'legacy',hybridCapable:a.hybrid===true,status:'ringing'}),now+45000);return {ok:true,callId}
+   await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:callId,kind:a.kind,caller:uid,callerDevice:callDevice(a.device),callerClient:['android','web'].includes(a.client)?a.client:'legacy',hybridCapable:a.hybrid===true,retryCapable:a.retry===true,status:'ringing'}),now+45000);return {ok:true,callId}
   }
   ensure(current&&a.call===current.id,'Görüşme bulunamadı.')
   const c={...current,caller:current.caller==='mine'?uid:other,offerer:current.offerer==='mine'?uid:other};delete c.expires
@@ -212,11 +212,21 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    c.offerer=c.callerClient==='android'&&a.client==='web'?uid:c.caller
    c.receiverDevice=callDevice(a.device)
    c.mediaMode=r.direct&&c.hybridCapable===true&&a.hybrid===true?'hybrid':'relay'
+   c.retryCapable=c.retryCapable===true&&a.retry===true;c.attempt=0
    c.status='accepted';await stmt('UPDATE chat_calls SET data=?,expires=? WHERE game=?').run(JSON.stringify(c),now+callTTL,row.id);return {ok:true,callId:c.id}
   }
   ensure(current.status==='accepted','Önce görüşmeyi kabul et.')
   const owner=current.caller==='mine'?c.callerDevice:c.receiverDevice
   ensure(!owner||owner===callDevice(a.device),'Görüşme başka bir cihazda açık.')
+  if(a.op==='chatRetry'){
+   ensure(c.retryCapable===true&&['gather','connect','disconnect','signaling'].includes(a.reason)&&a.attempt===0,'Yeniden bağlantı isteği geçersiz.')
+   if(c.attempt===1&&c.mediaMode==='relay')return {ok:true,attempt:1}
+   ensure(c.mediaMode==='hybrid'&&(c.attempt||0)===0&&r.direct&&config(),'Yeniden bağlantı kullanılamıyor.')
+   c.attempt=1;c.mediaMode='relay';c.retryReason=a.reason;delete c.offer;delete c.answer
+   await stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify(c),row.id)
+   return {ok:true,attempt:1}
+  }
+  ensure((a.attempt??0)===(c.attempt||0),'Medya bağlantısı yenilendi.')
   if(a.op==='chatRTC'){
    const conf=config();ensure(conf,'Medya sunucusu yapılandırılmamış.')
    const username=Math.floor((current.expires+5*60000)/1000)+':'+current.id+':'+(current.caller==='mine'?'a':'b')

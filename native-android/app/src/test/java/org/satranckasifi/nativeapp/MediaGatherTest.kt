@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MediaGatherTest {
+    @Test fun onlyFirstHybridAttemptWithTwoCapableClientsCanRetry(){
+        assertTrue(mayRetryCall(0,true,true))
+        assertFalse(mayRetryCall(1,true,true))
+        assertFalse(mayRetryCall(0,false,true))
+        assertFalse(mayRetryCall(0,true,false))
+    }
     @Test fun transientIceGatheringCanRetry(){
         for(code in listOf(0,408,701))assertTrue(retryMediaGather(code))
     }

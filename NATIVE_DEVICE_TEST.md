@@ -77,3 +77,8 @@ Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddia
 - Ek işletmeci onayı olmadan karşılıklı arkadaş iki hesapla aynı Wi-Fi ve ayrı internet ağlarında web/web, web/Android ve Android/Android. Etiketin her iki uçta gerçek seçilen rotayı göstermesini kontrol edin; TURN adayının toplanması TURN medya kullanıldığı anlamına gelmez.
 - Doğrudan ulaşım mümkün olmayan iki ayrı ağda TURN fallback, onaysız rakipte yalnız TURN, eski APK ile yalnız TURN. Öğrenci tercihi veya bağlı veli/öğretmen engeli aktif çağrıyı sona erdirmeli; çağrı başında kamera/mikrofon izni şartı korunmalı.
 - STUN portu kapalı veya TURN sertifikası geçersizken hata/kalan güvenli rota test edilir. Sertifika kontrolü atlanmamalı; tanılamada IP/SDP/kimlik bilgisi gösterilmemeli.
+
+## Native 0.3.11 / sunucu 2.4.8 — otomatik TURN yeniden bağlantısı
+- İki güncel cihazla hibrit görüşme başlat; doğrudan bağlantıya uygun ağda P2P etiketi, seyrek/engellenmiş UDP ağında TURN etiketi; ilk deneme başarısız olursa tek bir TURN yeniden denemesi, aynı çağrı ve aynı kullanıcı onayı.
+- Chrome→Android ve Android→Chrome ses/video; aynı ve farklı ağlar, Wi-Fi/mobil ağ geçişi. Bekleme ekranı ve en fazla bir yeniden deneme, başarısızlık durumunda kaynakların kapanması. Mikrofon/kamera kapalı tercihleri, açık kapatma, aynı hesabın diğer cihazı, okul/veli/öğrenci engeli ve eski APK uyumu kontrol edilir.
+- Android CI derlemesi ve fiziksel cihaz medya aktarımı ayrı ayrı doğrulanmalı; tanılama çıktısında SDP, IP ve TURN kimlik bilgisi paylaşılmamalı.

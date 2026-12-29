@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 2.4.7
+# Satranç Kaşifi Pro 2.4.8
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -533,3 +533,9 @@ Bu sürüm hem yeni APK hem de güncel sunucu imajı gerektirir.
 - P2P rakibe ağ adresini açabilir; bu durum çağrı öncesinde ve izin ekranlarında açıklanır. TURN/TLS ve DTLS-SRTP koruması kaldırılmadı. Native hibrit çağrıda TURN TLS ön doğrulaması başarısız ise güvenli olmayan TURN kullanılmaz; yalnız yapılandırılmış STUN üzerinden bağlantı denenebilir.
 - Linux VPS: mevcut TURN ve proxy katmanlarını koruyun; `compose.stun.yaml` katmanını ekleyin. `STUN_PUBLIC_IP` sunucuya atanmış genel IPv4; UDP 3478 erişimi gerekir. Başka STUN hizmetiniz varsa taban compose'da `CHAT_STUN_URLS=stun:alan-adı:3478` kullanılabilir. STUN dinleyicisi medyayı aktarmaz; mevcut TURN yedek olarak kalır. Ayrı STUN katmanı yalnız Linux host ağı için; Docker Desktop'ta varsayılan yerel yapılandırma değişmez.
 - Native 0.3.10 zaten hibrit modu destekler; bu sürümde yeni APK gerekmez. Sunucuyu güncelleyin ve web sayfasını yenileyin. Önce gerçek farklı ağlarda STUN bağlantısı, TURN yedek aktarımı ve çoklu cihaz testleri yapılmalıdır.
+
+#### Sunucu/web 2.4.8 / Native 0.3.11 — Tek çağrıda TURN yeniden bağlantısı
+- İki güncel istemci hibrit çağrıyı başlatır. ICE toplama süresi dolduğunda mevcut adaylar varsa tam SDP ile kullanılır; aktarım kurulamazsa aynı kabul edilmiş çağrıda yalnız TURN ile bir defa yeni PeerConnection kurulur. Yeni çağrı/çaldırma gerekmez. Seçilen yol etiketi gerçek ICE çiftinden gelir.
+- Eski istemcilerle önceki görüşme protokolü korunur. Yeniden bağlantı yalnız iki güncel, görüşmeyi başlatan/kabul eden cihazda desteklenir. Eski denemeye ait SDP ve otomatik kapatma isteği yeni denemeyi değiştiremez. Okul/veli/öğrenci engeli, izin, sertifika doğrulaması ve açık kapatma korunur.
+- Web ve native bağlantı süresi sınırlıdır; geçici bağlantı kaybı için kısa bekleme ve en fazla bir hibrit → TURN yeniden denemesi. SDP parçalı/trickle ICE ve WebRTC restartIce() henüz uygulanmadı; bu sürüm sınırlı tam bağlantı yeniden kurmayı kullanır.
+- Sunucu güncellemesi, web sayfasını yenileme ve yeni 0.3.11 APK gereklidir. Fiziksel cihazlarda aynı/ayrı ağda P2P ve gerçek TURN yeniden bağlantısı test edilmelidir.

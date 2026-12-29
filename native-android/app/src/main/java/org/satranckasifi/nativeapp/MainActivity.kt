@@ -115,7 +115,7 @@ class KasifModel : ViewModel() {
             } finally { busy=false }
         }
     }
-    fun finishCall(game:String,call:String) { viewModelScope.launch { runCatching { api.play("chatEnd","game" to game,"call" to call,"automatic" to true) } } }
+    fun finishCall(game:String,call:String,attempt:Int=0) { viewModelScope.launch { runCatching { api.play("chatEnd","game" to game,"call" to call,"attempt" to attempt,"automatic" to true) } } }
     fun signOut() = action {
         api.request("/api/auth",json("op" to "logout"))
         api.forget(); logged=false; resetOnline(); recovery=""; handle="";assignment=null;mode="student"
