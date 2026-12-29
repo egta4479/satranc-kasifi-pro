@@ -178,6 +178,9 @@ internal fun Permissions(m:KasifModel){
             val next=json(*channels.map{(k,_)->k to if(k==id)checked else prefs.optBoolean(k)}.toTypedArray())
             m.api.play("chatPrefs","channels" to next);lobby=m.api.play("lobby")
         }},enabled=!m.busy);Text(label)}}
+        if(me.has("directMedia"))Row(verticalAlignment=Alignment.CenterVertically){Checkbox(me.optBoolean("directMedia"),{checked->m.action{
+            m.api.play("chatPrefs","channels" to prefs,"directMedia" to checked);lobby=m.api.play("lobby")
+        }},enabled=!m.busy);Text("Onaylı arkadaşlarla P2P (ağ adresi görülebilir)")}
     }
     lobby?.objects("rules")?.forEach{r->
         Info(r.optString("name"),r.optString("role")+" "+r.optString("group"))
@@ -193,6 +196,9 @@ internal fun Permissions(m:KasifModel){
             val next=json(*channels.map{(k,_)->k to if(k==id)checked else prefs.optBoolean(k)}.toTypedArray())
             m.api.play("chatPolicy","school" to r.optString("school"),"group" to r.optString("group"),"channels" to next);lobby=m.api.play("lobby")
         }},enabled=!m.busy);Text(label)}}
+        if(r.has("directMedia"))Row(verticalAlignment=Alignment.CenterVertically){Checkbox(r.optBoolean("directMedia"),{checked->m.action{
+            m.api.play("chatPolicy","school" to r.optString("school"),"group" to r.optString("group"),"channels" to prefs,"directMedia" to checked);lobby=m.api.play("lobby")
+        }},enabled=!m.busy);Text("Onaylı arkadaşlarla P2P izni (ağ adresi görülebilir)")}
     }
     if(m.mode=="student"){
         var blocked by remember{mutableStateOf<List<JSONObject>>(emptyList())}

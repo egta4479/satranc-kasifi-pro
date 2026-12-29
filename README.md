@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 2.4.5
+# Satranç Kaşifi Pro 2.4.6
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -525,3 +525,11 @@ Bu sürüm hem yeni APK hem de güncel sunucu imajı gerektirir.
 #### Sunucu/web 2.4.5 — Tek adımlı görüşme
 - Arama başlatma ve açıkça kamera/mikrofon açılacağını belirten kabul işlemi, sunucu tarafından onaylanan çağrı için mevcut web sayfasında medya onayı oluşturur. Rakip kabul edince ayrı bağlan düğmesi olmadan bağlantı başlar. Tarayıcı izin istemi, diğer cihazların medya yalıtımı, okul/veli kuralları ve TURN güvenliği korunur. Sayfayı yenilemek otomatik kamera/mikrofon onayı vermez.
 - Native 0.3.9 değişmedi. Güncel sunucu ve tarayıcı yenilemesi yeterlidir.
+
+#### Sunucu 2.4.6 / Native 0.3.10 — Onaylı hibrit ICE (STUN + TURN)
+- Onaylı, karşılıklı arkadaş, derecesiz maçlarda iki güncel istemci STUN ve TURN adaylarını birlikte toplar; ICE uygun doğrudan bağlantıyı tercih edebilir, TURN adayları yedektir. Doğrudan bağlantı garanti değildir. Yakın arkadaşlık tek başına çocuk için izin sayılmaz.
+- Okul öğrencilerinde ortak okul, her bağlı okulun aktif yöneticileri ve bağlı velilerinin açık izni gerekir; öğretmen/oyuncu engeli önceliklidir. Bağımsız pilot hesaplarda işletmeci yalnız gerçekten onaylı hesap UUID'lerini `CHAT_DIRECT_TRUSTED_ACCOUNTS` (virgülle ayrılmış) ile yetkilendirir. Varsayılan boş liste; normal arkadaşlık veya yetişkin beyanı tek başına yeterli değildir. Öğrenci de Güvenli oyun ayarları'ndan doğrudan bağlantıyı kapatabilir. İzin iptalinde aktif hibrit görüşme kapanır. Eski istemciler ve tanınmayan rakipler yalnız TURN.
+- Web ve native ekrandaki P2P/TURN etiketi gerçekten seçilen ICE aday çiftinin iki ucunu ölçer; aktarımın türü doğrulanamıyorsa belirsiz olarak kalır. IP adresi, SDP ve TURN kimlik bilgileri tanılama etiketlerine yazılmaz.
+- P2P rakibe ağ adresini açabilir; bu durum çağrı öncesinde ve izin ekranlarında açıklanır. TURN/TLS ve DTLS-SRTP koruması kaldırılmadı. Native hibrit çağrıda TURN TLS ön doğrulaması başarısız ise güvenli olmayan TURN kullanılmaz; yalnız yapılandırılmış STUN üzerinden bağlantı denenebilir.
+- Linux VPS: mevcut TURN ve proxy katmanlarını koruyun; `compose.stun.yaml` katmanını ekleyin. `STUN_PUBLIC_IP` sunucuya atanmış genel IPv4; UDP 3478 erişimi gerekir. Başka STUN hizmetiniz varsa taban compose'da `CHAT_STUN_URLS=stun:alan-adı:3478` kullanılabilir. STUN dinleyicisi medyayı aktarmaz; mevcut TURN yedek olarak kalır. Ayrı STUN katmanı yalnız Linux host ağı için; Docker Desktop'ta varsayılan yerel yapılandırma değişmez.
+- Yeni APK ve güncellenmiş web birlikte gereklidir. Önce gerçek farklı ağlarda STUN bağlanma, TURN yedek aktarım ve çoklu cihaz testleri yapılmalıdır.

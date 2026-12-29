@@ -2,17 +2,18 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {MessageCircle,Mic,MicOff,Video,VideoOff,Phone,PhoneOff,Send,Flag,Smile,Square,Bell} from 'lucide-react'
 import {messages} from '../lib/play-rules.mjs'
 import {chatScrollKey,scrollLatest} from './chat-scroll.mjs'
-import {summarizeMedia} from './media-diagnostics.mjs'
+import {summarizeMedia,mediaPathLabel} from './media-diagnostics.mjs'
 import {createCallRinger} from './call-ringer.mjs'
 import {acknowledgedCallConsent,mayAutoJoin} from './call-consent.mjs'
 export const channelNames={text:'Yazışma ve emojiler',voice:'Sesli mesaj',audio:'Sesli görüşme',video:'Görüntülü görüşme'}
 const emojis=['👍','👏','🙂','🤝','🎉','♟️','❤️','😮']
 const reasons=['Uygunsuz mesaj','Rahatsız etme','Kişisel bilgi isteme','Uygunsuz ses veya görüntü','Diğer']
-export function ChannelSettings({value,onSave,busy,title}){
- const [v,V]=useState(value||{})
+export function ChannelSettings({value,onSave,busy,title,directMedia}){
+ const [v,V]=useState(value||{}),[direct,D]=useState(directMedia)
  const key=JSON.stringify(value)
  useEffect(()=>V(value||{}),[key])
- return <div className="chat-permissions"><b>{title}</b>{Object.entries(channelNames).map(([k,name])=><label className="check" key={k}><input type="checkbox" checked={!!v[k]} onChange={e=>V(x=>({...x,[k]:e.target.checked}))}/>{name}</label>)}<button disabled={busy||JSON.stringify(v)===key} onClick={()=>onSave(Object.fromEntries(Object.keys(channelNames).map(k=>[k,!!v[k]])))}>İletişim izinlerini kaydet</button>{Object.values(value||{}).some(Boolean)&&<button type="button" disabled={busy} onClick={()=>onSave(Object.fromEntries(Object.keys(channelNames).map(k=>[k,false])))}>Tüm iletişimi kapat</button>}</div>
+ useEffect(()=>D(directMedia),[directMedia])
+ return <div className="chat-permissions"><b>{title}</b>{Object.entries(channelNames).map(([k,name])=><label className="check" key={k}><input type="checkbox" checked={!!v[k]} onChange={e=>V(x=>({...x,[k]:e.target.checked}))}/>{name}</label>)}{typeof directMedia==='boolean'&&<label className="check"><input type="checkbox" checked={!!direct} onChange={e=>D(e.target.checked)}/> Onaylı arkadaşlarla doğrudan bağlantıya izin ver (ağ adresi rakibe görünebilir)</label>}<button disabled={busy||JSON.stringify(v)===key&&direct===directMedia} onClick={()=>onSave(Object.fromEntries(Object.keys(channelNames).map(k=>[k,!!v[k]])),direct)}>İletişim izinlerini kaydet</button>{Object.values(value||{}).some(Boolean)&&<button type="button" disabled={busy} onClick={()=>onSave(Object.fromEntries(Object.keys(channelNames).map(k=>[k,false])),typeof directMedia==='boolean'?false:undefined)}>Tüm iletişimi kapat</button>}</div>
 }
 async function req(a){
  const r=await fetch('/api/play',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(a),keepalive:a.op==='chatEnd'})
@@ -56,7 +57,7 @@ function Recorder({send}){
  async function submit(){S('sending');try{const b=ref.current.blob;await send('chatSend',{kind:'voice',mime:b.type,audio:await blob64(b)});clear()}catch(e){E(e.message);if(alive.current)S('preview')}}
  return <div className="chat-recorder">{state==='idle'?<button onClick={start}><Mic/> Ses kaydet (12 sn)</button>:state==='request'?<button onClick={clear}>İptal</button>:state==='recording'?<><button className="chat-danger" onClick={()=>ref.current.rec?.stop()}><Square/> Kaydı bitir</button><button onClick={clear}>İptal</button></>:<><audio controls src={preview}/><button disabled={state==='sending'} onClick={submit}><Send/> Gönder</button><button disabled={state==='sending'} onClick={clear}>Sil</button></>}{err&&<small role="alert">{err}</small>}</div>
 }
-function Call({call,send,gameNow,onFailure,consent,actionPending}){
+function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed}){
  const offerer=call.offerer||call.caller
  const ref=useRef({}),local=useRef(null),remote=useRef(null),alive=useRef(true),attempted=useRef(false)
  const autoJoin=mayAutoJoin(call,consent)
@@ -106,7 +107,7 @@ function Call({call,send,gameNow,onFailure,consent,actionPending}){
  return <div className="chat-call">
   {call.status==='ringing'?<>
    {call.caller==='mine'?<p role="status">Rakibinin onayı bekleniyor…</p>:<>
-    <p>Rakibin görüşmek istiyor. Kabul ettiğinde {call.kind==='video'?'kameran ve mikrofonun':'mikrofonun'} açılır. Kişisel bilgilerini paylaşma.</p>
+    <p>Rakibin görüşmek istiyor. Kabul ettiğinde {call.kind==='video'?'kameran ve mikrofonun':'mikrofonun'} açılır. Kişisel bilgilerini paylaşma.{directAllowed?' Onaylı doğrudan bağlantıda ağ adresin rakibe görünebilir.':''}</p>
     <button className="primary" disabled={actionPending} onClick={()=>send('chatAccept',{call:call.id}).catch(e=>E(e.message))}>Kabul et ve {call.kind==='video'?'kamerayı aç':'mikrofonu aç'}</button>
    </>}
    <button onClick={end}><PhoneOff/> {call.caller==='mine'?'İptal':'Reddet'}</button>
@@ -117,6 +118,7 @@ function Call({call,send,gameNow,onFailure,consent,actionPending}){
    </div>
    {status==='idle'?<p className="chat-connection" role="status">{autoJoin?(error?'Görüşme başlatılamadı.':'Bağlantı hazırlanıyor…'):'Görüşme bu cihazda başlatılmadı veya kabul edilmedi.'}</p>:<>
     <p className="chat-connection" role="status">{status==='connected'?'Görüşme açık':'Bağlantı kuruluyor…'}</p>
+    {status==='connected'&&<p className="chat-media-route" role="status">{mediaPathLabel(diagnostic?.path)}</p>}
     {status!=='connecting'&&<div className="chat-call-controls">
      <button aria-pressed={!mic} onClick={()=>toggle('audio',mic,M)}>{mic?<Mic/>:<MicOff/>}{mic?'Mikrofonu kapat':'Mikrofonu aç'}</button>
      {call.kind==='video'&&<button aria-pressed={!camera} onClick={()=>toggle('video',camera,C)}>{camera?<Video/>:<VideoOff/>}{camera?'Kamerayı kapat':'Kamerayı aç'}</button>}
@@ -166,7 +168,7 @@ export function MatchLiveCall({game}){
   }
   const epoch=consentEpoch.current
   try{
-   const result=await req({op,game:game.id,...data,device:mediaDevice,...(isConsent?{client:'web'}:{})})
+   const result=await req({op,game:game.id,...data,device:mediaDevice,...(isConsent?{client:'web',hybrid:true}:{})})
    const acknowledged=acknowledgedCallConsent(op,result)
    if(isConsent&&!acknowledged)throw Error('Görüşme için sunucuyu güncelleyin.')
    if(acknowledged&&epoch===consentEpoch.current)Consent(acknowledged)
@@ -177,12 +179,12 @@ export function MatchLiveCall({game}){
  return <section className="match-live-panel" aria-label="Canlı görüşme">
   <h2>{c.call?.kind==='video'?<Video/>:<Phone/>}{c.call?c.call.kind==='video'?'Görüntülü görüşme':'Sesli görüşme':'Canlı görüşme'}</h2>
   {ringing&&!soundReady&&<button className="chat-ring-unlock" onClick={()=>void ringer.current?.unlock()}><Bell/> Zil sesini etkinleştir</button>}
-  {c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now} onFailure={E} consent={consent} actionPending={actionPending}/>:<>
+  {c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now} onFailure={E} consent={consent} actionPending={actionPending} directAllowed={r.direct}/>:<>
    <div className="chat-call-buttons">
     <button disabled={actionPending||!r.audio} onClick={()=>{E('');send('chatCall',{kind:'audio'}).catch(e=>E(e.message))}}><Phone/> Sesli görüşme</button>
     <button disabled={actionPending||!r.video} onClick={()=>{E('');send('chatCall',{kind:'video'}).catch(e=>E(e.message))}}><Video/> Görüntülü görüşme</button>
    </div>
-   {(!r.media?.audio&&!r.media?.video)?<small>Görüşme izni kapalı. Oyun ve iletişim izinlerini kontrol edin.</small>:!c.relay?<small role="status">Görüşme izni açık. Sunucuda TURN medya hizmeti kurulmadığı için görüşme başlatılamıyor.</small>:<small>Aradığında rakibin kabul ederse mikrofonun, görüntülü görüşmede kameran da açılır.</small>}
+   {(!r.media?.audio&&!r.media?.video)?<small>Görüşme izni kapalı. Oyun ve iletişim izinlerini kontrol edin.</small>:!c.relay?<small role="status">Görüşme izni açık. Sunucuda TURN medya hizmeti kurulmadığı için görüşme başlatılamıyor.</small>:<small>Aradığında rakibin kabul ederse mikrofonun, görüntülü görüşmede kameran da açılır.{r.direct?' Onaylı doğrudan bağlantıda ağ adresin rakibe görünebilir.':''}</small>}
    {error&&<p role="alert">{error}</p>}
   </>}
  </section>

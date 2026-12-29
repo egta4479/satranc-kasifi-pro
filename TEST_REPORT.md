@@ -159,3 +159,7 @@ ile kontrol edilmelidir; kamera/mikrofon aktarım ve fiziksel cihaz testi yapıl
 ### Sunucu/web 2.4.5 — tek adımlı görüşme
 - Çağrı onayı, çağrı kimliği eşleşmesi, pasif sekmede bağlanmama, medya paneli ve zil regresyonları ile sunucu oyun/cihaz yalıtım testleri: 16/16 başarılı. Web derlemesi başarılı (588 dosya).
 - Gerçek mikrofon/kamera izin pencereleri ve iki yönlü Chrome–Android bağlantısı fiziksel cihazda ayrıca kontrol edilmelidir.
+
+### Sunucu 2.4.6 / native 0.3.10 — izinli hibrit ICE
+- `node --test platform/play.test.mjs platform/media24.test.mjs platform/call-layout.test.mjs platform/call-consent.test.mjs`: 17/17 başarılı. İki güncel karma istemci ve onaylı bireysel/okul arkadaşları; eski istemci, izin reddi ve izin kaldırma; SDP türü reddi; seçilen çiftin doğrudan veya relay olarak saptanması.
+- Web derlemesi başarılı (588 dosya). Android rota sınıflandırma JVM testi eklendi; Android CI, Linux STUN dinleyicisi ve gerçek cihazlar arası P2P/TURN fallback testi henüz doğrulanmadı.

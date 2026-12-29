@@ -161,11 +161,11 @@ export async function createPlay(db){
    if(m.role==='Öğretmen'){
     for(const group of JSON.parse(school?.groups_json||'[]')){
      const r=await stmt('SELECT enabled FROM play_class_policy WHERE school=? AND group_name=? AND teacher=?').get(m.school,group,uid)
-     out.push({school:m.school,name:school.name,group,role:m.role,enabled:r?!!r.enabled:true,cross:false,channels:await chat.rule(uid,m,group)})
+     out.push({school:m.school,name:school.name,group,role:m.role,enabled:r?!!r.enabled:true,cross:false,channels:await chat.rule(uid,m,group),directMedia:await chat.directRule(uid,m,group)})
     }
    }else{
     const r=m.role==='Yönetici'?await schoolPolicy(m.school):(await stmt('SELECT enabled,cross_school FROM play_guardian WHERE school=? AND kid=? AND guardian=?').get(m.school,m.kid,uid))||{enabled:1,cross_school:0}
-    out.push({school:m.school,name:school?.name,role:m.role,enabled:!!r.enabled,cross:!!r.cross_school,channels:await chat.rule(uid,m)})
+    out.push({school:m.school,name:school?.name,role:m.role,enabled:!!r.enabled,cross:!!r.cross_school,channels:await chat.rule(uid,m),directMedia:await chat.directRule(uid,m)})
    }
   }
   return out
@@ -192,7 +192,7 @@ export async function createPlay(db){
    history.push({id:r.id,result:g.result,reason:g.reason,control:g.control,rated:g.rated,closed:g.closed,side:r.white===uid?'w':'b',opponent:publicProfile(await profile(await opponent(r,uid),now),now).alias})
   }
   const queued=await stmt('SELECT control,rated,until FROM play_queue WHERE account=? AND until>?').get(uid,now)
-  return {me:{...publicProfile(p,now),username:(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle,showUsername:json(p).showUsername===true,canShowUsername:(await access(db,uid)).mode==='student',code:p.code,enabled:json(p).enabled,cross:json(p).cross,personalFriends:json(p).personalFriends===true,channels:defaultChatChannels(json(p).chat),effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current?await presentGame(current,uid,now):null,history}
+  return {me:{...publicProfile(p,now),username:(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle,showUsername:json(p).showUsername===true,canShowUsername:(await access(db,uid)).mode==='student',code:p.code,enabled:json(p).enabled,cross:json(p).cross,personalFriends:json(p).personalFriends===true,channels:defaultChatChannels(json(p).chat),directMedia:json(p).directMedia!==false,effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current?await presentGame(current,uid,now):null,history}
  }
  async function leaderboard(uid,p,kind,now){
   ensure(['class','school','global'].includes(kind),'Geçersiz sıralama türü.')
@@ -246,6 +246,8 @@ export async function createPlay(db){
     case 'chatPrefs':{
      ensure(a.channels&&channels.every(k=>typeof a.channels[k]==='boolean'),'İletişim tercihi geçersiz.')
      data.chat=Object.fromEntries(channels.map(k=>[k,a.channels[k]]))
+     ensure(a.directMedia===undefined||typeof a.directMedia==='boolean','Doğrudan bağlantı tercihi geçersiz.')
+     if(a.directMedia!==undefined)data.directMedia=a.directMedia
      await stmt('UPDATE play_profiles SET data=? WHERE account=?').run(JSON.stringify(data),uid);for(const x of await chat.revalidateCalls(now,{account:uid}))mark(x);result={ok:true};break
     }
     case 'chatPolicy':await chat.savePolicy(uid,a);for(const x of await chat.revalidateCalls(now,{school:a.school}))mark(x);result={ok:true};break
@@ -301,6 +303,7 @@ export async function createPlay(db){
       await stmt('DELETE FROM play_friends WHERE a=? AND b=?').run(...keyPair(uid,q.account))
       await stmt('DELETE FROM play_invites WHERE (sender=? AND target=?) OR (sender=? AND target=?)').run(uid,q.account,q.account,uid)
       if(a.op==='block')await stmt('INSERT INTO play_blocks VALUES(?,?) ON CONFLICT(owner,target) DO NOTHING').run(uid,q.account)
+      for(const x of await chat.revalidateCalls(now,{account:uid}))mark(x)
      }
      mark(q.account);result={ok:true};break
     }

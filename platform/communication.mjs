@@ -13,7 +13,14 @@ const isOpen=row=>row.closed===0||row.closed==='0'||row.closed===0n
 const TTL=86400000, callTTL=15*60000
 const badText=/(https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|tr|io|me)\b|[\w.+-]+@[\w.-]+|(?:\d[\s().+-]*){7,}|[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069])/iu
 const voiceTypes=['audio/webm','audio/ogg','audio/mp4']
-const cleanSDP=s=>typeof s==='string'&&s.length>0&&s.length<=26000&&s.startsWith('v=0')&&s.split(/\r?\n/).every(l=>!l.startsWith('a=candidate:')||/\btyp relay\b/.test(l))&&/a=candidate:.*\btyp relay\b/.test(s)
+export function cleanMediaSDP(s,hybrid=false){
+ if(typeof s!=='string'||!s.length||s.length>26000||!s.startsWith('v=0'))return false
+ const candidates=s.split(/\r?\n/).filter(l=>l.startsWith('a=candidate:'))
+ return candidates.length>0&&candidates.every(l=>{const fields=l.trim().split(/\s+/);return fields[6]==='typ'&&(hybrid?['host','srflx','prflx','relay'].includes(fields[7]):fields[7]==='relay')})
+}
+const stunUrls=()=>[...new Set((process.env.CHAT_STUN_URLS||'').split(',').map(v=>v.trim()).filter(v=>/^stun:(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::[0-9]{1,5})?$/i.test(v)))]
+const trustedIndividual=uid=>(process.env.CHAT_DIRECT_TRUSTED_ACCOUNTS||'').split(',').map(v=>v.trim()).includes(uid)
+
 const callDevice=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)?v:null
 const config=()=>{const urls=(process.env.CHAT_TURN_URLS||'').split(',').map(v=>v.trim()).filter(v=>/^turns?:[^\s]+$/.test(v));const secret=process.env.CHAT_TURN_SECRET||'';return urls.length&&secret.length>=32?{urls,secret}:null}
 const reportReasons=['Uygunsuz mesaj','Rahatsız etme','Kişisel bilgi isteme','Uygunsuz ses veya görüntü','Diğer']
@@ -38,6 +45,8 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   if(Number((await stmt('SELECT until FROM chat_platform_holds WHERE account=?').get(uid))?.until)>now)return off()
   const ms=(await memberships(uid)).filter(x=>x.role==='Oyuncu')
   const own=await prefs(uid)
+  const self=parse(p.data).directMedia!==false
+  own.directMedia=self&&(ms.length>0||trustedIndividual(uid))
   // Schools and linked guardians can veto any channel. Missing rules are open; stored denials win.
   for(const m of ms){
    if(Number((await stmt('SELECT until FROM chat_holds WHERE school=? AND account=?').get(m.school,uid))?.until)>now)return off()
@@ -47,9 +56,10 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
     if(r.role==='Veli'&&r.kid===m.kid&&(await access(db,x.k)).mode==='parent')parents.push(x.k)}
    if(!admins.length)return off()
    const approvals=await Promise.all([...admins.map(u=>policy(m.school,u,'school')),...parents.map(u=>policy(m.school,u,'kid:'+m.kid))])
+   own.directMedia=own.directMedia&&parents.length>0&&approvals.every(v=>v.directMedia===true)
    const kid=parse((await stmt('SELECT data FROM kids WHERE school=? AND k=?').get(m.school,m.kid))?.data)
    const teachers=people.filter(x=>parse(x.data).role==='Öğretmen')
-   for(const t of teachers){if((await access(db,t.k)).mode==='staff'){const v=await policy(m.school,t.k,'class:'+kid.group);if(Object.keys(v).length)approvals.push(v)}}
+   for(const t of teachers){if((await access(db,t.k)).mode==='staff'){const v=await policy(m.school,t.k,'class:'+kid.group);if(Object.keys(v).length)approvals.push(v);if(v.directMedia===false)own.directMedia=false}}
    for(const k of channels)own[k]=own[k]&&approvals.every(a=>defaultChatChannels(a)[k])
   }
   return own
@@ -64,14 +74,17 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   // Recorded voice messages keep the existing friend/unrated restriction.
   const friends=!parse(row.data).rated&&friendship
   const media={audio:a.audio&&b.audio,video:a.video&&b.video},relay=!!config()
-  return {basic,preset,reason:'permissions',media,text:preset,voice:friends&&a.voice&&b.voice,audio:media.audio&&relay,video:media.video&&relay}
+  const sameSchool=sa.regions.some(x=>sb.regions.some(y=>x.school===y.school))
+  const individual=!sa.regions.length&&!sb.regions.length
+  const direct=relay&&stunUrls().length>0&&friends&&a.directMedia===true&&b.directMedia===true&&(sameSchool||individual)
+  return {basic,preset,reason:'permissions',media,direct,text:preset,voice:friends&&a.voice&&b.voice,audio:media.audio&&relay,video:media.video&&relay}
  }
  async function clear(game){await stmt('DELETE FROM chat_messages WHERE game=?').run(game);await stmt('DELETE FROM chat_calls WHERE game=?').run(game);await stmt('DELETE FROM chat_call_requests WHERE game=?').run(game)}
  async function callState(row,uid,now,r,internal=false){
   const c=await stmt('SELECT data,expires FROM chat_calls WHERE game=?').get(row.id)
   if(!c)return null
   const v=parse(c.data)
-  if(Number(c.expires)<=now||!r[v.kind]){await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id);return null}
+  if(Number(c.expires)<=now||!r[v.kind]||(v.mediaMode==='hybrid'&&!r.direct)){await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id);return null}
   const {callerDevice,receiverDevice,...visible}=v
   return {...visible,...(internal?{callerDevice,receiverDevice}:{}),caller:v.caller===uid?'mine':'theirs',offerer:(v.offerer||v.caller)===uid?'mine':'theirs',expires:Number(c.expires)}
  }
@@ -85,12 +98,21 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   const p=await policy(m.school,uid,key)
   return defaultChatChannels(p)
  }
+ async function directRule(uid,m,group){
+  const p=await policy(m.school,uid,m.role==='Yönetici'?'school':m.role==='Veli'?'kid:'+m.kid:'class:'+group)
+  return m.role==='Öğretmen'?p.directMedia!==false:p.directMedia===true
+ }
  async function savePolicy(uid,a){
   const m=(await memberships(uid)).find(x=>x.school===a.school&&['Veli','Yönetici','Öğretmen'].includes(x.role))
   ensure(m&&a.channels&&channels.every(k=>typeof a.channels[k]==='boolean'),'İletişim izni değiştirme yetkiniz yok.')
   if(m.role==='Öğretmen'){const s=await stmt('SELECT groups_json FROM schools WHERE id=?').get(m.school);ensure(s&&JSON.parse(s.groups_json).includes(a.group),'Sınıf bulunamadı.')}
   const key=m.role==='Yönetici'?'school':m.role==='Veli'?'kid:'+m.kid:'class:'+a.group
-  await stmt('INSERT INTO chat_policies VALUES(?,?,?,?) ON CONFLICT(school,owner,scope) DO UPDATE SET data=excluded.data').run(m.school,uid,key,JSON.stringify(bools(a.channels)))
+  ensure(a.directMedia===undefined||typeof a.directMedia==='boolean','Doğrudan bağlantı izni geçersiz.')
+  const old=await policy(m.school,uid,key)
+  const next={...bools(a.channels)}
+  if(a.directMedia!==undefined)next.directMedia=a.directMedia
+  else if(typeof old.directMedia==='boolean')next.directMedia=old.directMedia
+  await stmt('INSERT INTO chat_policies VALUES(?,?,?,?) ON CONFLICT(school,owner,scope) DO UPDATE SET data=excluded.data').run(m.school,uid,key,JSON.stringify(next))
  }
  async function reports(uid,school){
   const central=school===null
@@ -181,7 +203,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
     await stmt('INSERT INTO chat_call_requests VALUES(?,?,?) ON CONFLICT(game,caller) DO UPDATE SET stamp=excluded.stamp').run(row.id,uid,now)
    }
    const callId=randomUUID()
-   await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:callId,kind:a.kind,caller:uid,callerDevice:callDevice(a.device),callerClient:['android','web'].includes(a.client)?a.client:'legacy',status:'ringing'}),now+45000);return {ok:true,callId}
+   await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:callId,kind:a.kind,caller:uid,callerDevice:callDevice(a.device),callerClient:['android','web'].includes(a.client)?a.client:'legacy',hybridCapable:a.hybrid===true,status:'ringing'}),now+45000);return {ok:true,callId}
   }
   ensure(current&&a.call===current.id,'Görüşme bulunamadı.')
   const c={...current,caller:current.caller==='mine'?uid:other,offerer:current.offerer==='mine'?uid:other};delete c.expires
@@ -190,6 +212,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    // Only two opted-in clients may reverse negotiation. Ringing and consent remain unchanged.
    c.offerer=c.callerClient==='android'&&a.client==='web'?uid:c.caller
    c.receiverDevice=callDevice(a.device)
+   c.mediaMode=r.direct&&c.hybridCapable===true&&a.hybrid===true?'hybrid':'relay'
    c.status='accepted';await stmt('UPDATE chat_calls SET data=?,expires=? WHERE game=?').run(JSON.stringify(c),now+callTTL,row.id);return {ok:true,callId:c.id}
   }
   ensure(current.status==='accepted','Önce görüşmeyi kabul et.')
@@ -198,10 +221,12 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   if(a.op==='chatRTC'){
    const conf=config();ensure(conf,'Medya sunucusu yapılandırılmamış.')
    const username=Math.floor((current.expires+5*60000)/1000)+':'+current.id+':'+(current.caller==='mine'?'a':'b')
-   return {iceServers:[{urls:conf.urls,username,credential:createHmac('sha1',conf.secret).update(username).digest('base64')}],iceTransportPolicy:'relay'}
+   const hybrid=c.mediaMode==='hybrid'&&r.direct
+   const iceServers=[...(hybrid?[{urls:stunUrls()}]:[]),{urls:conf.urls,username,credential:createHmac('sha1',conf.secret).update(username).digest('base64')}]
+   return {iceServers,iceTransportPolicy:hybrid?'all':'relay'}
   }
   if(a.op==='chatSDP'){
-   ensure(cleanSDP(a.sdp),'Yalnızca TURN aktarma bağlantısı kabul edilir.')
+   ensure(cleanMediaSDP(a.sdp,c.mediaMode==='hybrid'&&r.direct),c.mediaMode==='hybrid'?'Geçersiz medya adresi.':'Yalnızca TURN aktarma bağlantısı kabul edilir.')
    if(a.type==='offer'){ensure(current.offerer==='mine'&&!c.offer,'Teklif geçersiz.');c.offer=a.sdp}
    else if(a.type==='answer'){ensure(current.offerer==='theirs'&&c.offer&&!c.answer,'Yanıt geçersiz.');c.answer=a.sdp}
    else throw Error('Görüşme sinyali geçersiz.')
@@ -224,5 +249,5 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   await stmt('DELETE FROM chat_holds WHERE until<=?').run(now)
   await stmt('DELETE FROM chat_platform_holds WHERE until<=?').run(now)
  }
- return {view,execute,clear,rule,savePolicy,reports,moderate,sweep,allowed,revalidateCalls}
+ return {view,execute,clear,rule,directRule,savePolicy,reports,moderate,sweep,allowed,revalidateCalls}
 }

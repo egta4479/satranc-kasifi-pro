@@ -32,6 +32,7 @@ private fun turnUrls(credentials:JSONObject)=credentials.objects("iceServers").f
 internal fun retryMediaGather(code:Int):Boolean = code==0||code==701||code==408
 private class GatherFailure(message:String,val code:Int):IllegalStateException(message)
 private class NativeRtc(context:Context,private val video:Boolean,credentials:JSONObject,verifiedCertificates:List<ByteArray>) {
+    private val hybrid=credentials.optString("iceTransportPolicy")=="all"
     private val app=context.applicationContext
     private val egl=EglBase.create()
     private val factory:PeerConnectionFactory
@@ -43,9 +44,10 @@ private class NativeRtc(context:Context,private val video:Boolean,credentials:JS
     private var videoTrack:VideoTrack?=null
     private var capturer:VideoCapturer?=null
     private var texture:SurfaceTextureHelper?=null
-    private var closed=false
+    @Volatile private var closed=false
     private val peer:PeerConnection
     @Volatile var state="Bağlantı hazırlanıyor"
+    @Volatile var route="unknown"
     @Volatile private var iceErrorCode=0
     @Volatile private var observedRelay=false
     init {
@@ -56,12 +58,14 @@ private class NativeRtc(context:Context,private val video:Boolean,credentials:JS
         local.init(egl.eglBaseContext,null);local.setMirror(true)
         remote.init(egl.eglBaseContext,null)
         val servers=credentials.objects("iceServers").flatMap{s->
-            val urls=s.strings("urls").ifEmpty{listOf(s.optString("urls"))}.filter{it.startsWith("turn:")||it.startsWith("turns:")}
-            urls.map{url->PeerConnection.IceServer.builder(url).setUsername(s.optString("username")).setPassword(s.optString("credential")).createIceServer()}
+            val urls=s.strings("urls").ifEmpty{listOf(s.optString("urls"))}.filter{it.startsWith("turn:")||it.startsWith("turns:")||(hybrid&&it.startsWith("stun:"))}
+            urls.map{url->val builder=PeerConnection.IceServer.builder(url)
+                if(!url.startsWith("stun:"))builder.setUsername(s.optString("username")).setPassword(s.optString("credential"))
+                builder.createIceServer()}
         }
-        require(servers.isNotEmpty()&&credentials.optString("iceTransportPolicy")=="relay"){"TURN aktarma servisi gerekli."}
+        require(servers.isNotEmpty()&&(hybrid||credentials.optString("iceTransportPolicy")=="relay")){"Medya bağlantı servisi gerekli."}
         val config=PeerConnection.RTCConfiguration(servers).apply {
-            iceTransportsType=PeerConnection.IceTransportsType.RELAY
+            iceTransportsType=if(hybrid)PeerConnection.IceTransportsType.ALL else PeerConnection.IceTransportsType.RELAY
             sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
         val observer=object:PeerConnection.Observer{
@@ -126,11 +130,17 @@ private class NativeRtc(context:Context,private val video:Boolean,credentials:JS
         catch(e:TimeoutCancellationException){throw GatherFailure("TURN medya adresi bekleme süresi doldu.",iceErrorCode)}
         val s=requireNotNull(peer.localDescription).description
         val lines=s.split(Regex("\\r?\\n"));val candidates=lines.filter{it.startsWith("a=candidate:")}
-        if(candidates.isEmpty()){android.util.Log.w("KasifRTC","ICE tamamlandı; relay callback="+observedRelay+", kod="+iceErrorCode);throw GatherFailure("TURN medya adresi alınamadı"+(if(iceErrorCode!=0)" (ICE $iceErrorCode)." else "."),iceErrorCode)}
-        require(candidates.all{it.contains(" typ relay ")||it.endsWith(" typ relay")}){"Yalnız TURN aktarmasıyla görüşme yapılabilir."}
+        if(candidates.isEmpty()){android.util.Log.w("KasifRTC","ICE tamamlandı; relay callback="+observedRelay+", kod="+iceErrorCode);throw GatherFailure((if(hybrid)"Medya adresi alınamadı" else "TURN medya adresi alınamadı")+(if(iceErrorCode!=0)" (ICE $iceErrorCode)." else "."),iceErrorCode)}
+        require(candidates.all{if(hybrid)Regex(" typ (host|srflx|prflx|relay)( |$)").containsMatchIn(it) else Regex(" typ relay( |$)").containsMatchIn(it)}){"Geçersiz medya bağlantı adresi."}
         return s
     }
     suspend fun remoteSdp(s:String,offer:Boolean){set(SessionDescription(if(offer)SessionDescription.Type.OFFER else SessionDescription.Type.ANSWER,s),false)}
+    fun sampleRoute(){
+        if(closed)return
+        runCatching{peer.getStats{report->
+            if(!closed)route=selectedMediaPath(report.statsMap.values.map{MediaStat(it.id,it.type,it.members)})
+        }}
+    }
     fun mic(on:Boolean){audioTrack.setEnabled(on)}
     fun camera(on:Boolean){
         videoTrack?.setEnabled(on)
@@ -164,6 +174,7 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
     val consent=callId.isNotBlank()&&consentedCall==callId
     var present by remember(id){mutableStateOf(true)}
     var status by remember(id){mutableStateOf("")}
+    var mediaRoute by remember(id,callId){mutableStateOf("unknown")}
     var pendingPermission by remember(id){mutableStateOf("")}
     var pendingPermissionCall by remember(id){mutableStateOf("")}
     var mic by remember(id){mutableStateOf(true)}
@@ -183,7 +194,7 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
         if(action=="accept"&&(!incomingCallStillValid(latest,callId))){status="Arama artık geçerli değil.";return}
         mic=true;camera=true;status=""
         if(action!="join")m.action {
-            val result=if(action=="accept")m.api.play("chatAccept","game" to id,"call" to callId,"client" to "android") else m.api.play("chatCall","game" to id,"kind" to action,"client" to "android")
+            val result=if(action=="accept")m.api.play("chatAccept","game" to id,"call" to callId,"client" to "android","hybrid" to true) else m.api.play("chatCall","game" to id,"kind" to action,"client" to "android","hybrid" to true)
             val selected=result.optString("callId").ifBlank{if(action=="accept")callId else ""}
             require(selected.isNotBlank()){"Görüşme için sunucuyu güncelle."}
             if(present&&lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))consentedCall=selected
@@ -215,11 +226,15 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
         if(callId.isBlank()||!accepted||!consent){rtc?.close();rtc=null;return@LaunchedEffect}
         if(rtc!=null)return@LaunchedEffect
         try {
-            val credentials=m.api.play("chatRTC","game" to id,"call" to callId)
+            var credentials=m.api.play("chatRTC","game" to id,"call" to callId)
             status="Medya sunucusu doğrulanıyor"
             val verified=try{verifiedTurnCertificates(turnUrls(credentials))}catch(e:CancellationException){throw e}catch(e:Exception){
                 android.util.Log.w("KasifRTC","TURN TLS doğrulama başarısız: "+e.javaClass.simpleName)
-                throw IllegalStateException("TURN güvenli bağlantısı doğrulanamadı. Sunucu sertifikasını ve ağı kontrol et.")
+                // Never bypass TLS validation. An explicitly authorized hybrid call may try STUN alone.
+                val stun=credentials.objects("iceServers").flatMap{it.strings("urls").ifEmpty{listOf(it.optString("urls"))}}.filter{it.startsWith("stun:")}
+                if(credentials.optString("iceTransportPolicy")!="all"||stun.isEmpty())throw IllegalStateException("TURN güvenli bağlantısı doğrulanamadı. Sunucu sertifikasını ve ağı kontrol et.")
+                credentials=json("iceTransportPolicy" to "all","iceServers" to org.json.JSONArray(listOf(json("urls" to org.json.JSONArray(stun)))))
+                emptyList<ByteArray>()
             }
             val negotiation=latest
             val offerer=negotiation?.optString("offerer")?.takeIf{it=="mine"||it=="theirs"}?:negotiation?.optString("caller")
@@ -254,8 +269,11 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
                 withTimeout(60000){while(latest?.optString("id")!=callId||latest?.optString("answer").isNullOrBlank())delay(250)}
                 engine.remoteSdp(latest!!.optString("answer"),false)
             }
+            var tick=0
             while(true){
                 status=engine.state
+                mediaRoute=if(status=="Görüşme açık")engine.route else "unknown"
+                if(status=="Görüşme açık"&&tick++%4==0)engine.sampleRoute()
                 if(status=="Medya bağlantısı başarısız")throw IllegalStateException("Medya bağlantısı kurulamadı. Ağını kontrol edip yeniden ara.")
                 delay(500)
             }
@@ -283,10 +301,12 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
 
         FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {OutlinedButton(enabled=!m.busy&&allowed.optBoolean("audio"),onClick={request("audio")}){Text("Sesli ara")}
             OutlinedButton(enabled=!m.busy&&allowed.optBoolean("video"),onClick={request("video")}){Text("Görüntülü ara")}}
+        if(allowed.optBoolean("direct"))Text("Onaylı doğrudan bağlantıda ağ adresin rakibe görünebilir.",style=MaterialTheme.typography.bodySmall)
         if(!allowed.optBoolean("audio")&&!allowed.optBoolean("video"))Text("Görüşme izni veya TURN sunucusu yok.")
     }else{
         if(!accepted)Text(if(incoming)"Gelen ${if(kind=="video")"görüntülü" else "sesli"} arama" else "Aranıyor…",style=MaterialTheme.typography.bodyMedium)
         if(incoming)Button(enabled=!m.busy,onClick={request("accept")}){Text("Kabul et")}
+        if(incoming&&allowed.optBoolean("direct"))Text("Onaylı doğrudan bağlantıda ağ adresin rakibe görünebilir.",style=MaterialTheme.typography.bodySmall)
         if(accepted&&!consent)Text("Görüşme bu cihazda başlatılmadı; başka cihazında açık olabilir.")
         rtc?.let{engine->
             if(kind=="video")Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -298,5 +318,6 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
         }
         Button(onClick={end(true)},colors=ButtonDefaults.buttonColors(containerColor=MaterialTheme.colorScheme.error)){Text(if(incoming)"Reddet" else "Görüşmeyi bitir")}
     }
+    if(status=="Görüşme açık"&&consent)Text(mediaPathLabel(mediaRoute),style=MaterialTheme.typography.labelMedium)
     if(status.isNotBlank()&&status!="Görüşme açık")Text(status,style=MaterialTheme.typography.bodySmall)
 }

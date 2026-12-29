@@ -1,0 +1,18 @@
+# Optional Linux VPS overlay. Keep the existing TLS TURN overlay for fallback.
+services:
+  app:
+    environment:
+      CHAT_STUN_URLS: "stun:${STUN_PUBLIC_IP:?STUN_PUBLIC_IP gerekli}:3478"
+  stun:
+    image: coturn/coturn:4.19.2-r0
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --stun-only
+      - --listening-ip=${STUN_PUBLIC_IP:?STUN_PUBLIC_IP gerekli}
+      - --listening-port=3478
+      - --no-tcp
+      - --no-tls
+      - --fingerprint
+      - --log-file=stdout
