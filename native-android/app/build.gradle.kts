@@ -18,8 +18,8 @@ android {
         applicationId = "org.satranckasifi.nativeapp"
         minSdk = 24
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.3.5"
+        versionCode = 9
+        versionName = "0.3.6"
         buildConfigField("String", "SERVER_ORIGIN", "\"https://${url.rawAuthority}\"")
     }
     buildFeatures { compose = true; buildConfig = true }

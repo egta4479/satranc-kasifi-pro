@@ -50,3 +50,9 @@ Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddia
 - Eğitimdeyken karşılıklı maç daveti/arama kabul et; native maç ekranına geç;
   eğitim sekmesine dönünce aynı web eğitim görünümü korunmalı.
 - Oturum kapatıp başka hesapla giriş: eski öğrencinin eğitim sayfası açılmamalı.
+
+## Native 0.3.6 görsel kabul (cihazda çalıştırılmalı)
+- Giriş, kayıt ve çevrimdışı ders girişi; altı sekmenin erişimi ve personel/veli rol menüsü.
+- Küçük telefon, tablet ve %130/%200 yazı ölçeği: kartlar ve menüde etiketler okunmalı; dokunma hedefleri erişilebilir olmalı.
+- Canlı maçta portre/yatay döndürme, oyun saatleri, son hamle ve kontrast; görüşme sırasında yan panel kaydırma konumu sabit kalmalı.
+- APK yükseltmesinden sonra aynı hesapla ders ilerlemesi ve maç geçmişi korunmalı.

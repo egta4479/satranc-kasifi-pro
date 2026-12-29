@@ -24,6 +24,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
@@ -86,19 +88,19 @@ internal fun LiveMatchScreen(m:KasifModel,g:JSONObject,connection:String,leave:(
                 if(connection.isNotEmpty())Text(connection,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 if(m.error.isNotEmpty())Text(m.error,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 if(!ended){
-                    Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+                    OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,KasifLine),shape=MaterialTheme.shapes.large){
                         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                             NativeCallPanel(m,g,refresh)
                         }
                     }
-                    Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+                    OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,KasifLine),shape=MaterialTheme.shapes.large){
                         Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                             Text("Maç sohbeti",style=MaterialTheme.typography.titleMedium)
                             MatchChat(m,g,refresh)
                         }
                     }
                 }
-                Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+                OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surface),border=androidx.compose.foundation.BorderStroke(1.dp,KasifLine),shape=MaterialTheme.shapes.large){
                     Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         Text("Maç işlemleri",style=MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment=Alignment.CenterVertically){Checkbox(contrast,{contrast=it});Text("Yüksek kontrast")}
@@ -132,7 +134,7 @@ internal fun LiveMatchScreen(m:KasifModel,g:JSONObject,connection:String,leave:(
     ){measurables,constraints->
         val w=constraints.maxWidth;val h=constraints.maxHeight
         val gap=4.dp.roundToPx()
-        val split=MatchLayoutSpec.calculate(w,h,landscape,gap,60.dp.roundToPx())
+        val split=MatchLayoutSpec.calculate(w,h,landscape,gap,80.dp.roundToPx())
         val board=measurables[0].measure(Constraints.fixed(split.boardWidth,split.boardHeight))
         val panel=measurables[1].measure(Constraints.fixed(split.panelWidth,split.panelHeight))
         layout(w,h){board.placeRelative(0,0);panel.placeRelative(split.panelX,split.panelY)}
@@ -144,14 +146,14 @@ internal fun LiveMatchScreen(m:KasifModel,g:JSONObject,connection:String,leave:(
 @Composable
 private fun MatchHeading(g:JSONObject,white:String,black:String,ended:Boolean,back:()->Unit,
     immersive:Boolean?=null,onImmersive:()->Unit={}){
-    Surface(color=MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(12.dp),modifier=Modifier.fillMaxWidth()){
+    Surface(color=KasifForest,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()){
         Row(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically){
-            TextButton(onClick=back,contentPadding=PaddingValues(horizontal=6.dp)){Text("‹ Geri")}
+            TextButton(onClick=back,contentPadding=PaddingValues(horizontal=6.dp)){Text("‹ Geri",color=KasifGold)}
             Column(Modifier.weight(1f).padding(horizontal=4.dp)){
-                Text("$white – $black",style=MaterialTheme.typography.titleSmall,maxLines=1,overflow=TextOverflow.Ellipsis)
+                Text("$white – $black",style=MaterialTheme.typography.titleSmall,color=Color.White,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
                 val turn=g.strings("legalMoves").isNotEmpty()
                 Text(if(ended)"Sonuç: "+g.optString("result") else if(turn)"● Sıra sende!" else "Rakibin hamlesi bekleniyor.",
-                    style=MaterialTheme.typography.bodySmall,color=if(turn)Green else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+                    style=MaterialTheme.typography.bodySmall,color=if(turn)KasifGold else Color(0xFFE1F1E9),maxLines=1,overflow=TextOverflow.Ellipsis)
                 g.optJSONArray("time")?.let{clock->
                     var extra by remember(g.optLong("now")){mutableLongStateOf(0L)}
                     LaunchedEffect(g.optLong("now"),ended){
@@ -163,10 +165,14 @@ private fun MatchHeading(g:JSONObject,white:String,black:String,ended:Boolean,ba
                         val seconds=((clock.optLong(i)-elapsed).coerceAtLeast(0))/1000
                         return "%d:%02d".format(seconds/60,seconds%60)
                     }
-                    Text("Beyaz "+remaining(0)+" · Siyah "+remaining(1),style=MaterialTheme.typography.labelSmall,maxLines=1)
+                    Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                        for(i in 0..1) Surface(color=if(!ended&&g.strings("moves").size%2==i)KasifGold else Color(0xFF315854),shape=RoundedCornerShape(6.dp)){
+                            Text((if(i==0)"B " else "S ")+remaining(i),style=MaterialTheme.typography.labelMedium,fontFamily=FontFamily.Monospace,color=if(!ended&&g.strings("moves").size%2==i)KasifInk else Color.White,modifier=Modifier.padding(horizontal=6.dp,vertical=2.dp))
+                        }
+                    }
                 }
             }
-            if(immersive!=null)TextButton(onClick=onImmersive,contentPadding=PaddingValues(horizontal=4.dp)){Text(if(immersive)"Pencere" else "Tam ekran",style=MaterialTheme.typography.labelSmall)}
+            if(immersive!=null)TextButton(onClick=onImmersive,contentPadding=PaddingValues(horizontal=4.dp)){Text(if(immersive)"Pencere" else "Tam ekran",style=MaterialTheme.typography.labelSmall,color=KasifGold)}
         }
     }
 }

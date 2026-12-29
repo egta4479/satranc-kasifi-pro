@@ -8,17 +8,39 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
 internal val playControls=linkedMapOf("bullet" to "1 dk + 2 sn","blitz" to "3 dk + 2 sn","blitz5" to "5 dk","rapid" to "10 dk + 5 sn","rapid15" to "15 dk + 10 sn","free" to "Süresiz")
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ControlOptions(selected:String,rated:Boolean=false,change:(String)->Unit){
-    FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        playControls.filterKeys{!rated||it!="free"}.forEach{(id,title)->FilterChip(selected==id,{change(id)},label={Text(title)})}
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        val columns=if(maxWidth.value/LocalDensity.current.fontScale>=330f)3 else 2
+        Column(verticalArrangement=Arrangement.spacedBy(7.dp)){
+            playControls.filterKeys{!rated||it!="free"}.entries.chunked(columns).forEach{row->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                    row.forEach{(id,title)->
+                        val active=selected==id
+                        Surface(onClick={change(id)},modifier=Modifier.weight(1f).semantics{this.selected=active},
+                            shape=MaterialTheme.shapes.medium,color=if(active)KasifMint else MaterialTheme.colorScheme.surface,
+                            border=androidx.compose.foundation.BorderStroke(if(active)2.dp else 1.dp,if(active)Green else KasifLine)){
+                            Column(Modifier.padding(horizontal=8.dp,vertical=10.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                                Text(title,style=MaterialTheme.typography.labelLarge,color=if(active)KasifForest else KasifInk)
+                            }
+                        }
+                    }
+                    repeat(columns-row.size){Spacer(Modifier.weight(1f))}
+                }
+            }
+        }
     }
 }
 
@@ -47,9 +69,10 @@ internal fun PlayLobby(m:KasifModel){
         m.refreshOnline(preferLobby=true)
     }
     LaunchedEffect(Unit){if(m.onlineLobby==null)m.action{m.refreshOnline(preferLobby=true)}}
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
+    Column(Modifier.widthIn(max=840.dp).fillMaxWidth().fillMaxHeight().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         KasifBrand()
-        Headline("Maç yap","Rakibini seç ve tahtada oyna.")
+        Headline("Oyun merkezi","Rakibini seç, süreyi belirle ve oyna.")
         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             listOf("online" to "Çevrimiçi","computer" to "Bilgisayar","history" to "Maçlarım","rank" to "Sıralama","safety" to "Güvenlik").forEach{(id,label)->
                 FilterChip(page==id,{if(id=="computer")m.botMode=true else page=id},label={Text(label)})
@@ -85,23 +108,48 @@ internal fun PlayLobby(m:KasifModel){
             else->{
                 if(me==null||lobby==null){Text("Oyun merkezi yükleniyor…");OutlinedButton(enabled=!m.busy,onClick={m.action{m.refreshOnline(preferLobby=true)}}){Text("Yenile")};return@Column}
                 if(!enabled)Info("Oyun izni kapalı","Güvenlik ayarlarını ya da okul/veli izinlerini kontrol et.")
-                Card(Modifier.fillMaxWidth()){
-                    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        Text("Hızlı maç",style=MaterialTheme.typography.titleLarge)
-                        Text(me.optString("alias")+" · "+me.optInt("rating")+" puan")
+                Surface(color=KasifForest,shape=MaterialTheme.shapes.extraLarge,modifier=Modifier.fillMaxWidth()){
+                    Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                        IconTile(2,accent=KasifGold,tint=KasifForest)
+                        Column(Modifier.weight(1f)){
+                            Text(me.optString("alias"),style=MaterialTheme.typography.titleLarge,color=Color.White)
+                            Text("Oyun profilin",style=MaterialTheme.typography.bodySmall,color=Color(0xFFDDECE6))
+                        }
+                        Column(horizontalAlignment=Alignment.End){
+                            Text(me.optInt("rating").toString(),style=MaterialTheme.typography.headlineSmall,color=KasifGold)
+                            Text("Derece",style=MaterialTheme.typography.labelSmall,color=Color(0xFFDDECE6))
+                        }
+                    }
+                }
+                val invitations=lobby.objects("invites")
+                if(invitations.isNotEmpty())KasifPanel{
+                    SectionTitle("Maç davetleri")
+                    invitations.forEach{i->
+                        Text(i.optJSONObject("person")?.optString("alias")?:"Arkadaş",style=MaterialTheme.typography.titleMedium)
+                        Text((playControls[i.optString("control")]?:"")+" · "+if(i.optBoolean("incoming"))"Sana maç teklif etti." else "Yanıt bekleniyor.",style=MaterialTheme.typography.bodySmall)
+                        FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                            if(i.optBoolean("incoming"))Button(enabled=!m.busy,onClick={send("accept","id" to i.optString("id"))}){Text("Maça başla")}
+                            TextButton(enabled=!m.busy,onClick={send("decline","id" to i.optString("id"))}){Text(if(i.optBoolean("incoming"))"Reddet" else "İptal et")}
+                        }
+                        if(i!=invitations.last())HorizontalDivider(color=KasifLine)
+                    }
+                }
+                KasifPanel{
+                        SectionTitle("Hızlı maç","Seviyene uygun bir rakip bul.")
+
                         Row(verticalAlignment=Alignment.CenterVertically){Checkbox(rated,{rated=it;if(it&&control=="free")control="rapid"});Text("Dereceli maç")}
                         ControlOptions(control,rated){control=it}
                         val queue=lobby.optJSONObject("queue")
                         if(queue!=null){Text("Rakip aranıyor · "+(playControls[queue.optString("control")]?:""));OutlinedButton(enabled=!m.busy,onClick={send("unqueue")}){Text("Aramayı iptal et")}}
                         else Button(enabled=!m.busy&&enabled,onClick={send("queue","control" to control,"rated" to rated)},modifier=Modifier.fillMaxWidth()){Text("Rakip bul")}
                         if(effective?.optBoolean("cross")!=true&&effective?.objects("regions").orEmpty().isEmpty())Text("Rastgele eşleşme için genel oyun izni gerekir. Tanıdığın arkadaşlarınla kodla oynayabilirsin.",style=MaterialTheme.typography.bodySmall)
-                    }
                 }
-                OutlinedCard(Modifier.fillMaxWidth()){
-                    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                        Text("Arkadaşlarımla oyna",style=MaterialTheme.typography.titleLarge)
+                KasifPanel{
+                        SectionTitle("Arkadaşlarımla oyna","Kodunu paylaş veya arkadaşının kodunu gir.")
                         Text("Arkadaş kodum",style=MaterialTheme.typography.labelLarge)
-                        Text(me.optString("code"),style=MaterialTheme.typography.bodyMedium)
+                        Surface(color=MaterialTheme.colorScheme.surfaceVariant,shape=MaterialTheme.shapes.medium,modifier=Modifier.fillMaxWidth()){
+                            Text(me.optString("code"),style=MaterialTheme.typography.bodyMedium,fontFamily=FontFamily.Monospace,modifier=Modifier.padding(12.dp))
+                        }
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                             OutlinedButton(onClick={clipboard.setText(AnnotatedString(me.optString("code")));notice="Arkadaş kodu kopyalandı."}){Text("Kopyala")}
                             TextButton(enabled=!m.busy,onClick={send("rotateCode")}){Text("Kodu yenile")}
@@ -110,9 +158,8 @@ internal fun PlayLobby(m:KasifModel){
                         Button(enabled=!m.busy&&enabled&&code.matches(Regex("[a-fA-F0-9]{32}")),onClick={send("friendRequest","code" to code)},modifier=Modifier.fillMaxWidth()){Text("Arkadaşlık isteği gönder")}
                         Text("Arkadaş maçının süresi",style=MaterialTheme.typography.titleSmall)
                         ControlOptions(friendControl){friendControl=it}
-                    }
                 }
-                Text("Arkadaşlar",style=MaterialTheme.typography.titleLarge)
+                SectionTitle("Arkadaşlar")
                 if(lobby.objects("friends").isEmpty())Text("Henüz arkadaş eklemedin.")
                 lobby.objects("friends").forEach{f->
                     OutlinedCard(Modifier.fillMaxWidth()){
@@ -128,14 +175,10 @@ internal fun PlayLobby(m:KasifModel){
                         }
                     }
                 }
-                Text("Maç davetleri",style=MaterialTheme.typography.titleLarge)
-                if(lobby.objects("invites").isEmpty())Text("Bekleyen maç daveti yok.")
-                lobby.objects("invites").forEach{i->
-                    Info(i.optJSONObject("person")?.optString("alias")?:"Arkadaş",(playControls[i.optString("control")]?:"")+" · "+if(i.optBoolean("incoming"))"Sana maç teklif etti." else "Yanıt bekleniyor.")
-                    Row{if(i.optBoolean("incoming"))Button(enabled=!m.busy,onClick={send("accept","id" to i.optString("id"))}){Text("Maça başla")};TextButton(enabled=!m.busy,onClick={send("decline","id" to i.optString("id"))}){Text(if(i.optBoolean("incoming"))"Reddet" else "İptal et")}}
-                }
+                if(invitations.isEmpty())Text("Bekleyen maç daveti yok.",style=MaterialTheme.typography.bodySmall,color=KasifMuted)
             }
         }
+    }
     }
     confirmBlock?.let{f->AlertDialog(onDismissRequest={confirmBlock=null},title={Text("Oyuncuyu engelle?")},text={Text(f.optString("alias")+" ile yeni maç ve iletişim engellenir.")},confirmButton={TextButton(onClick={confirmBlock=null;send("block","person" to f.optString("id"))}){Text("Engelle")}},dismissButton={TextButton(onClick={confirmBlock=null}){Text("Vazgeç")}})}
 }

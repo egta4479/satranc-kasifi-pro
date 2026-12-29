@@ -499,3 +499,9 @@ Bu sürüm hem yeni APK hem de güncel sunucu imajı gerektirir.
   kapalıdır; bunlar için web tarayıcısı kullanılmalıdır. Bu modül bütün derslerin Kotlin'e
   yeniden yazıldığı anlamına gelmez. Gerçek cihazda WebView oturum/yerleşim testi gereklidir.
 - Yeni APK ve güncel sunucu imajı birlikte kurulmalıdır.
+
+#### Native 0.3.6 — Görsel tasarım yenilemesi
+- Native giriş, ana sayfa, eğitim giriş noktaları, gelişim ve oyun merkezi yeni Material 3 görsel diliyle düzenlendi: orman yeşili/altın renkler, kartlar, okunaklı tipografi, uyarlanabilir menü ve süre seçimi.
+- Canlı maçta kontrastlı başlık, ayrı saat kapsülleri ve iletişim kartları; yatayda bağımsız kayan yan panel ve tam yükseklikli tahta korunur.
+- Hesap, kayıt, ders ilerlemesi, oyun kuralları, API ve medya izinleri değişmez. Tam eğitim kütüphanesindeki WebView içeriği mevcut web tasarımını kullanmaya devam eder.
+- Bu sürüm için 0.3.5 ile uyumlu sunucu üzerinde yalnız yeni APK yeterlidir.

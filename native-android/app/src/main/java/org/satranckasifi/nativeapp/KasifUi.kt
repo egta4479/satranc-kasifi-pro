@@ -17,6 +17,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -44,26 +48,46 @@ internal fun KasifIcon(index:Int,color:Color,modifier:Modifier=Modifier.size(23.
 }
 @Composable
 internal fun KasifBrand(){
-    Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-        Surface(color=Green,shape=RoundedCornerShape(12.dp),modifier=Modifier.size(40.dp)){
-            Box(contentAlignment=Alignment.Center){KasifIcon(2,Color.White)}
+    Row(Modifier.fillMaxWidth().padding(vertical=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        Surface(color=KasifForest,shape=RoundedCornerShape(14.dp),modifier=Modifier.size(44.dp)){
+            Box(contentAlignment=Alignment.Center){KasifIcon(2,KasifGold,Modifier.size(25.dp).clearAndSetSemantics{})}
         }
-        Column{Text("Satranç Kaşifi",style=MaterialTheme.typography.titleLarge);Text("Pro",style=MaterialTheme.typography.labelSmall,color=Green,fontWeight=FontWeight.Bold)}
+        Text("Satranç Kaşifi",style=MaterialTheme.typography.titleLarge,color=KasifInk,modifier=Modifier.weight(1f,fill=false))
+        Surface(color=KasifMint,shape=RoundedCornerShape(8.dp)){
+            Text("PRO",style=MaterialTheme.typography.labelMedium,color=KasifForest,fontWeight=FontWeight.Bold,modifier=Modifier.padding(horizontal=8.dp,vertical=4.dp))
+        }
     }
 }
+
 @Composable
 internal fun KasifNavigation(menu:List<String>,tab:Int,onSelect:(Int)->Unit){
     val icons=if(menu.size==6)listOf(0,1,2,3,4,5) else listOf(0,1,5)
-    Surface(tonalElevation=3.dp,shadowElevation=3.dp,color=MaterialTheme.colorScheme.surface){
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=4.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
-            menu.forEachIndexed{i,label->
-                val active=tab==i
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role=Role.Tab){onSelect(i)}
-                    .semantics{selected=active}.heightIn(min=58.dp).padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                    Box(Modifier.width(42.dp).height(28.dp).clip(RoundedCornerShape(14.dp)).background(if(active)MaterialTheme.colorScheme.primaryContainer else Color.Transparent),contentAlignment=Alignment.Center){
-                        KasifIcon(icons[i],if(active)Green else MaterialTheme.colorScheme.onSurfaceVariant,Modifier.size(21.dp))
+    val short=if(menu.size==6)listOf("Ana sayfa","Eğitimim","Maç yap","Turnuva","Gelişim","Ayarlar") else menu
+    Surface(shadowElevation=5.dp,color=MaterialTheme.colorScheme.surface){
+        Column(Modifier.fillMaxWidth().navigationBarsPadding()){
+            HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=5.dp)){
+                val scale=LocalDensity.current.fontScale
+                val perRow=if(menu.size==6&&(maxWidth<330.dp||maxWidth.value/scale<315f))3 else menu.size
+                Column{
+                    menu.indices.chunked(perRow).forEach{row->
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                            row.forEach{i->
+                                val active=tab==i
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(role=Role.Tab){onSelect(i)}
+                                    .semantics{selected=active;contentDescription=menu[i]}.heightIn(min=58.dp).padding(vertical=5.dp),
+                                    horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                                    Box(Modifier.width(44.dp).height(30.dp).clip(RoundedCornerShape(11.dp))
+                                        .background(if(active)KasifForest else Color.Transparent),contentAlignment=Alignment.Center){
+                                        KasifIcon(icons[i],if(active)KasifGold else KasifMuted,Modifier.size(22.dp).clearAndSetSemantics{})
+                                    }
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(short[i],style=MaterialTheme.typography.labelSmall,fontWeight=if(active)FontWeight.Bold else FontWeight.Medium,
+                                        color=if(active)KasifForest else KasifMuted,textAlign=TextAlign.Center,modifier=Modifier.clearAndSetSemantics{})
+                                }
+                            }
+                        }
                     }
-                    Text(label,fontSize=11.sp,lineHeight=13.sp,fontWeight=if(active)FontWeight.Bold else FontWeight.Medium,color=if(active)Green else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2)
                 }
             }
         }

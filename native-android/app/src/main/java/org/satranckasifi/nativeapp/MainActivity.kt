@@ -35,20 +35,29 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-internal val Green = Color(0xFF125849)
-private val Cream = Color(0xFFF0F5F2)
-private val Dark = Color(0xFF16392D)
-private val colors = lightColorScheme(primary=Green,onPrimary=Color.White,primaryContainer=Color(0xFFD7EFE3),onPrimaryContainer=Dark,
-    secondary=Color(0xFF526D60),secondaryContainer=Color(0xFFE2EDE5),background=Cream,surface=Color.White,onSurface=Dark,
-    surfaceVariant=Color(0xFFE4ECE7),onSurfaceVariant=Color(0xFF455F53),outline=Color(0xFFA2B5AB),outlineVariant=Color(0xFFD7E2DB))
+internal val Green = Color(0xFF236B59)
+private val Cream = KasifPaper
+private val Dark = KasifInk
+private val colors = lightColorScheme(primary=Green,onPrimary=Color.White,primaryContainer=KasifMint,onPrimaryContainer=KasifForest,
+    secondary=Color(0xFF476D65),onSecondary=Color.White,secondaryContainer=Color(0xFFE4F0E8),onSecondaryContainer=KasifInk,
+    tertiary=Color(0xFF845B20),tertiaryContainer=Color(0xFFF8E9CD),onTertiaryContainer=Color(0xFF51380D),
+    background=Cream,surface=Color.White,onBackground=KasifInk,onSurface=KasifInk,
+    surfaceVariant=Color(0xFFEDF2EE),onSurfaceVariant=KasifMuted,outline=Color(0xFF819791),outlineVariant=KasifLine,
+    surfaceContainer=Color(0xFFF0F4F0),surfaceContainerLow=Color(0xFFF7F9F6),surfaceContainerHighest=Color(0xFFE7EEEA),
+    error=Color(0xFFB33332))
 private val kasifTypography=Typography(
-    headlineMedium=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Bold,fontSize=26.sp,lineHeight=32.sp),
+    displaySmall=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Bold,fontSize=34.sp,lineHeight=40.sp,letterSpacing=(-.7).sp),
+    headlineMedium=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Bold,fontSize=29.sp,lineHeight=35.sp,letterSpacing=(-.5).sp),
+    headlineSmall=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Bold,fontSize=24.sp,lineHeight=30.sp,letterSpacing=(-.3).sp),
     titleLarge=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Bold,fontSize=20.sp,lineHeight=26.sp),
     titleMedium=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.SemiBold,fontSize=16.sp,lineHeight=22.sp),
-    titleSmall=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.SemiBold,fontSize=14.sp,lineHeight=20.sp),
-    bodyMedium=androidx.compose.ui.text.TextStyle(fontSize=15.sp,lineHeight=21.sp),
-    bodySmall=androidx.compose.ui.text.TextStyle(fontSize=13.sp,lineHeight=18.sp),
-    labelLarge=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.SemiBold,fontSize=14.sp,lineHeight=20.sp))
+    titleSmall=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.SemiBold,fontSize=14.sp,lineHeight=19.sp),
+    bodyLarge=androidx.compose.ui.text.TextStyle(fontSize=16.sp,lineHeight=23.sp),
+    bodyMedium=androidx.compose.ui.text.TextStyle(fontSize=15.sp,lineHeight=22.sp),
+    bodySmall=androidx.compose.ui.text.TextStyle(fontSize=13.sp,lineHeight=19.sp),
+    labelLarge=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.SemiBold,fontSize=14.sp,lineHeight=19.sp),
+    labelMedium=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Medium,fontSize=12.sp,lineHeight=16.sp),
+    labelSmall=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Medium,fontSize=11.sp,lineHeight=14.sp))
 class KasifModel : ViewModel() {
     val api = Api(BuildConfig.SERVER_ORIGIN)
     var logged by mutableStateOf(false)
@@ -116,7 +125,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val model=ViewModelProvider(this)[KasifModel::class.java]
-        setContent { MaterialTheme(colorScheme=colors,typography=kasifTypography,shapes=Shapes(small=RoundedCornerShape(10.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(22.dp))) { KasifApp(model) } }
+        setContent { MaterialTheme(colorScheme=colors,typography=kasifTypography,shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(20.dp),extraLarge=RoundedCornerShape(28.dp))) { KasifApp(model) } }
     }
 }
 private val tabs=listOf("Ana Sayfa","Eğitimim","Maç Yap","Turnuvalar","Gelişimim","Ayarlar")
@@ -137,13 +146,14 @@ fun KasifApp(m: KasifModel) {
     }) { insets ->
         if(academyVisible){
             Column(Modifier.fillMaxSize().padding(insets)){
-                TextButton(onClick={m.fullAcademy=false}){Text("‹ Eğitimim · Native dersler")}
+                TextButton(onClick={m.fullAcademy=false}){Text("‹ Eğitimime dön")}
                 FullAcademy(m,academySession,Modifier.weight(1f).fillMaxWidth()){destination->m.fullAcademy=false;tab=destination}
             }
         }else if(playTab){
             Box(Modifier.fillMaxSize().padding(insets)){Play(m){m.botMode=false;tab=0}}
-        }else Column(Modifier.fillMaxSize().padding(insets).verticalScroll(scroll).padding(16.dp),
-            verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        }else Box(Modifier.fillMaxSize().padding(insets),contentAlignment=Alignment.TopCenter){
+            Column(Modifier.widthIn(max=840.dp).fillMaxWidth().fillMaxHeight().verticalScroll(scroll).padding(horizontal=18.dp,vertical=12.dp),
+            verticalArrangement=Arrangement.spacedBy(14.dp)) {
             KasifBrand()
             Box(Modifier.fillMaxWidth().height(4.dp)){if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())}
             if(m.error.isNotBlank()) Text(m.error,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
@@ -165,6 +175,7 @@ fun KasifApp(m: KasifModel) {
                 }
             }
         }
+        }
     }
     if(m.logged&&m.mode=="student") ForegroundCallMonitor(m,playTab&&!m.botMode){
         m.botMode=false;m.historyGame=null;tab=2
@@ -172,15 +183,18 @@ fun KasifApp(m: KasifModel) {
 }
 @Composable
 internal fun Headline(title:String, desc:String) {
-    Text(title,style=MaterialTheme.typography.headlineMedium)
-    Text(desc,style=MaterialTheme.typography.bodyMedium)
+    Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Text(title,style=MaterialTheme.typography.headlineMedium)
+        if(desc.isNotBlank())Text(desc,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 @Composable
 internal fun Info(title:String,desc:String) { OutlinedCard(Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surface)) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) { Text(title,style=MaterialTheme.typography.titleMedium); Text(desc,color=MaterialTheme.colorScheme.onSurfaceVariant) } } }
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Login(m:KasifModel) {
     var handle by remember { mutableStateOf("") }; var pass by remember { mutableStateOf("") }
-    var register by remember { mutableStateOf(false) }
+    var register by remember { mutableStateOf(false) }; var showPassword by remember { mutableStateOf(false) }
     var mode by remember {mutableStateOf("student")}
     var consent by remember {mutableStateOf(false)}
     var role by remember {mutableStateOf("Oyuncu")}
@@ -188,18 +202,28 @@ private fun Login(m:KasifModel) {
     var nick by remember {mutableStateOf("")}
     var schoolName by remember {mutableStateOf("")}
     var admissionType by remember {mutableStateOf("personal")}
-    Headline(if(register) "Hesap oluştur" else "Hoş geldin!", "Satranç yolculuğuna başla.")
-    Row { listOf("student" to "Öğrenci","staff" to "Personel","parent" to "Veli").forEach{ (id,label)-> FilterChip(selected=mode==id,enabled=!m.busy,onClick={mode=id;admissionType=if(id=="student")"personal" else "join";role=if(id=="student")"Oyuncu" else if(id=="staff")"Öğretmen" else "Veli"},label={Text(label)}) } }
+    Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(KasifForest)){
+        Row(Modifier.padding(20.dp),verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                Text(if(register)"Satrançla tanış" else "Hoş geldin!",style=MaterialTheme.typography.headlineMedium,color=Color.White)
+                Text("Öğren, oyna ve geliş.",color=Color(0xFFDDECE6),style=MaterialTheme.typography.bodyMedium)
+            }
+            if(androidx.compose.ui.platform.LocalDensity.current.fontScale<=1.3f)KnightArtwork(Modifier.size(92.dp))
+        }
+    }
+    KasifPanel{
+    SectionTitle(if(register)"Hesap oluştur" else "Hesabına giriş yap")
+    FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("student" to "Öğrenci","staff" to "Personel","parent" to "Veli").forEach{ (id,label)-> FilterChip(selected=mode==id,enabled=!m.busy,onClick={mode=id;admissionType=if(id=="student")"personal" else "join";role=if(id=="student")"Oyuncu" else if(id=="staff")"Öğretmen" else "Veli"},label={Text(label)}) } }
     if(register){
-        if(mode=="staff") Row {FilterChip(selected=admissionType=="join",onClick={admissionType="join"},label={Text("Öğretmen daveti")});FilterChip(selected=admissionType=="create",onClick={admissionType="create"},label={Text("Okul kur")})}
-        if(mode=="student") Row {FilterChip(selected=admissionType=="personal",onClick={admissionType="personal"},label={Text("Bireysel")});FilterChip(selected=admissionType=="join",onClick={admissionType="join"},label={Text("Okul daveti")})}
-        if(admissionType!="personal") OutlinedTextField(nick,{nick=it},label={Text("Takma ad")})
-        if(admissionType=="join") OutlinedTextField(code,{code=it},label={Text("Davet kodu")})
-        if(admissionType=="create") OutlinedTextField(schoolName,{schoolName=it},label={Text("Okul adı")})
+        if(mode=="staff") FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {FilterChip(selected=admissionType=="join",onClick={admissionType="join"},label={Text("Öğretmen daveti")});FilterChip(selected=admissionType=="create",onClick={admissionType="create"},label={Text("Okul kur")})}
+        if(mode=="student") FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {FilterChip(selected=admissionType=="personal",onClick={admissionType="personal"},label={Text("Bireysel")});FilterChip(selected=admissionType=="join",onClick={admissionType="join"},label={Text("Okul daveti")})}
+        if(admissionType!="personal") OutlinedTextField(nick,{nick=it},label={Text("Takma ad")},modifier=Modifier.fillMaxWidth())
+        if(admissionType=="join") OutlinedTextField(code,{code=it},label={Text("Davet kodu")},modifier=Modifier.fillMaxWidth())
+        if(admissionType=="create") OutlinedTextField(schoolName,{schoolName=it},label={Text("Okul adı")},modifier=Modifier.fillMaxWidth())
         Row(verticalAlignment=Alignment.CenterVertically){Checkbox(consent,{consent=it});Text("Yetişkin onayı var / yetkiliyim")}
     }
     OutlinedTextField(handle,{handle=it},label={Text("Kullanıcı adı")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(pass,{pass=it},label={Text("Parola")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(pass,{pass=it},label={Text("Parola")},singleLine=true,visualTransformation=if(showPassword)androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),trailingIcon={TextButton(onClick={showPassword=!showPassword}){Text(if(showPassword)"Gizle" else "Göster")}},modifier=Modifier.fillMaxWidth())
     if(register) Text("Kullanıcı adı 4–32 karakter, parola en az 12 karakter. Kişisel bilgilerini kullanıcı adına yazma. Güvenli kullanıcı adın maçlarda görünebilir.")
     Button(enabled=!m.busy&&handle.isNotBlank()&&pass.length>=12&&(!register||consent),onClick={
         m.action {
@@ -211,34 +235,35 @@ private fun Login(m:KasifModel) {
             m.handle=handle.trim();m.recovery=r.optString("recovery");pass="";m.logged=true
         }
     },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) { Text(if(register)"Hesap oluştur" else "Giriş yap") }
-    TextButton(onClick={register=!register}) {Text(if(register)"Zaten hesabım var" else "Yeni öğrenci hesabı oluştur")}
-    OutlinedButton(onClick={m.offline=true}){Text("Çevrimdışı dersler")}
-    Text("Sunucu: ${BuildConfig.SERVER_ORIGIN}",style=MaterialTheme.typography.bodySmall)
+    TextButton(onClick={register=!register;showPassword=false},modifier=Modifier.fillMaxWidth()) {Text(if(register)"Zaten hesabım var" else "Yeni hesap oluştur")}
+    }
+    FeatureRow("Çevrimdışı dersler","Giriş yapmadan alıştırma çöz.",1,{m.offline=true})
+    Text("Sunucu: ${BuildConfig.SERVER_ORIGIN}",style=MaterialTheme.typography.bodySmall,color=KasifMuted)
 }
 @Composable
 private fun Home(m:KasifModel,go:(Int)->Unit) {
-    Surface(color=Green,shape=MaterialTheme.shapes.large,modifier=Modifier.fillMaxWidth()){
-        Row(Modifier.padding(20.dp),verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Text("Merhaba, ${m.handle}!",color=Color.White,style=MaterialTheme.typography.headlineMedium)
-                Text("Bugün yeni bir şey öğren.",color=Color(0xFFD3EAE0))
-                Button(onClick={go(1)},colors=ButtonDefaults.buttonColors(containerColor=Color.White,contentColor=Green)){Text(if(m.currentStudy!=null)"Eğitime devam et" else "Eğitimim")}
-            }
-            Surface(color=Color(0xFFDAE8D6),shape=RoundedCornerShape(18.dp),modifier=Modifier.size(86.dp)){
-                ClassicPiece('N',Modifier.padding(10.dp))
+    val ongoing=m.liveGame?.takeIf{it.optString("result").isBlank()}
+    Headline("Merhaba, "+m.handle+"!","Bugün hangi hamleyi keşfedeceksin?")
+    if(ongoing!=null) FeatureRow("Devam eden maç","Tahtaya dön ve sıradaki hamleni yap.",2,{go(2)})
+    LearningHero("Satranç yolculuğun","Adım adım ilerle, yeni bir beceri kazan.",if(m.currentStudy!=null)"Eğitime devam et" else "Eğitime başla",{go(1)})
+    SectionTitle("Keşfet")
+    BoxWithConstraints(Modifier.fillMaxWidth()){
+        val single=maxWidth<330.dp||androidx.compose.ui.platform.LocalDensity.current.fontScale>1.3f
+        val entries=listOf(Triple("Eğitimim","Dersler ve bulmacalar",1),Triple("Maç yap","Arkadaş veya bilgisayar",2),Triple("Turnuvalar","Okul müsabakaları",3),Triple("Gelişimim","İlerleme ve ödevler",4))
+        Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+            if(single)entries.forEach{(title,desc,i)->FeatureRow(title,desc,i,{go(i)})}
+            else entries.chunked(2).forEach{row->
+                Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                    row.forEach{(title,desc,i)->FeatureCard(title,desc,i,{go(i)},Modifier.weight(1f))}
+                }
             }
         }
     }
-    Text("Keşfet",style=MaterialTheme.typography.titleLarge)
-    listOf(Triple("Eğitimim","Dersler, macera ve bulmacalar",1),Triple("Maç yap","Arkadaşlarınla veya bilgisayarla",2),Triple("Turnuvalar","Okul müsabakaları",3),Triple("Gelişimim","Çalışmaların ve ödevlerin",4)).forEach { (title,desc,i) ->
-        OutlinedCard(onClick={go(i)},modifier=Modifier.fillMaxWidth(),colors=CardDefaults.outlinedCardColors(containerColor=MaterialTheme.colorScheme.surface)) {
-            Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=RoundedCornerShape(12.dp),modifier=Modifier.size(46.dp)){
-                    Box(contentAlignment=Alignment.Center){KasifIcon(i,Green)}
-                }
-                Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(desc,color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)}
-                Text("›",fontSize=28.sp,color=Green)
-            }
+    m.onlineLobby?.optJSONObject("me")?.let{me->
+        SectionTitle("Oyun profilin")
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            MetricCard("Derece",if(me.has("rating"))me.optInt("rating").toString() else "—",4,Modifier.weight(1f))
+            MetricCard("Dereceli maç",me.optInt("games").toString(),3,Modifier.weight(1f))
         }
     }
 }
@@ -316,20 +341,14 @@ private fun Study(m:KasifModel) {
         return
     }
     Headline("Eğitimim","Temelden ileriye, adım adım öğren.")
-    OutlinedCard(onClick={m.fullAcademy=true},modifier=Modifier.fillMaxWidth()){
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-            Text("Tüm eğitimler",style=MaterialTheme.typography.titleLarge,color=Green)
-            Text("Web ile aynı ders kütüphanesi, seviyeler, sesli dersler, oyunlar ve antrenmanlar")
-            Text("Ders kütüphanesini aç →",style=MaterialTheme.typography.labelLarge,color=Green)
-        }
-    }
+    FeatureRow("Tüm eğitimler","Seviyeler, sesli dersler, açılışlar ve antrenmanlar",1,{m.fullAcademy=true})
     recommendations?.let { r ->
         val total=r.optInt("total")
         val completed=r.optInt("completed")
         Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=MaterialTheme.shapes.large,modifier=Modifier.fillMaxWidth()){
             Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Text("Ders ilerlemen",style=MaterialTheme.typography.titleMedium)
-                Text("$completed / $total ders tamamlandı",style=MaterialTheme.typography.titleLarge)
+                Text("Ders ilerlemen",style=MaterialTheme.typography.titleMedium,color=KasifForest)
+                Row(verticalAlignment=Alignment.Bottom){Text("$completed",style=MaterialTheme.typography.displaySmall,color=KasifForest);Text(" / $total ders",style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(bottom=5.dp))}
                 LinearProgressIndicator(progress={completed.toFloat()/total.coerceAtLeast(1)},modifier=Modifier.fillMaxWidth())
                 Text("${r.optInt("mastered")} ders yardımsız tamamlandı",style=MaterialTheme.typography.bodySmall)
                 val next=r.objects("items").firstOrNull{it.optString("reason") in listOf("Sıradaki ders","Kaldığın ders")}
@@ -443,10 +462,14 @@ private fun Progress(m:KasifModel,onStudy:()->Unit) {
     LaunchedEffect(Unit){refresh()}
     Headline("Gelişimim","Kişisel eğitim kayıtların")
     data?.let {
-        Info("Tamamlanan çalışmalar",it.optInt("attempts").toString())
-        Info("Doğru çalışmalar",it.optInt("correct").toString())
-        Info("Başarı oranı",if(it.isNull("accuracy"))"Henüz çalışma yok" else "%${it.optInt("accuracy")}")
-        Info("Son 7 gün",it.optInt("weekly").toString()+" çalışma")
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            MetricCard("Tamamlanan çalışmalar",it.optInt("attempts").toString(),1,Modifier.weight(1f))
+            MetricCard("Doğru çalışmalar",it.optInt("correct").toString(),4,Modifier.weight(1f))
+        }
+        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            MetricCard("Başarı oranı",if(it.isNull("accuracy"))"—" else "%${it.optInt("accuracy")}",3,Modifier.weight(1f))
+            MetricCard("Son 7 gün",it.optInt("weekly").toString(),0,Modifier.weight(1f))
+        }
     }
     Text("Okul ödevlerim",style=MaterialTheme.typography.titleLarge)
     assignments?.let {
