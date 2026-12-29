@@ -16,6 +16,7 @@ fun JSONObject.strings(key: String): List<String> =
 
 class Api(private val origin: String) {
     @Volatile private var cookie = ""
+    private val callDevice = java.util.UUID.randomUUID().toString()
     suspend fun request(path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
         require(path.startsWith("/api/") && !path.contains(".."))
         val connection = URL(origin + path).openConnection() as HttpsURLConnection
@@ -49,7 +50,7 @@ class Api(private val origin: String) {
         } finally { connection.disconnect() }
     }
     suspend fun study(op: String, vararg args: Pair<String, Any?>) = request("/api/native/study", json("op" to op, *args))
-    suspend fun play(op: String, vararg args: Pair<String, Any?>) = request("/api/play", json("op" to op, *args))
+    suspend fun play(op: String, vararg args: Pair<String, Any?>) = request("/api/play", json("op" to op, *args).apply { if(op in setOf("chatCall","chatAccept","chatRTC","chatSDP","chatEnd")) put("device",callDevice) })
     // Same authenticated session, not a second sign-in or token in a URL/JavaScript.
     fun attachAcademySession(ready:(Boolean)->Unit) {
         val session=cookie

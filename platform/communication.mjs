@@ -14,6 +14,7 @@ const TTL=86400000, callTTL=15*60000
 const badText=/(https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|tr|io|me)\b|[\w.+-]+@[\w.-]+|(?:\d[\s().+-]*){7,}|[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069])/iu
 const voiceTypes=['audio/webm','audio/ogg','audio/mp4']
 const cleanSDP=s=>typeof s==='string'&&s.length>0&&s.length<=26000&&s.startsWith('v=0')&&s.split(/\r?\n/).every(l=>!l.startsWith('a=candidate:')||/\btyp relay\b/.test(l))&&/a=candidate:.*\btyp relay\b/.test(s)
+const callDevice=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)?v:null
 const config=()=>{const urls=(process.env.CHAT_TURN_URLS||'').split(',').map(v=>v.trim()).filter(v=>/^turns?:[^\s]+$/.test(v));const secret=process.env.CHAT_TURN_SECRET||'';return urls.length&&secret.length>=32?{urls,secret}:null}
 const reportReasons=['Uygunsuz mesaj','Rahatsız etme','Kişisel bilgi isteme','Uygunsuz ses veya görüntü','Diğer']
 export async function createCommunication(db,{memberships,compatible,scope,profile,relation,blocked}){
@@ -66,12 +67,13 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   return {basic,preset,reason:'permissions',media,text:preset,voice:friends&&a.voice&&b.voice,audio:media.audio&&relay,video:media.video&&relay}
  }
  async function clear(game){await stmt('DELETE FROM chat_messages WHERE game=?').run(game);await stmt('DELETE FROM chat_calls WHERE game=?').run(game);await stmt('DELETE FROM chat_call_requests WHERE game=?').run(game)}
- async function callState(row,uid,now,r){
+ async function callState(row,uid,now,r,internal=false){
   const c=await stmt('SELECT data,expires FROM chat_calls WHERE game=?').get(row.id)
   if(!c)return null
   const v=parse(c.data)
   if(Number(c.expires)<=now||!r[v.kind]){await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id);return null}
-  return {...v,caller:v.caller===uid?'mine':'theirs',offerer:(v.offerer||v.caller)===uid?'mine':'theirs',expires:Number(c.expires)}
+  const {callerDevice,receiverDevice,...visible}=v
+  return {...visible,...(internal?{callerDevice,receiverDevice}:{}),caller:v.caller===uid?'mine':'theirs',offerer:(v.offerer||v.caller)===uid?'mine':'theirs',expires:Number(c.expires)}
  }
  async function view(row,uid,now){
   if(!isOpen(row))return {allowed:{basic:false,preset:false,...off()},messages:[],call:null,relay:!!config()}
@@ -136,7 +138,16 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    return {ok:true,destination:schools.includes(null)?'platform':'school'}
   }
   ensure(isOpen(row),'Maç sona erdi.')
-  if(a.op==='chatEnd'){const v=await stmt('SELECT data FROM chat_calls WHERE game=?').get(row.id);if(v&&parse(v.data).id===a.call)await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id);return {ok:true}}
+  if(a.op==='chatEnd'){
+   const v=await stmt('SELECT data FROM chat_calls WHERE game=?').get(row.id),c=parse(v?.data)
+   if(v&&c.id===a.call){
+    const owner=c.caller===uid?c.callerDevice:c.receiverDevice
+    // A background tab/device must never end another device's call. Explicit hang-up remains possible.
+    if(a.automatic===true&&owner&&owner!==callDevice(a.device))return {ok:true}
+    await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id)
+   }
+   return {ok:true}
+  }
   ensure(r.basic,'İletişim izni kapalı.')
   if(a.op==='chatSend'){
    const k=a.kind;let payload
@@ -160,7 +171,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    const m=await stmt("SELECT payload FROM chat_messages WHERE game=? AND id=? AND kind='voice' AND stamp>?").get(row.id,a.id,now-TTL);ensure(m,'Sesli mesaj bulunamadı.')
    return parse(m.payload)
   }
-  const current=await callState(row,uid,now,r)
+  const current=await callState(row,uid,now,r,true)
   if(a.op==='chatCall'){
    ensure(['audio','video'].includes(a.kind)&&r[a.kind]&&!current,'Görüşme izni veya medya sunucusu yok; başka görüşme açık olabilir.')
    // Limit repeated unsolicited ringing in rated or non-friend matches.
@@ -169,7 +180,8 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
     ensure(!last||now-Number(last.stamp)>=30000,'Yeni görüşme isteği için 30 saniye bekle.')
     await stmt('INSERT INTO chat_call_requests VALUES(?,?,?) ON CONFLICT(game,caller) DO UPDATE SET stamp=excluded.stamp').run(row.id,uid,now)
    }
-   await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:randomUUID(),kind:a.kind,caller:uid,callerClient:['android','web'].includes(a.client)?a.client:'legacy',status:'ringing'}),now+45000);return {ok:true}
+   const callId=randomUUID()
+   await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:callId,kind:a.kind,caller:uid,callerDevice:callDevice(a.device),callerClient:['android','web'].includes(a.client)?a.client:'legacy',status:'ringing'}),now+45000);return {ok:true,callId}
   }
   ensure(current&&a.call===current.id,'Görüşme bulunamadı.')
   const c={...current,caller:current.caller==='mine'?uid:other,offerer:current.offerer==='mine'?uid:other};delete c.expires
@@ -177,9 +189,12 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    ensure(current.caller==='theirs'&&current.status==='ringing','Bu görüşme isteğini kabul edemezsin.')
    // Only two opted-in clients may reverse negotiation. Ringing and consent remain unchanged.
    c.offerer=c.callerClient==='android'&&a.client==='web'?uid:c.caller
-   c.status='accepted';await stmt('UPDATE chat_calls SET data=?,expires=? WHERE game=?').run(JSON.stringify(c),now+callTTL,row.id);return {ok:true}
+   c.receiverDevice=callDevice(a.device)
+   c.status='accepted';await stmt('UPDATE chat_calls SET data=?,expires=? WHERE game=?').run(JSON.stringify(c),now+callTTL,row.id);return {ok:true,callId:c.id}
   }
   ensure(current.status==='accepted','Önce görüşmeyi kabul et.')
+  const owner=current.caller==='mine'?c.callerDevice:c.receiverDevice
+  ensure(!owner||owner===callDevice(a.device),'Görüşme başka bir cihazda açık.')
   if(a.op==='chatRTC'){
    const conf=config();ensure(conf,'Medya sunucusu yapılandırılmamış.')
    const username=Math.floor((current.expires+5*60000)/1000)+':'+current.id+':'+(current.caller==='mine'?'a':'b')

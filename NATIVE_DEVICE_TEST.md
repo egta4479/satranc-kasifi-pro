@@ -67,3 +67,8 @@ Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddia
 - Güncel Android APK ile Chrome tarafını arayın; Chrome kabul edip kamera/mikrofonla bağlansın. Sunucu teklif rolünü Chrome tarafına vermeli, Android yanıtlamalı ve iki yönlü medya en az 60 saniye sürmelidir. Sesli ve görüntülü ayrı ayrı deneyin.
 - Chrome → Android, Android → Android, Chrome → Chrome ve eski istemci regresyonlarını deneyin. Kamera/mikrofon kullanıcı onayı ve okul/veli engeli değişmemelidir.
 - Fiziksel cihazda gözlenen hata ve ICE kodunu not edin; öğrenci verisi, TURN parolası veya SDP paylaşmayın.
+
+## Native 0.3.9 / sunucu 2.4.4 — kararlılık ve birden çok cihaz
+- İki ayrı hesapla Chrome→Android ve Android→Chrome 10 kez ses ve görüntü deneyin; en az 60 saniye karşılıklı aktarım. Başarısız deneme ve KasifRTC kodlarını not edin.
+- Aynı hesap Chrome ve Android açıkken diğer cihazın maç ekranına girip çıkın veya arka plana alın; görüşme sahibi cihaz etkilenmemeli. Diğer cihazın medya katılımı reddedilmeli; açıkça görüşmeyi bitirme çalışmalı.
+- Geçici ICE toplama hatası sonrası bir yeniden deneme; iki başarısız deneme sonrası anlaşılır hata, kamera/mikrofon serbest. Okul/veli engeli, geçersiz sertifika ve aktarma zorunluluğu değişmemeli.

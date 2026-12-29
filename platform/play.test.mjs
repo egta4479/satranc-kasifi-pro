@@ -509,3 +509,44 @@ test('Hybrid calls negotiate in the known working direction and retain legacy co
  await good(a,'chatEnd',{call:call.id})
  assert.equal((await view(b)).call,null)
 })
+
+test('Call device ownership isolates media signaling and automatic teardown',{timeout:15000},async t=>{
+ const names=['CHAT_TURN_URLS','CHAT_TURN_SECRET'],old=names.map(k=>process.env[k])
+ t.after(()=>names.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]))
+ process.env.CHAT_TURN_URLS='turns:relay.example.invalid:5349?transport=tcp'
+ process.env.CHAT_TURN_SECRET='synthetic-test-secret-only-used-for-signaling'
+ const {account,ok,play}=await setup(t)
+ const a=await account('device-a'),b=await account('device-b')
+ for(const u of [a,b])await ok(u,'settings',{enabled:true,cross:true,adultConfirmed:true})
+ const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me
+ await ok(a,'friendRequest',{code:pb.code});await ok(b,'friendAccept',{person:pa.id})
+ await ok(a,'challenge',{person:pb.id,control:'free'})
+ const game=(await ok(b,'accept',{id:(await ok(b,'lobby')).invites[0].id})).game
+ const good=(u,op,extra={})=>ok(u,op,{game,...extra})
+ const send=(u,op,extra={})=>play(u,op,{game,...extra})
+ const view=async u=>(await good(u,'game')).game.communication
+ const deviceA='00000000-0000-4000-8000-000000000001',deviceB='00000000-0000-4000-8000-000000000002',passive='00000000-0000-4000-8000-000000000003'
+ const result=await good(a,'chatCall',{kind:'video',client:'android',device:deviceA})
+ const call=result.callId
+ assert.equal((await view(b)).call.id,call)
+ assert.equal((await good(b,'chatAccept',{call,client:'web',device:deviceB})).callId,call)
+ const publicView=JSON.stringify(await view(a))
+ assert.ok(!publicView.includes(deviceA)&&!publicView.includes(deviceB))
+ assert.equal((await send(a,'chatRTC',{call,device:passive})).status,400)
+ assert.equal((await send(b,'chatRTC',{call})).status,400)
+ assert.equal((await good(a,'chatRTC',{call,device:deviceA})).iceTransportPolicy,'relay')
+ assert.equal((await good(b,'chatRTC',{call,device:deviceB})).iceTransportPolicy,'relay')
+ const sdp='v=0\r\na=candidate:1 1 udp 100 203.0.113.1 1234 typ relay\r\n'
+ assert.equal((await send(b,'chatSDP',{call,device:passive,type:'offer',sdp})).status,400)
+ await good(a,'chatEnd',{call,device:passive,automatic:true})
+ await good(b,'chatEnd',{call,automatic:true})
+ assert.equal((await view(a)).call.id,call)
+ await good(b,'chatSDP',{call,device:deviceB,type:'offer',sdp})
+ await good(a,'chatSDP',{call,device:deviceA,type:'answer',sdp})
+ await good(a,'chatEnd',{call,device:deviceA,automatic:true})
+ assert.equal((await view(b)).call,null)
+ const second=(await good(a,'chatCall',{kind:'audio',device:deviceA})).callId
+ // Explicit user hang-up is still allowed from another signed-in device.
+ await good(a,'chatEnd',{call:second,device:passive})
+ assert.equal((await view(b)).call,null)
+})

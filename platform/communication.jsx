@@ -17,6 +17,7 @@ async function req(a){
  const r=await fetch('/api/play',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(a),keepalive:a.op==='chatEnd'})
  const v=await r.json();if(!r.ok)throw Error(v.error||'İletişim işlemi tamamlanamadı.');return v
 }
+const mediaDevice=globalThis.crypto?.randomUUID?.()
 const stopStream=s=>s?.getTracks().forEach(t=>t.stop())
 const gather=pc=>new Promise((resolve,reject)=>{
  let timer
@@ -63,14 +64,14 @@ function Call({call,send,gameNow,onFailure}){
  const fail=message=>{if(alive.current){E(message);onFailure(message)}}
  const fresh=useRef(Date.now()),now=useRef(gameNow);if(now.current!==gameNow){now.current=gameNow;fresh.current=Date.now()}
  function close(){const x=ref.current;x.cancel=true;x.pc?.close();stopStream(x.stream);if(local.current)local.current.srcObject=null;if(remote.current)remote.current.srcObject=null;ref.current={};if(alive.current)S('idle')}
- useEffect(()=>{alive.current=true;const t=setInterval(()=>{if(Date.now()-fresh.current>10000&&(ref.current.pc||ref.current.stream)){close();fail('İzin denetimi bağlantısı kesildi. Görüşme durduruldu.');send('chatEnd',{call:call.id}).catch(()=>{})}},1000);return()=>{alive.current=false;clearInterval(t);const wasOpen=!!ref.current.pc||!!ref.current.stream;close();if(wasOpen)send('chatEnd',{call:call.id}).catch(()=>{})}},[])
+ useEffect(()=>{alive.current=true;const t=setInterval(()=>{if(Date.now()-fresh.current>10000&&(ref.current.pc||ref.current.stream)){close();fail('İzin denetimi bağlantısı kesildi. Görüşme durduruldu.');send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}},1000);return()=>{alive.current=false;clearInterval(t);const wasOpen=!!ref.current.pc||!!ref.current.stream;close();if(wasOpen)send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}},[])
  const end=async()=>{close();try{await send('chatEnd',{call:call.id})}catch(e){E(e.message)}}
  async function join(){
   S('connecting');E('');const x={};ref.current=x
   try{
    if((offerer==='mine'&&call.offer)||(offerer==='theirs'&&call.answer))throw Error('Eski görüşme yeniden bağlanamaz; yeni görüşme isteği gönder.')
    if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('Görüşme için HTTPS ve uyumlu tarayıcı gerekir.')
-   const cfg=await send('chatRTC',{call:call.id})
+   const cfg=await send('chatRTC',{call:call.id});x.ownsMedia=true
    if(x.cancel||!alive.current)return
    const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:call.kind==='video'?{width:{ideal:480},height:{ideal:360},frameRate:{ideal:15,max:20}}:false})
    if(x.cancel||!alive.current){stopStream(stream);return}
@@ -78,13 +79,13 @@ function Call({call,send,gameNow,onFailure}){
    const pc=new RTCPeerConnection(cfg);x.pc=pc
    for(const t of stream.getTracks())pc.addTrack(t,stream)
    pc.ontrack=e=>{if(!x.cancel&&remote.current){remote.current.srcObject=e.streams[0];remote.current.play().catch(()=>{})}}
-   pc.onconnectionstatechange=()=>{if(x.cancel)return;if(pc.connectionState==='connected')S('connected');if(['failed','closed'].includes(pc.connectionState)){close();fail('Görüşme bağlantısı kapandı.');send('chatEnd',{call:call.id}).catch(()=>{})}}
+   pc.onconnectionstatechange=()=>{if(x.cancel)return;if(pc.connectionState==='connected')S('connected');if(['failed','closed'].includes(pc.connectionState)){close();fail('Görüşme bağlantısı kapandı.');send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}}
    if(offerer==='mine'){
     await pc.setLocalDescription(await pc.createOffer());await gather(pc);if(x.cancel)return
     await send('chatSDP',{call:call.id,type:'offer',sdp:pc.localDescription.sdp})
    }
    if(!x.cancel)S(pc.connectionState==='connected'?'connected':'waiting')
-  }catch(e){if(!x.cancel&&alive.current){close();fail(e.message);send('chatEnd',{call:call.id}).catch(()=>{})}}
+  }catch(e){if(!x.cancel&&alive.current){const own=x.ownsMedia;close();fail(e.message);if(own)send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}}
  }
  useEffect(()=>{
   const x=ref.current,pc=x.pc;if(!pc||x.cancel||status==='idle'||status==='connecting')return
@@ -92,7 +93,7 @@ function Call({call,send,gameNow,onFailure}){
    try{
     if(offerer==='theirs'&&call.offer&&!x.answered){x.answered=true;await pc.setRemoteDescription({type:'offer',sdp:call.offer});await pc.setLocalDescription(await pc.createAnswer());await gather(pc);if(x.cancel)return;await send('chatSDP',{call:call.id,type:'answer',sdp:pc.localDescription.sdp})}
     if(offerer==='mine'&&call.answer&&!x.answered){x.answered=true;await pc.setRemoteDescription({type:'answer',sdp:call.answer})}
-   }catch(e){if(!x.cancel){close();fail(e.message);send('chatEnd',{call:call.id}).catch(()=>{})}}
+   }catch(e){if(!x.cancel){close();fail(e.message);send('chatEnd',{call:call.id,automatic:true}).catch(()=>{})}}
   }
   signal()
  },[status,call.offer,call.answer,offerer])
@@ -146,7 +147,7 @@ export function MatchLiveCall({game}){
  const send=async(op,data={})=>{
   if(op==='chatCall')void ringer.current?.unlock()
   if(op==='chatAccept'||op==='chatEnd')ringer.current?.stop()
-  return req({op,game:game.id,...data,...(['chatCall','chatAccept'].includes(op)?{client:'web'}:{})})
+  return req({op,game:game.id,...data,device:mediaDevice,...(['chatCall','chatAccept'].includes(op)?{client:'web'}:{})})
  }
  if(game.result)return null
  return <section className="match-live-panel" aria-label="Canlı görüşme">

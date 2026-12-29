@@ -151,3 +151,7 @@ ile kontrol edilmelidir; kamera/mikrofon aktarım ve fiziksel cihaz testi yapıl
 - `node --test platform/play.test.mjs`: 9/9 başarılı. Android kaynaklı sesli/görüntülü karma çağrı, web kaynaklı çağrı, iki Android ve eski istemci sinyalleşmesi; izinsiz SDP rolü reddi ve önceki izin/engelleme senaryoları.
 - `npm run okul:build`: başarılı (588 dosya doğrulandı).
 - Fiziksel ses/görüntü aktarımı bu ortamda doğrulanmadı. Android ve Chrome birlikte güncellenip NATIVE_DEVICE_TEST.md senaryoları gerçek cihazlarda uygulanmalıdır.
+
+### Sunucu 2.4.4 / native 0.3.9 — görüşme kararlılığı
+- `node --test platform/play.test.mjs`: 10/10 başarılı; yeni cihaz sahipliği, başka cihazın SDP ve TURN erişim reddi, otomatik kapatmanın yalıtımı, açıkça bitirme ve önceki görüşme/izin regresyonları.
+- `npm run okul:build`: başarılı (588 dosya). Android yeniden deneme politikası için JVM testi eklendi; Android CI ve gerçek cihaz aktarımı ayrıca doğrulanmalıdır.
