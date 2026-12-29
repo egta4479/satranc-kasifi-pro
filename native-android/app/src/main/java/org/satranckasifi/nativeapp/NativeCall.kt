@@ -25,7 +25,11 @@ import kotlin.coroutines.resumeWithException
 
 private fun incomingCallStillValid(call:JSONObject?,id:String)=call!=null&&call.optString("id")==id&&call.optString("caller")=="theirs"&&call.optString("status")=="ringing"
 
-private class NativeRtc(context:Context,private val video:Boolean,credentials:JSONObject) {
+private fun turnUrls(credentials:JSONObject)=credentials.objects("iceServers").flatMap{s->
+    s.strings("urls").ifEmpty{listOf(s.optString("urls"))}.filter{it.startsWith("turn:")||it.startsWith("turns:")}
+}
+
+private class NativeRtc(context:Context,private val video:Boolean,credentials:JSONObject,verifiedCertificates:List<ByteArray>) {
     private val app=context.applicationContext
     private val egl=EglBase.create()
     private val factory:PeerConnectionFactory
@@ -40,6 +44,7 @@ private class NativeRtc(context:Context,private val video:Boolean,credentials:JS
     private var closed=false
     private val peer:PeerConnection
     @Volatile var state="Bağlantı hazırlanıyor"
+    @Volatile private var iceErrorCode=0
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(app).createInitializationOptions())
         factory=PeerConnectionFactory.builder()
@@ -56,19 +61,27 @@ private class NativeRtc(context:Context,private val video:Boolean,credentials:JS
             iceTransportsType=PeerConnection.IceTransportsType.RELAY
             sdpSemantics=PeerConnection.SdpSemantics.UNIFIED_PLAN
         }
-        peer=requireNotNull(factory.createPeerConnection(config,object:PeerConnection.Observer{
+        val observer=object:PeerConnection.Observer{
             override fun onSignalingChange(s:PeerConnection.SignalingState){}
             override fun onIceConnectionChange(s:PeerConnection.IceConnectionState){state=when(s){PeerConnection.IceConnectionState.CONNECTED,PeerConnection.IceConnectionState.COMPLETED->"Görüşme açık";PeerConnection.IceConnectionState.FAILED->"Medya bağlantısı başarısız";else->s.name}}
             override fun onIceConnectionReceivingChange(b:Boolean){}
             override fun onIceGatheringChange(s:PeerConnection.IceGatheringState){}
             override fun onIceCandidate(c:IceCandidate){}
             override fun onIceCandidatesRemoved(c:Array<out IceCandidate>){}
+            override fun onIceCandidateError(event:IceCandidateErrorEvent){iceErrorCode=event.errorCode;android.util.Log.w("KasifRTC","ICE aday hatası: "+event.errorCode)}
             override fun onAddStream(s:MediaStream){}
             override fun onRemoveStream(s:MediaStream){}
             override fun onDataChannel(d:DataChannel){}
             override fun onRenegotiationNeeded(){}
             override fun onAddTrack(r:RtpReceiver,streams:Array<out MediaStream>){(r.track() as? VideoTrack)?.addSink(remote)}
-        }))
+        }
+        val deps=PeerConnectionDependencies.builder(observer)
+        if(verifiedCertificates.isNotEmpty())deps.setSSLCertificateVerifier{certificate->
+            val ok=matchesTurnCertificate(verifiedCertificates,certificate)
+            if(!ok)android.util.Log.w("KasifRTC","TURN sertifikası doğrulanan sertifikayla eşleşmedi.")
+            ok
+        }
+        peer=requireNotNull(factory.createPeerConnection(config,deps.createPeerConnectionDependencies()))
         audioSource=factory.createAudioSource(MediaConstraints())
         audioTrack=factory.createAudioTrack("audio",audioSource)
         peer.addTrack(audioTrack,listOf("kasif"))
@@ -106,10 +119,10 @@ private class NativeRtc(context:Context,private val video:Boolean,credentials:JS
     }
     suspend fun localSdp(offer:Boolean):String{
         set(create(offer),true)
-        withTimeout(20000){while(peer.iceGatheringState()!=PeerConnection.IceGatheringState.COMPLETE)delay(150)}
+        withTimeout(30000){while(peer.iceGatheringState()!=PeerConnection.IceGatheringState.COMPLETE)delay(150)}
         val s=requireNotNull(peer.localDescription).description
         val lines=s.split(Regex("\\r?\\n"));val candidates=lines.filter{it.startsWith("a=candidate:")}
-        require(candidates.isNotEmpty()&&candidates.all{it.contains(" typ relay ")||it.endsWith(" typ relay")}){"Yalnız TURN aktarmasıyla görüşme yapılabilir."}
+        require(candidates.isNotEmpty()&&candidates.all{it.contains(" typ relay ")||it.endsWith(" typ relay")}){if(candidates.isEmpty())"TURN medya adresi alınamadı"+(if(iceErrorCode!=0)" (ICE $iceErrorCode)." else ".") else "Yalnız TURN aktarmasıyla görüşme yapılabilir."}
         return s
     }
     suspend fun remoteSdp(s:String,offer:Boolean){set(SessionDescription(if(offer)SessionDescription.Type.OFFER else SessionDescription.Type.ANSWER,s),false)}
@@ -185,7 +198,13 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
         if(rtc!=null)return@LaunchedEffect
         try {
             val credentials=m.api.play("chatRTC","game" to id,"call" to callId)
-            val engine=NativeRtc(context,kind=="video",credentials);rtc=engine
+            status="Medya sunucusu doğrulanıyor"
+            val verified=try{verifiedTurnCertificates(turnUrls(credentials))}catch(e:CancellationException){throw e}catch(e:Exception){
+                android.util.Log.w("KasifRTC","TURN TLS doğrulama başarısız: "+e.javaClass.simpleName)
+                throw IllegalStateException("TURN güvenli bağlantısı doğrulanamadı. Sunucu sertifikasını ve ağı kontrol et.")
+            }
+            status="Medya bağlantısı hazırlanıyor"
+            val engine=NativeRtc(context,kind=="video",credentials,verified);rtc=engine
             val caller=latest?.optString("caller")=="mine"
             if(caller){
                 val offer=engine.localSdp(true)
@@ -198,8 +217,13 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
                 val answer=engine.localSdp(false)
                 m.api.play("chatSDP","game" to id,"call" to callId,"type" to "answer","sdp" to answer)
             }
-            while(true){status=engine.state;delay(500)}
-        }catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Görüşme kurulamadı.";end()}
+            while(true){
+                status=engine.state
+                if(status=="Medya bağlantısı başarısız")throw IllegalStateException("Medya bağlantısı kurulamadı. Ağını kontrol edip yeniden ara.")
+                delay(500)
+            }
+        }catch(e:TimeoutCancellationException){status="Medya bağlantısı zaman aşımına uğradı. Yeniden ara.";end()}
+        catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Görüşme kurulamadı.";end()}
     }
     val incoming=call!=null&&!accepted&&call.optString("caller")=="theirs"
     LaunchedEffect(callId,incoming,m.requestedCallId,m.busy){

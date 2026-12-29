@@ -18,8 +18,8 @@ android {
         applicationId = "org.satranckasifi.nativeapp"
         minSdk = 24
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.3.6"
+        versionCode = 10
+        versionName = "0.3.7"
         buildConfigField("String", "SERVER_ORIGIN", "\"https://${url.rawAuthority}\"")
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -32,7 +32,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
-    implementation("io.github.webrtc-sdk:android:137.7151.05")
+    implementation("io.github.webrtc-sdk:android:150.7871.10")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     testImplementation("junit:junit:4.13.2")

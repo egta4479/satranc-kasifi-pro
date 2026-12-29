@@ -56,3 +56,9 @@ Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddia
 - Küçük telefon, tablet ve %130/%200 yazı ölçeği: kartlar ve menüde etiketler okunmalı; dokunma hedefleri erişilebilir olmalı.
 - Canlı maçta portre/yatay döndürme, oyun saatleri, son hamle ve kontrast; görüşme sırasında yan panel kaydırma konumu sabit kalmalı.
 - APK yükseltmesinden sonra aynı hesapla ders ilerlemesi ve maç geçmişi korunmalı.
+
+## Native 0.3.7 TURN/TLS kabul senaryoları (fiziksel cihazda yapılmalı)
+- Geçerli genel DNS adı/TLS zinciri ile Chrome → Android, Android → Chrome ve Android → Android arama. İki yönlü ses, görüntü, mikrofon/kamera kapatma ve aramayı bitirme doğrulanmalı.
+- Ayrı Wi-Fi ve mobil internet bağlantılarında aynı testler. Hatalı sertifika, isim uyuşmazlığı ve değişmiş sertifika ile görüşme başarısız olmalı; sertifika doğrulaması atlanmamalı.
+- TLS hatası, ICE hata kodu ve cevap/gathering zaman aşımı sonrasında anlaşılır durum görülmeli; yeniden arama mümkün olmalı. TURN kimlik bilgileri, SDP veya öğrenci verileri günlüklenmemeli.
+- Yerel düz TURN test modunun ve öğretmen/veli izinlerinin davranışı değişmemeli.

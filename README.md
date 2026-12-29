@@ -505,3 +505,9 @@ Bu sürüm hem yeni APK hem de güncel sunucu imajı gerektirir.
 - Canlı maçta kontrastlı başlık, ayrı saat kapsülleri ve iletişim kartları; yatayda bağımsız kayan yan panel ve tam yükseklikli tahta korunur.
 - Hesap, kayıt, ders ilerlemesi, oyun kuralları, API ve medya izinleri değişmez. Tam eğitim kütüphanesindeki WebView içeriği mevcut web tasarımını kullanmaya devam eder.
 - Bu sürüm için 0.3.5 ile uyumlu sunucu üzerinde yalnız yeni APK yeterlidir.
+
+#### Native 0.3.7 — Android güvenli TURN bağlantısı
+- Android WebRTC SDK M150.7871.10'a güncellendi.
+- TURN/TLS için Android'in varsayılan güven deposu ve sunucu adı doğrulaması ile her görüşmede ön bağlantı yapılır. Native WebRTC özel doğrulayıcısı yalnız bu güvenli bağlantıda doğrulanan sunucu sertifikasının birebir eşini kabul eder. TLS doğrulaması kapatılmaz; açık TURN kullanan yerel geliştirme modu korunur.
+- ICE hata kodları ve zaman aşımı daha anlaşılır bildirilir. Görüşme başarısız olduğunda medya kaynakları kapatılır.
+- Uyumlu mevcut sunucuyla yeni APK yeterlidir; Chrome–Android ve iki Android cihaz arasında gerçek medya testi gereklidir.
