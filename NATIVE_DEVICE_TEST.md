@@ -82,3 +82,7 @@ Cihaz kabulü, mağaza yayımlama onayı veya gerçek medya testi başarı iddia
 - İki güncel cihazla hibrit görüşme başlat; doğrudan bağlantıya uygun ağda P2P etiketi, seyrek/engellenmiş UDP ağında TURN etiketi; ilk deneme başarısız olursa tek bir TURN yeniden denemesi, aynı çağrı ve aynı kullanıcı onayı.
 - Chrome→Android ve Android→Chrome ses/video; aynı ve farklı ağlar, Wi-Fi/mobil ağ geçişi. Bekleme ekranı ve en fazla bir yeniden deneme, başarısızlık durumunda kaynakların kapanması. Mikrofon/kamera kapalı tercihleri, açık kapatma, aynı hesabın diğer cihazı, okul/veli/öğrenci engeli ve eski APK uyumu kontrol edilir.
 - Android CI derlemesi ve fiziksel cihaz medya aktarımı ayrı ayrı doğrulanmalı; tanılama çıktısında SDP, IP ve TURN kimlik bilgisi paylaşılmamalı.
+
+## Native 0.3.12 / sunucu 2.4.9 — Trickle ICE
+- Aynı Wi-Fi ve ayrı ağlarda karşılıklı güncel Chrome/Android ile kabulden medya bağlantısına geçen süreyi en az 5 defa ölç; 0.3.11 tam SDP süresiyle karşılaştır. Aday toplama bitmeden P2P kurulabildiğini ve doğru rota etiketini kontrol et.
+- İlk hibrit aday aktarımı başarısız olursa aynı kabul edilmiş çağrının bir kez yalnız TURN tam SDP moduna geçtiğini doğrula. Eski APK ile tam SDP, güvenlik reddinde yalnız TURN, iptal/engelleme, başka cihazın aday erişim reddi ve kamera/mikrofon denetimini test et.

@@ -699,3 +699,70 @@ test('Both updated call devices can safely restart hybrid once in relay mode wit
  await good(a,'chatEnd',{call,attempt:1,automatic:true})
  assert.equal((await view(a)).call,null)
 })
+
+test('Trickle ICE exchanges candidates incrementally for current call devices; legacy and relay fallback stay full SDP',{timeout:15000},async t=>{
+ const keys=['CHAT_TURN_URLS','CHAT_TURN_SECRET','CHAT_STUN_URLS'],old=keys.map(k=>process.env[k])
+ t.after(()=>keys.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]))
+ process.env.CHAT_TURN_URLS='turns:relay.example.invalid:5349?transport=tcp'
+ process.env.CHAT_TURN_SECRET='synthetic-test-secret-only-used-for-signaling'
+ process.env.CHAT_STUN_URLS='stun:stun.example.invalid:3478'
+ const {account,ok,play}=await setup(t),a=await account('trickle-a'),b=await account('trickle-b')
+ const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me
+ await ok(a,'friendRequest',{code:pb.code});await ok(b,'friendAccept',{person:pa.id})
+ await ok(a,'challenge',{person:pb.id,control:'free'})
+ const game=(await ok(b,'accept',{id:(await ok(b,'lobby')).invites[0].id})).game
+ const da='11111111-1111-4111-8111-111111111111',db='22222222-2222-4222-8222-222222222222',passive='33333333-3333-4333-8333-333333333333'
+ const send=(u,op,extra={})=>play(u,op,{game,device:u===a?da:db,...extra}),good=(u,op,extra={})=>ok(u,op,{game,device:u===a?da:db,...extra})
+ const view=async u=>(await good(u,'game')).game.communication.call
+ const sdp='v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=ice-ufrag:demo\r\na=ice-pwd:synthetic-example\r\n'
+ const host={candidate:'candidate:1 1 udp 100 203.0.113.1 1234 typ host',sdpMid:'0',sdpMLineIndex:0}
+ const srflx={...host,candidate:'candidate:2 1 udp 100 203.0.113.2 4567 typ srflx raddr 192.0.2.2 rport 1234'}
+ const relay={...host,candidate:host.candidate.replace('typ host','typ relay')}
+ const start=async trickle=>{
+  const call=(await good(a,'chatCall',{kind:'video',client:'android',hybrid:true,retry:true,trickle:true})).callId
+  await good(b,'chatAccept',{call,client:'web',hybrid:true,retry:true,trickle})
+  return call
+ }
+ let call=await start(false)
+ assert.equal((await view(a)).trickleCapable,false)
+ assert.equal((await send(b,'chatSDP',{call,type:'offer',sdp})).status,400)
+ assert.equal((await send(b,'chatICE',{call,candidates:[]})).status,400)
+ await good(a,'chatEnd',{call})
+ call=await start(true)
+ assert.equal((await view(a)).trickleCapable,true)
+ assert.equal((await view(b)).offerer,'mine')
+ assert.equal((await send(b,'chatICE',{call,candidates:[host]})).status,400)
+ await good(b,'chatSDP',{call,type:'offer',sdp})
+ assert.equal((await send(b,'chatSDP',{call,type:'offer',sdp:sdp+'a='+host.candidate+'\r\n'})).status,400)
+ let res=await good(a,'chatICE',{call,candidates:[],after:0,wantSDP:true})
+ assert.equal(res.remoteSDP,sdp);assert.deepEqual(res.candidates,[])
+ await good(b,'chatICE',{call,candidates:[host]})
+ res=await good(a,'chatICE',{call,after:0})
+ assert.deepEqual(res.candidates,[host]);assert.equal(res.after,1)
+ assert.equal(res.remoteComplete,false)
+ assert.equal((await view(a)).iceOffer,undefined)
+ assert.equal((await send(a,'chatICE',{call,device:passive})).status,400)
+ assert.equal((await send(a,'chatICE',{call,after:64})).status,400)
+ await good(a,'chatSDP',{call,type:'answer',sdp})
+ await good(a,'chatICE',{call,candidates:[srflx],complete:true})
+ await good(b,'chatICE',{call,candidates:[host,relay],complete:true}) // deduplicated
+ res=await good(a,'chatICE',{call,after:1})
+ assert.deepEqual(res.candidates,[relay]);assert.equal(res.after,2);assert.equal(res.remoteComplete,true)
+ res=await good(b,'chatICE',{call,after:0,wantSDP:true})
+ assert.equal(res.remoteSDP,sdp);assert.deepEqual(res.candidates,[srflx]);assert.equal(res.remoteComplete,true)
+ assert.equal((await send(b,'chatICE',{call,candidates:[{...host,candidate:host.candidate+'\r\ninvalid'}]})).status,400)
+ assert.equal((await send(b,'chatICE',{call,candidates:[srflx]})).status,400)
+ await good(a,'chatRetry',{call,attempt:0,reason:'connect'})
+ assert.equal((await view(a)).trickleCapable,false);assert.equal((await view(a)).offer,undefined)
+ assert.equal((await send(b,'chatICE',{call,attempt:0})).status,400)
+ assert.equal((await send(b,'chatICE',{call,attempt:1})).status,400)
+ assert.equal((await send(b,'chatSDP',{call,attempt:1,type:'offer',sdp})).status,400)
+ await good(b,'chatSDP',{call,attempt:1,type:'offer',sdp:sdp+'a='+relay.candidate+'\r\n'})
+ await good(a,'chatEnd',{call})
+ call=await start(true)
+ await good(b,'chatSDP',{call,type:'offer',sdp})
+ await good(b,'chatICE',{call,candidates:[host]})
+ await ok(a,'chatPrefs',{channels:{text:true,voice:true,audio:true,video:true},directMedia:false})
+ assert.equal(await view(a),null)
+ assert.equal((await send(b,'chatICE',{call})).status,400)
+})

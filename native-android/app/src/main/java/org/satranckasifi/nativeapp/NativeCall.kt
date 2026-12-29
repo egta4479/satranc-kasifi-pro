@@ -19,6 +19,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.*
 import org.json.JSONObject
+import org.json.JSONArray
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
 import org.webrtc.*
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -32,7 +35,7 @@ private fun turnUrls(credentials:JSONObject)=credentials.objects("iceServers").f
 internal fun retryMediaGather(code:Int):Boolean = code==0||code==701||code==408
 internal fun mayRetryCall(attempt:Int,capable:Boolean,hybrid:Boolean):Boolean = attempt==0&&capable&&hybrid
 private class GatherFailure(message:String,val code:Int):IllegalStateException(message)
-private class NativeRtc(context:Context,private val video:Boolean,credentials:JSONObject,verifiedCertificates:List<ByteArray>,micOn:Boolean,cameraOn:Boolean) {
+private class NativeRtc(context:Context,private val video:Boolean,credentials:JSONObject,verifiedCertificates:List<ByteArray>,micOn:Boolean,cameraOn:Boolean,private val trickle:Boolean=false) {
     private val hybrid=credentials.optString("iceTransportPolicy")=="all"
     private val app=context.applicationContext
     private val egl=EglBase.create()
@@ -51,6 +54,20 @@ private class NativeRtc(context:Context,private val video:Boolean,credentials:JS
     @Volatile var route="unknown"
     @Volatile private var iceErrorCode=0
     @Volatile private var observedRelay=false
+    @Volatile private var gatheringDone=false
+    private val iceQueue=ConcurrentLinkedQueue<IceCandidate>()
+    private val iceCount=AtomicInteger(0)
+    fun drainIce():List<JSONObject>{
+        val out=mutableListOf<JSONObject>()
+        repeat(16){val c=iceQueue.poll()?:return out;out.add(json("candidate" to c.sdp,"sdpMid" to c.sdpMid,"sdpMLineIndex" to c.sdpMLineIndex))}
+        return out
+    }
+    fun iceQueueCompleted():Boolean = gatheringDone&&iceQueue.isEmpty()
+    fun addRemoteIce(v:JSONObject){
+        val mid=if(v.isNull("sdpMid"))null else v.optString("sdpMid")
+        runCatching{peer.addIceCandidate(IceCandidate(mid,v.getInt("sdpMLineIndex"),v.getString("candidate")))}
+            .onFailure{android.util.Log.w("KasifRTC","Bir ICE adayı kullanılamadı.")}
+    }
     init {
         PeerConnectionFactory.initialize(PeerConnectionFactory.InitializationOptions.builder(app).createInitializationOptions())
         factory=PeerConnectionFactory.builder()
@@ -73,8 +90,8 @@ private class NativeRtc(context:Context,private val video:Boolean,credentials:JS
             override fun onSignalingChange(s:PeerConnection.SignalingState){}
             override fun onIceConnectionChange(s:PeerConnection.IceConnectionState){state=when(s){PeerConnection.IceConnectionState.CONNECTED,PeerConnection.IceConnectionState.COMPLETED->"Görüşme açık";PeerConnection.IceConnectionState.FAILED->"Medya bağlantısı başarısız";else->s.name}}
             override fun onIceConnectionReceivingChange(b:Boolean){}
-            override fun onIceGatheringChange(s:PeerConnection.IceGatheringState){}
-            override fun onIceCandidate(c:IceCandidate){if(c.sdp.contains(" typ relay "))observedRelay=true}
+            override fun onIceGatheringChange(s:PeerConnection.IceGatheringState){gatheringDone=s==PeerConnection.IceGatheringState.COMPLETE}
+            override fun onIceCandidate(c:IceCandidate){if(c.sdp.contains(" typ relay "))observedRelay=true;if(trickle&&iceCount.getAndIncrement()<64)iceQueue.add(c)}
             override fun onIceCandidatesRemoved(c:Array<out IceCandidate>){}
             override fun onIceCandidateError(event:IceCandidateErrorEvent){iceErrorCode=event.errorCode;android.util.Log.w("KasifRTC","ICE aday hatası: "+event.errorCode)}
             override fun onAddStream(s:MediaStream){}
@@ -127,6 +144,7 @@ private class NativeRtc(context:Context,private val video:Boolean,credentials:JS
     }
     suspend fun localSdp(offer:Boolean):String{
         set(create(offer),true)
+        if(trickle)return requireNotNull(peer.localDescription).description.split(Regex("\\r?\\n")).filterNot{it.startsWith("a=candidate:")||it.startsWith("a=end-of-candidates")}.joinToString("\r\n")
         try{withTimeout(25000){while(peer.iceGatheringState()!=PeerConnection.IceGatheringState.COMPLETE)delay(150)}}
         catch(e:TimeoutCancellationException){android.util.Log.w("KasifRTC","ICE toplama süresi doldu; mevcut adaylar denetleniyor.")}
         val s=requireNotNull(peer.localDescription).description
@@ -196,7 +214,7 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
         if(action=="accept"&&(!incomingCallStillValid(latest,callId))){status="Arama artık geçerli değil.";return}
         mic=true;camera=true;status=""
         if(action!="join")m.action {
-            val result=if(action=="accept")m.api.play("chatAccept","game" to id,"call" to callId,"client" to "android","hybrid" to true,"retry" to true) else m.api.play("chatCall","game" to id,"kind" to action,"client" to "android","hybrid" to true,"retry" to true)
+            val result=if(action=="accept")m.api.play("chatAccept","game" to id,"call" to callId,"client" to "android","hybrid" to true,"retry" to true,"trickle" to true) else m.api.play("chatCall","game" to id,"kind" to action,"client" to "android","hybrid" to true,"retry" to true,"trickle" to true)
             val selected=result.optString("callId").ifBlank{if(action=="accept")callId else ""}
             require(selected.isNotBlank()){"Görüşme için sunucuyu güncelle."}
             if(present&&lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))consentedCall=selected
@@ -259,36 +277,75 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
             val negotiation=latest
             val offerer=negotiation?.optString("offerer")?.takeIf{it=="mine"||it=="theirs"}?:negotiation?.optString("caller")
             val makingOffer=offerer=="mine"
-            val remoteOffer=if(!makingOffer){
+            val trickle=attempt==0&&negotiation?.optBoolean("trickleCapable")==true
+            val remoteOffer=if(!makingOffer&&!trickle){
                 status="Rakibin medya teklifi bekleniyor"
                 withTimeout(65000){while(latest?.optString("id")!=callId||latest?.optString("offer").isNullOrBlank())delay(250)}
                 latest!!.optString("offer")
             }else null
             var prepared:Pair<NativeRtc,String>?=null
-            // Retry only before publishing SDP; published negotiation cannot be replayed blindly.
-            for(gatherTry in 1..2){
-                status=if(gatherTry==1)"Medya bağlantısı hazırlanıyor" else "Medya bağlantısı yeniden deneniyor (2/2)"
-                val engine=NativeRtc(context,kind=="video",credentials,verified,mic,camera)
-                var keep=false
-                try{
-                    if(remoteOffer!=null)engine.remoteSdp(remoteOffer,true)
-                    val sdp=engine.localSdp(makingOffer)
-                    prepared=engine to sdp;keep=true
-                    break
-                }catch(e:GatherFailure){
-                    android.util.Log.w("KasifRTC","ICE toplama denemesi "+gatherTry+": "+e.code)
-                    if(gatherTry==2||mayRetry||!retryMediaGather(e.code))throw e
-                }finally{if(!keep)engine.close()}
-                delay(900)
+            var localPublished=false
+            var remoteReady=false
+            val engine=if(trickle){
+                NativeRtc(context,kind=="video",credentials,verified,mic,camera,true).also{activeEngine=it;rtc=it}
+            }else{
+                // Retry only before publishing SDP; published negotiation cannot be replayed blindly.
+                for(gatherTry in 1..2){
+                    status=if(gatherTry==1)"Medya bağlantısı hazırlanıyor" else "Medya bağlantısı yeniden deneniyor (2/2)"
+                    val trial=NativeRtc(context,kind=="video",credentials,verified,mic,camera)
+                    var keep=false
+                    try{
+                        if(remoteOffer!=null)trial.remoteSdp(remoteOffer,true)
+                        val sdp=trial.localSdp(makingOffer)
+                        prepared=trial to sdp;keep=true
+                        break
+                    }catch(e:GatherFailure){
+                        android.util.Log.w("KasifRTC","ICE toplama denemesi "+gatherTry+": "+e.code)
+                        if(gatherTry==2||mayRetry||!retryMediaGather(e.code))throw e
+                    }finally{if(!keep)trial.close()}
+                    delay(900)
+                }
+                requireNotNull(prepared).first.also{activeEngine=it;rtc=it}
             }
-            val (engine,sdp)=requireNotNull(prepared)
-            activeEngine=engine;rtc=engine
-            status=if(makingOffer)"Medya teklifi gönderiliyor" else "Medya yanıtı gönderiliyor"
-            phase="signaling"
-            m.api.play("chatSDP","game" to id,"call" to callId,"attempt" to attempt,"type" to (if(makingOffer)"offer" else "answer"),"sdp" to sdp)
-            if(makingOffer){
-                withTimeout(60000){while(latest?.optString("id")!=callId||latest?.optString("answer").isNullOrBlank())delay(250)}
-                engine.remoteSdp(latest!!.optString("answer"),false)
+            suspend fun publish(offer:Boolean,sdp:String){
+                phase="signaling"
+                status=if(offer)"Medya teklifi gönderiliyor" else "Medya yanıtı gönderiliyor"
+                m.api.play("chatSDP","game" to id,"call" to callId,"attempt" to attempt,"type" to (if(offer)"offer" else "answer"),"sdp" to sdp)
+                localPublished=true
+            }
+            if(trickle){
+                if(makingOffer)publish(true,engine.localSdp(true))
+            }else{
+                publish(makingOffer,requireNotNull(prepared).second)
+                if(makingOffer){
+                    withTimeout(60000){while(latest?.optString("id")!=callId||latest?.optString("answer").isNullOrBlank())delay(250)}
+                    engine.remoteSdp(latest!!.optString("answer"),false)
+                }
+                remoteReady=true
+            }
+            var iceAfter=0
+            var completeSent=false
+            var remoteComplete=false
+            var pumping=trickle
+            val remotePending=mutableListOf<JSONObject>()
+            suspend fun exchangeIce(){
+                val batch=if(localPublished)engine.drainIce()else emptyList()
+                val complete=localPublished&&engine.iceQueueCompleted()&&!completeSent
+                val result=m.api.play("chatICE","game" to id,"call" to callId,"attempt" to attempt,
+                    "candidates" to JSONArray(batch),"after" to iceAfter,"complete" to complete,"wantSDP" to !remoteReady)
+                if(complete)completeSent=true
+                iceAfter=result.optInt("after",iceAfter)
+                remoteComplete=result.optBoolean("remoteComplete")
+                remotePending.addAll(result.objects("candidates"))
+                if(!remoteReady&&!result.isNull("remoteSDP")){
+                    val description=result.optString("remoteSDP")
+                    if(description.isNotBlank()){
+                        engine.remoteSdp(description,!makingOffer);remoteReady=true
+                        if(!makingOffer)publish(false,engine.localSdp(false))
+                    }
+                }
+                if(remoteReady){remotePending.forEach(engine::addRemoteIce);remotePending.clear()}
+                pumping=!(completeSent&&remoteComplete&&remoteReady)
             }
             var tick=0
             val startup=android.os.SystemClock.elapsedRealtime()
@@ -296,6 +353,14 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
             var connectedOnce=false
             phase="connect"
             while(true){
+                if(pumping&&android.os.SystemClock.elapsedRealtime()-startup>60000)pumping=false
+                if(pumping){
+                    phase="signaling"
+                    try{exchangeIce()}
+                    catch(e:CancellationException){throw e}
+                    catch(e:Exception){if(engine.state=="Görüşme açık")pumping=false else throw e}
+                    phase="connect"
+                }
                 status=engine.state
                 mediaRoute=if(status=="Görüşme açık")engine.route else "unknown"
                 if(status=="Görüşme açık"){
@@ -308,7 +373,7 @@ internal fun NativeCallPanel(m:KasifModel,g:JSONObject,refresh:suspend()->Unit){
                     if(android.os.SystemClock.elapsedRealtime()-disconnectedAt>12000)throw IllegalStateException("Medya bağlantısı kesildi.")
                 }
                 if(status=="Medya bağlantısı başarısız")throw IllegalStateException("Medya bağlantısı kurulamadı. Ağını kontrol edip yeniden ara.")
-                delay(500)
+                delay(if(pumping){if(connectedOnce)800 else 350}else 500)
             }
         }catch(e:TimeoutCancellationException){recover("Medya bağlantısı zaman aşımına uğradı. Yeniden ara.")}
         catch(e:CancellationException){throw e}catch(e:Exception){recover(e.message?:"Görüşme kurulamadı.")}

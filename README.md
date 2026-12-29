@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 2.4.8
+# Satranç Kaşifi Pro 2.4.9
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -539,3 +539,8 @@ Bu sürüm hem yeni APK hem de güncel sunucu imajı gerektirir.
 - Eski istemcilerle önceki görüşme protokolü korunur. Yeniden bağlantı yalnız iki güncel, görüşmeyi başlatan/kabul eden cihazda desteklenir. Eski denemeye ait SDP ve otomatik kapatma isteği yeni denemeyi değiştiremez. Okul/veli/öğrenci engeli, izin, sertifika doğrulaması ve açık kapatma korunur.
 - Web ve native bağlantı süresi sınırlıdır; geçici bağlantı kaybı için kısa bekleme ve en fazla bir hibrit → TURN yeniden denemesi. SDP parçalı/trickle ICE ve WebRTC restartIce() henüz uygulanmadı; bu sürüm sınırlı tam bağlantı yeniden kurmayı kullanır.
 - Sunucu güncellemesi, web sayfasını yenileme ve yeni 0.3.11 APK gereklidir. Fiziksel cihazlarda aynı/ayrı ağda P2P ve gerçek TURN yeniden bağlantısı test edilmelidir.
+
+#### Sunucu/web 2.4.9 / Native 0.3.12 — Trickle ICE ile hızlı görüşme
+- İki güncel, cihaz kimliği doğrulanan istemci hibrit görüşmede ICE toplamanın bitmesini beklemeden aday içermeyen SDP teklif/yanıtını gönderir. Adaylar ayrı, sınırlı gruplarda, yalnız görüşmeyi kabul eden/başlatan cihazlar arasında aktarılır. Uzak SDP uygulanmadan gelen adaylar tamponlanır. Adaylar normal maç görünümüne eklenmez.
+- P2P güvenlik politikası ve kullanıcı onayı değişmez. ICE iletileri çağrı ve deneme kimliğine bağlıdır; kapasite, hız sınırı ve süre sınırı vardır. Eski APK, yalnız TURN görüşmeleri ve hibrit başarısızlığından sonraki yeniden deneme önceki tam SDP akışını kullanır. Bir defalık TURN yeniden bağlantısı korunur; geçersiz eski adaylar yeni denemeye taşınmaz.
+- Android TURN sertifika doğrulaması korunur. Yeni 0.3.12 APK ve güncellenmiş web sunucusu gereklidir; gerçek cihazda kabulden bağlantıya geçen süre ölçülmelidir. Tam ICE Restart / ağ değişiminde kesintisiz handover ayrı geliştirmedir.

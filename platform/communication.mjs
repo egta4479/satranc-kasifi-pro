@@ -13,10 +13,19 @@ const isOpen=row=>row.closed===0||row.closed==='0'||row.closed===0n
 const TTL=86400000, callTTL=15*60000
 const badText=/(https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|tr|io|me)\b|[\w.+-]+@[\w.-]+|(?:\d[\s().+-]*){7,}|[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069])/iu
 const voiceTypes=['audio/webm','audio/ogg','audio/mp4']
-export function cleanMediaSDP(s,hybrid=false){
+export function cleanMediaSDP(s,hybrid=false,trickle=false){
  if(typeof s!=='string'||!s.length||s.length>26000||!s.startsWith('v=0'))return false
  const candidates=s.split(/\r?\n/).filter(l=>l.startsWith('a=candidate:'))
+ if(trickle)return candidates.length===0&&/^m=(audio|video) /m.test(s)&&/^a=ice-ufrag:/m.test(s)&&/^a=ice-pwd:/m.test(s)&&!/^a=end-of-candidates/m.test(s)
  return candidates.length>0&&candidates.every(l=>{const fields=l.trim().split(/\s+/);return fields[6]==='typ'&&(hybrid?['host','srflx','prflx','relay'].includes(fields[7]):fields[7]==='relay')})
+}
+const MAX_ICE=64,MAX_ICE_BATCH=16
+export function validTrickleCandidate(v,hybrid=false){
+ if(!v||typeof v.candidate!=='string'||v.candidate.length>1024||!/^candidate:[^\r\n]+$/.test(v.candidate))return false
+ if(!Number.isInteger(v.sdpMLineIndex)||v.sdpMLineIndex<0||v.sdpMLineIndex>15)return false
+ if(v.sdpMid!==null&&(typeof v.sdpMid!=='string'||!/^[-a-z0-9_.]{1,64}$/i.test(v.sdpMid)))return false
+ const f=v.candidate.trim().split(/ +/)
+ return f.length>=8&&/^candidate:[a-z0-9+/]{1,64}$/i.test(f[0])&&/^[12]$/.test(f[1])&&/^(udp|tcp)$/i.test(f[2])&&/^\d{1,10}$/.test(f[3])&&/^[a-z0-9.:%_-]{1,255}$/i.test(f[4])&&/^\d{1,5}$/.test(f[5])&&Number(f[5])>0&&Number(f[5])<=65535&&f[6]==='typ'&&(hybrid?['host','srflx','prflx','relay'].includes(f[7]):f[7]==='relay')
 }
 const stunUrls=()=>[...new Set((process.env.CHAT_STUN_URLS||'').split(',').map(v=>v.trim()).filter(v=>/^stun:(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::[0-9]{1,5})?$/i.test(v)))]
 
@@ -84,8 +93,8 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   if(!c)return null
   const v=parse(c.data)
   if(Number(c.expires)<=now||!r[v.kind]||(v.mediaMode==='hybrid'&&!r.direct)){await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id);return null}
-  const {callerDevice,receiverDevice,...visible}=v
-  return {...visible,...(internal?{callerDevice,receiverDevice}:{}),caller:v.caller===uid?'mine':'theirs',offerer:(v.offerer||v.caller)===uid?'mine':'theirs',expires:Number(c.expires)}
+  const {callerDevice,receiverDevice,iceOffer,iceAnswer,iceOfferDone,iceAnswerDone,...visible}=v
+  return {...visible,...(internal?{callerDevice,receiverDevice,iceOffer,iceAnswer,iceOfferDone,iceAnswerDone}:{}),caller:v.caller===uid?'mine':'theirs',offerer:(v.offerer||v.caller)===uid?'mine':'theirs',expires:Number(c.expires)}
  }
  async function view(row,uid,now){
   if(!isOpen(row))return {allowed:{basic:false,preset:false,...off()},messages:[],call:null,relay:!!config()}
@@ -202,7 +211,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
     await stmt('INSERT INTO chat_call_requests VALUES(?,?,?) ON CONFLICT(game,caller) DO UPDATE SET stamp=excluded.stamp').run(row.id,uid,now)
    }
    const callId=randomUUID()
-   await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:callId,kind:a.kind,caller:uid,callerDevice:callDevice(a.device),callerClient:['android','web'].includes(a.client)?a.client:'legacy',hybridCapable:a.hybrid===true,retryCapable:a.retry===true,status:'ringing'}),now+45000);return {ok:true,callId}
+   await stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(row.id,JSON.stringify({id:callId,kind:a.kind,caller:uid,callerDevice:callDevice(a.device),callerClient:['android','web'].includes(a.client)?a.client:'legacy',hybridCapable:a.hybrid===true,retryCapable:a.retry===true,trickleCapable:a.trickle===true,status:'ringing'}),now+45000);return {ok:true,callId}
   }
   ensure(current&&a.call===current.id,'Görüşme bulunamadı.')
   const c={...current,caller:current.caller==='mine'?uid:other,offerer:current.offerer==='mine'?uid:other};delete c.expires
@@ -213,6 +222,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    c.receiverDevice=callDevice(a.device)
    c.mediaMode=r.direct&&c.hybridCapable===true&&a.hybrid===true?'hybrid':'relay'
    c.retryCapable=c.retryCapable===true&&a.retry===true;c.attempt=0
+   c.trickleCapable=c.trickleCapable===true&&a.trickle===true&&c.retryCapable&&c.mediaMode==='hybrid'&&!!c.callerDevice&&!!c.receiverDevice
    c.status='accepted';await stmt('UPDATE chat_calls SET data=?,expires=? WHERE game=?').run(JSON.stringify(c),now+callTTL,row.id);return {ok:true,callId:c.id}
   }
   ensure(current.status==='accepted','Önce görüşmeyi kabul et.')
@@ -222,7 +232,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    ensure(c.retryCapable===true&&['gather','connect','disconnect','signaling'].includes(a.reason)&&a.attempt===0,'Yeniden bağlantı isteği geçersiz.')
    if(c.attempt===1&&c.mediaMode==='relay')return {ok:true,attempt:1}
    ensure(c.mediaMode==='hybrid'&&(c.attempt||0)===0&&r.direct&&config(),'Yeniden bağlantı kullanılamıyor.')
-   c.attempt=1;c.mediaMode='relay';c.retryReason=a.reason;delete c.offer;delete c.answer
+   c.attempt=1;c.mediaMode='relay';c.trickleCapable=false;c.retryReason=a.reason;delete c.offer;delete c.answer;delete c.iceOffer;delete c.iceAnswer;delete c.iceOfferDone;delete c.iceAnswerDone
    await stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify(c),row.id)
    return {ok:true,attempt:1}
   }
@@ -234,8 +244,27 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    const iceServers=[...(hybrid?[{urls:stunUrls()}]:[]),{urls:conf.urls,username,credential:createHmac('sha1',conf.secret).update(username).digest('base64')}]
    return {iceServers,iceTransportPolicy:hybrid?'all':'relay'}
   }
+  if(a.op==='chatICE'){
+   ensure(c.trickleCapable===true&&c.mediaMode==='hybrid'&&r.direct&&owner&&owner===callDevice(a.device),'ICE aktarımı kullanılamıyor.')
+   const mine=current.offerer==='mine'?'iceOffer':'iceAnswer',peer=mine==='iceOffer'?'iceAnswer':'iceOffer'
+   const localSdp=mine==='iceOffer'?'offer':'answer',remoteSdp=peer==='iceOffer'?'offer':'answer'
+   const batch=a.candidates??[],after=a.after??0
+   ensure(Array.isArray(batch)&&batch.length<=MAX_ICE_BATCH&&batch.every(v=>validTrickleCandidate(v,true))&&Number.isInteger(after)&&after>=0&&after<=MAX_ICE&&(a.complete===undefined||typeof a.complete==='boolean'),'Geçersiz ICE bağlantı bilgisi.')
+   const list=c[mine]||[],remote=c[peer]||[]
+   ensure(after<=remote.length,'ICE aday sırası geçersiz.')
+   if(batch.length||a.complete===true){
+    ensure(c[localSdp],'Önce yerel medya bilgisini gönder.')
+    const known=new Set(list.map(v=>JSON.stringify(v))),merged=[...list]
+    for(const v of batch){const item={candidate:v.candidate,sdpMid:v.sdpMid,sdpMLineIndex:v.sdpMLineIndex};const key=JSON.stringify(item);if(!known.has(key)){ensure(!c[mine+'Done']&&merged.length<MAX_ICE,'ICE aday sınırı aşıldı.');known.add(key);merged.push(item)}}
+    if(merged.length!==list.length||a.complete===true&&!c[mine+'Done']){
+     c[mine]=merged;if(a.complete===true)c[mine+'Done']=true
+     await stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify(c),row.id)
+    }
+   }
+   return {candidates:remote.slice(after),after:remote.length,remoteComplete:c[peer+'Done']===true,...(a.wantSDP===true?{remoteSDP:c[remoteSdp]||null}:{})}
+  }
   if(a.op==='chatSDP'){
-   ensure(cleanMediaSDP(a.sdp,c.mediaMode==='hybrid'&&r.direct),c.mediaMode==='hybrid'?'Geçersiz medya adresi.':'Yalnızca TURN aktarma bağlantısı kabul edilir.')
+   ensure(cleanMediaSDP(a.sdp,c.mediaMode==='hybrid'&&r.direct,c.trickleCapable===true),c.mediaMode==='hybrid'?'Geçersiz medya adresi.':'Yalnızca TURN aktarma bağlantısı kabul edilir.')
    if(a.type==='offer'){ensure(current.offerer==='mine'&&!c.offer,'Teklif geçersiz.');c.offer=a.sdp}
    else if(a.type==='answer'){ensure(current.offerer==='theirs'&&c.offer&&!c.answer,'Yanıt geçersiz.');c.answer=a.sdp}
    else throw Error('Görüşme sinyali geçersiz.')

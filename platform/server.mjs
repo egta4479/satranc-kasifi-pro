@@ -383,8 +383,11 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
       if(path==='/api/native/study'){await limit('native-study:'+uid,120);return reply(await nativeStudy(uid,a))}
       if(path==='/api/play'){
         ensure(size<=32768||a.op==='chatSend'&&a.kind==='voice','İstek çok büyük.')
-        await limit('play:'+uid,240)
-        if(!['lobby','game','leaderboard','blocks','chatVoice','chatRTC','chatReports'].includes(a.op))await limit('play-action:'+uid,100)
+        if(a.op==='chatICE')await limit('play-ice:'+uid,240)
+        else{
+          await limit('play:'+uid,240)
+          if(!['lobby','game','leaderboard','blocks','chatVoice','chatRTC','chatReports'].includes(a.op))await limit('play-action:'+uid,100)
+        }
         if(a.op==='chatCall')await limit('play-call:'+uid,5)
         if(['friendRequest','challenge','rematch','queue'].includes(a.op))await limit('play-invite:'+uid,15)
         const {result,changed}=await play.command(uid,a)
