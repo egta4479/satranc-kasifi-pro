@@ -19,6 +19,43 @@ object ChessModel {
             }
         }
     }
+    // Display-only projection of a move already present in the server's legal move list.
+    // The server remains authoritative for the full FEN, move history and game outcome.
+    fun previewMove(fen: String, move: String, legal: List<String>): String {
+        require(move in legal && move.matches(Regex("[a-h][1-8][a-h][1-8][qrbn]?")))
+        val pieces = squares(fen).toMutableMap()
+        val from = move.substring(0, 2)
+        val to = move.substring(2, 4)
+        val piece = requireNotNull(pieces.remove(from))
+        // En passant removes the pawn beside the moving pawn, not on its destination.
+        if (piece.lowercaseChar() == 'p' && from[0] != to[0] && to !in pieces) {
+            pieces.remove("${to[0]}${from[1]}")
+        }
+        // Standard chess castling also moves the rook.
+        if (piece.lowercaseChar() == 'k' && kotlin.math.abs(from[0] - to[0]) == 2) {
+            val kingSide = to[0] > from[0]
+            val rookFrom = "${if (kingSide) 'h' else 'a'}${from[1]}"
+            val rookTo = "${if (kingSide) 'f' else 'd'}${from[1]}"
+            pieces[rookTo] = requireNotNull(pieces.remove(rookFrom))
+        }
+        pieces[to] = if (move.length == 5) {
+            if (piece.isUpperCase()) move.last().uppercaseChar() else move.last()
+        } else piece
+        // Only board placement is needed by Board; do not fabricate FEN metadata.
+        return (8 downTo 1).joinToString("/") { rank ->
+            buildString {
+                var empty = 0
+                for (file in 'a'..'h') {
+                    val p = pieces["$file$rank"]
+                    if (p == null) empty++ else {
+                        if (empty > 0) { append(empty); empty = 0 }
+                        append(p)
+                    }
+                }
+                if (empty > 0) append(empty)
+            }
+        }
+    }
     fun coordinates(black: Boolean): List<String> =
         (if (black) 1..8 else 8 downTo 1).flatMap { rank ->
             (if (black) 'h' downTo 'a' else 'a'..'h').map { "$it$rank" }

@@ -74,16 +74,43 @@ internal fun OfflineStudy(back:()->Unit) {
 internal fun BotGame(m:KasifModel,back:()->Unit) {
     var game by remember {mutableStateOf<JSONObject?>(null)}
     var level by remember {mutableStateOf("easy")}
-    fun start()=m.action{game=m.api.study("bot","moves" to JSONArray(),"level" to level)}
+    var preview by remember {mutableStateOf<String?>(null)}
+    var recent by remember {mutableStateOf<Set<String>>(emptySet())}
+    fun start()=m.action{
+        game=m.api.study("bot","moves" to JSONArray(),"level" to level)
+        preview=null;recent=emptySet()
+    }
     LaunchedEffect(Unit){start()}
     TextButton(onClick=back){Text("← Oyun merkezi")}
     Headline("Bilgisayara karşı","Stockfish 17.1 Lite · derecesiz")
-    listOf("easy" to "Başlangıç","medium" to "Orta","advanced" to "İleri","expert" to "Usta").chunked(2).forEach{row->Row{row.forEach{(id,label)->FilterChip(selected=level==id,onClick={level=id},label={Text(label)})}}}
+    listOf("easy" to "Başlangıç","medium" to "Orta","advanced" to "İleri","expert" to "Usta").chunked(2).forEach{row->Row{row.forEach{(id,label)->FilterChip(selected=level==id,onClick={level=id},enabled=!m.busy,label={Text(label)})}}}
     game?.let{g->
-        Board(g.optString("fen"),false,g.strings("legalMoves"),!m.busy){u->m.action{game=m.api.study("bot","moves" to g.optJSONArray("moves"),"move" to u,"level" to level)}}
-        if(g.optString("result").isNotBlank())Text("Sonuç: "+g.optString("result"))
+        val fen=g.optString("fen")
+        val legal=g.strings("legalMoves")
+        val pending=preview
+        val result=g.optString("result")
+        Text(when {
+            pending!=null -> "Bilgisayar düşünüyor…"
+            result.isNotBlank() -> "Sonuç: $result"
+            else -> "Sıra sende."
+        })
+        Board(pending?:fen,false,if(pending==null)legal else emptyList(),!m.busy&&pending==null&&result.isBlank(),
+            recent=if(pending!=null)ChessModel.changedSquares(fen,pending) else recent){u->
+            if(!m.busy&&preview==null&&u in legal)m.action{
+                val shown=ChessModel.previewMove(fen,u,legal)
+                preview=shown
+                try {
+                    val response=m.api.study("bot","moves" to g.optJSONArray("moves"),"move" to u,"level" to level)
+                    recent=ChessModel.changedSquares(shown,response.optString("fen"))
+                    game=response
+                } finally {
+                    // On error keep the confirmed position and allow the same move again.
+                    preview=null
+                }
+            }
+        }
     }
-    Button(enabled=!m.busy,onClick={start()}){Text("Yeni oyun")}
+    Button(enabled=!m.busy&&preview==null,onClick={start()}){Text("Yeni oyun")}
 }
 
 private suspend fun KasifModel.school(op:String,vararg args:Pair<String,Any?>)=api.request("/api/school",json("op" to op,*args))
