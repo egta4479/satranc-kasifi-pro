@@ -1,0 +1,26 @@
+name: Deployment Manager unit tests
+on:
+  push:
+    paths:
+      - 'deploy/kasif-manager.py'
+      - 'deploy/test-kasif-manager.py'
+      - 'install.sh'
+      - 'kasif'
+      - '.github/workflows/deployment-manager.yml'
+  pull_request:
+    paths:
+      - 'deploy/kasif-manager.py'
+      - 'deploy/test-kasif-manager.py'
+      - 'install.sh'
+      - 'kasif'
+      - '.github/workflows/deployment-manager.yml'
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -B deploy/test-kasif-manager.py
+      - run: sh -n kasif install.sh
+      - run: bash kasif --help
