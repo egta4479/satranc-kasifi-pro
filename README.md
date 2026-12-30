@@ -601,3 +601,7 @@ Ayarlar, Oyun Merkezi, bilgisayar maçları ve canlı maç işlemlerindeki **Ta�
 ### v2.6.2 / Android 0.3.18 — Maç mesajı bildirimleri
 
 Yeni gelen yazı, emoji, hazır mesaj ve sesli mesaj için kısa uyarı ve bildirim. Android'de mevcut aktif maç arka plan hizmeti aynı mesaj imlecini paylaşır; bildirim izni açıkken sistem bildirimi gösterir. Web Oyun Merkezi açıkken görünür sayfada kısa ses, gizli sekmede izinli tarayıcı bildirimi kullanılır. İlk yüklemede eski mesajlar ve kendi gönderilerin bildirilmez; iletişim izinleri korunur, bildirimde mesaj metni gösterilmez. Push altyapısı yoktur: tamamen kapatılan uygulama veya tarayıcı için garanti verilmez.
+
+### v2.6.3 — Çok satırlı maç mesajları
+
+Android klavyesinde Enter ile oluşturulan satır sonları artık sunucuda geçerlidir; CRLF standart LF biçimine dönüştürülür. 240 karakter sınırı ve iletişim izinleri korunur; satırlar arasına bölünmüş iletişim bilgileri de denetlenir. Web sohbeti alınan satırları olduğu gibi gösterir. Mevcut Android APK ile uyumludur; sunucu güncellemesi yeterlidir.

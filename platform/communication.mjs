@@ -12,6 +12,15 @@ const parse=v=>v?JSON.parse(v):{}
 const isOpen=row=>row.closed===0||row.closed==='0'||row.closed===0n
 const TTL=86400000, callTTL=15*60000
 const badText=/(https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|tr|io|me)\b|[\w.+-]+@[\w.-]+|(?:\d[\s().+-]*){7,}|[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069])/iu
+// Android's multiline editor sends LF; Windows copy/paste can send CRLF.
+// Keep line breaks for display, but run the existing safety checks both with
+// spaces and with line edges joined so splitting a contact detail cannot bypass them.
+export function normalizeChatText(value){
+ if(typeof value!=='string'||value.length>480)return null
+ const text=value.replace(/\r\n|[\u2028\u2029]/g,'\n')
+ if(text.length>240||!text.trim()||badText.test(text.replace(/\n/g,' '))||badText.test(text.split('\n').map(line=>line.trim()).join('')))return null
+ return text.trim()
+}
 const voiceTypes=['audio/webm','audio/ogg','audio/mp4']
 export function cleanMediaSDP(s,hybrid=false,trickle=false){
  if(typeof s!=='string'||!s.length||s.length>26000||!s.startsWith('v=0'))return false
@@ -182,7 +191,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   if(a.op==='chatSend'){
    const k=a.kind;let payload
    if(k==='emoji'){ensure(r.preset&&['👍','👏','🙂','🤝','🎉','♟️','❤️','😮'].includes(a.text),'Emoji geçersiz.');payload={text:a.text}}
-   else if(k==='text'){ensure(r.text&&typeof a.text==='string'&&a.text.trim().length>0&&a.text.length<=240&&!badText.test(a.text),'Yazışma izni, uzunluk veya kişisel bilgi sınırı.');payload={text:a.text.trim()}}
+   else if(k==='text'){const text=normalizeChatText(a.text);ensure(r.text&&text!==null,'Yazışma izni, uzunluk veya kişisel bilgi sınırı.');payload={text}}
    else if(k==='voice'){
     ensure(r.voice&&voiceTypes.includes(a.mime)&&typeof a.audio==='string'&&a.audio.length<=262144&&/^[A-Za-z0-9+/]+={0,2}$/.test(a.audio),'Sesli mesaj izni veya dosya sınırı.')
     const b=Buffer.from(a.audio,'base64');ensure(b.length>16&&b.length<=196608&&(a.mime==='audio/webm'?b.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3])):a.mime==='audio/ogg'?b.subarray(0,4).toString()==='OggS':b.subarray(4,8).toString()==='ftyp'),'Ses biçimi geçersiz.')

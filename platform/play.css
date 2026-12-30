@@ -61,3 +61,6 @@ html[data-board-large=yes] .play-board [data-kasif-piece],html[data-board-large=
 
 .match-message-notice{position:fixed;z-index:70;top:64px;right:16px;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:9px;padding:9px 12px;background:#e1f4e9;color:#164f43;border:1px solid #83bca3;border-radius:12px;box-shadow:0 4px 18px #174b3920;font-weight:600}
 .match-message-notice svg{width:18px;height:18px;flex-shrink:0}.match-message-notice button{min-height:34px;padding:4px 9px}
+
+/* Preserve intentional line breaks on messages from Android and other clients. */
+.chat-bubble > span{white-space:pre-wrap;overflow-wrap:anywhere}
