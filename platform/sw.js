@@ -1,4 +1,4 @@
-const cache='kasif-pro-shell-v2.6.0'
+const cache='kasif-pro-shell-v2.6.1'
 const paths=['/','/app.js','/app.css','/favicon.svg','/scene.svg','/manifest.webmanifest','/shell.mjs','/shell.css','/piece-themes.mjs','/piece-theme-model.mjs','/piece-themes.css']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(paths)).then(()=>self.skipWaiting())))
 self.addEventListener('fetch',e=>{
@@ -8,3 +8,15 @@ self.addEventListener('fetch',e=>{
 })
 
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('kasif-pro-shell-')&&k!==cache).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
+
+// User explicitly opens a notification; never accept a call or activate media here.
+self.addEventListener('notificationclick',e=>{
+ if(!e.notification.tag?.startsWith('kasif-call-'))return
+ e.notification.close()
+ e.waitUntil((async()=>{
+  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true})
+  const current=windows.find(c=>{const u=new URL(c.url);return u.origin===location.origin&&u.searchParams.get('view')==='play'})
+  if(current)return current.focus()
+  return self.clients.openWindow('/?view=play')
+ })())
+})

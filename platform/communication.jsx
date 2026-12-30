@@ -4,6 +4,7 @@ import {messages} from '../lib/play-rules.mjs'
 import {chatScrollKey,scrollLatest} from './chat-scroll.mjs'
 import {summarizeMedia,mediaPathLabel} from './media-diagnostics.mjs'
 import {createCallRinger} from './call-ringer.mjs'
+import {incomingNotice,watchIncomingNotice} from './call-notice.mjs'
 import {acknowledgedCallConsent,mayAutoJoin} from './call-consent.mjs'
 import {gatherMedia,mayRetryMedia} from './media-attempt.mjs'
 import {withoutIceCandidates,createTrickleExchange} from './trickle-ice.mjs'
@@ -174,6 +175,12 @@ export function MatchLiveCall({game}){
  const [error,E]=useState(''),[soundReady,SoundReady]=useState(false),[consent,Consent]=useState(null),[actionPending,Pending]=useState(false)
  const pending=useRef(false),consentEpoch=useRef(0)
  const ringer=useRef(null)
+ const [noticePermission,NoticePermission]=useState(()=>globalThis.Notification?.permission||'unsupported')
+ const incoming=incomingNotice(game)
+ useEffect(()=>watchIncomingNotice(incoming),[game.id,incoming?.id,noticePermission])
+ async function enableNotice(){
+   try{if(globalThis.Notification)NoticePermission(await Notification.requestPermission())}catch{}
+ }
  const ringing=!game.result&&c.call?.status==='ringing'?c.call:null
  useEffect(()=>{if(c.call?.id)E('')},[c.call?.id])
  const lastCall=useRef(null)
@@ -217,6 +224,9 @@ export function MatchLiveCall({game}){
  if(game.result)return null
  return <section className="match-live-panel" aria-label="Canlı görüşme">
   <h2>{c.call?.kind==='video'?<Video/>:<Phone/>}{c.call?c.call.kind==='video'?'Görüntülü görüşme':'Sesli görüşme':'Canlı görüşme'}</h2>
+  {incoming&&<aside className="chat-incoming-banner" aria-label={incoming.title}><div role="alert"><strong><Bell/> {incoming.title}</strong><p>Rakibin seni arıyor. Kabul etmeden kamera veya mikrofon açılmaz.</p></div><div className="chat-incoming-actions"><button className="primary" disabled={actionPending} onClick={()=>send('chatAccept',{call:incoming.id}).catch(e=>E(e.message))}>Kabul et</button><button disabled={actionPending} onClick={()=>send('chatEnd',{call:incoming.id}).catch(e=>E(e.message))}>Reddet</button></div>{error&&<p role="alert">{error}</p>}</aside>}
+  {noticePermission==='default'&&<button onClick={enableNotice}><Bell/> Arka plan arama bildirimlerine izin ver</button>}
+  {noticePermission==='denied'&&<small>Arka plan bildirimi kapalı. Tarayıcının site bildirim izinlerinden açabilirsin.</small>}
   {ringing&&!soundReady&&<button className="chat-ring-unlock" onClick={()=>void ringer.current?.unlock()}><Bell/> Zil sesini etkinleştir</button>}
   {c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now} onFailure={E} consent={consent} actionPending={actionPending} directAllowed={r.direct}/>:<>
    <div className="chat-call-buttons">

@@ -56,3 +56,5 @@ html[data-board-large=yes] .play-board [data-kasif-piece],html[data-board-large=
 .play-name-choice{display:grid;gap:8px;padding:12px;margin:8px 0;background:#f4f9f5;border:1px solid #d2e3da;border-radius:12px;overflow-wrap:anywhere}.play-name-choice button{min-height:44px;justify-content:center;white-space:normal}
 
 .chat-media-route{font-size:.82rem;font-weight:600;color:var(--muted,#516762);margin:.3rem 0 .5rem}
+
+.chat-incoming-banner{position:fixed;z-index:999;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:min(420px,calc(100vw - 24px));box-sizing:border-box;padding:17px;background:#fff;border:2px solid #2c8068;border-radius:16px;box-shadow:0 10px 42px #143c3a36;color:#173c38}.chat-incoming-banner strong{display:flex;align-items:center;gap:8px;font-size:1.15rem}.chat-incoming-banner p{margin:7px 0 12px}.chat-incoming-actions{display:flex;gap:8px}.chat-incoming-actions button{flex:1;min-height:46px}.chat-incoming-banner button:focus-visible{outline:3px solid #bd972c;outline-offset:2px}

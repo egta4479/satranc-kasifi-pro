@@ -45,3 +45,13 @@ internal fun ReminderSettings(){
     Text("Uygulama kapalıyken de günlük hatırlatma al. Saat, Android pil optimizasyonuna göre değişebilir.")
     Switch(checked=enabled,onCheckedChange={if(it&&!reminderAllowed(c)&&Build.VERSION.SDK_INT>=33)permit.launch(Manifest.permission.POST_NOTIFICATIONS) else save(it)})
 }
+
+@Composable
+internal fun CallNotificationSettings(){
+    val c=LocalContext.current
+    Text("Arama bildirimleri",style=MaterialTheme.typography.titleMedium)
+    Text("Devam eden çevrimiçi maçta, uygulama arka plandayken gelen arama bildirimi al. Mikrofon veya kamera yalnız aramayı kabul edersen açılır.")
+    OutlinedButton(onClick={
+        c.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,c.packageName))
+    }){Text("Bildirim izinlerini yönet")}
+}

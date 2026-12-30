@@ -1,5 +1,11 @@
 package org.satranckasifi.nativeapp
 
+import android.Manifest
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.media.RingtoneManager
 import android.os.Build
 import android.os.SystemClock
@@ -17,8 +23,8 @@ import org.json.JSONObject
 internal fun shouldRing(caller:String,status:String,kind:String,allowed:Boolean,remainingMs:Long):Boolean =
     caller=="theirs"&&status=="ringing"&&(kind=="audio"||kind=="video")&&allowed&&remainingMs>0
 
-private data class IncomingCall(val gameId:String,val callId:String,val kind:String,val caller:String,val remainingMs:Long)
-private fun incoming(g:JSONObject?):IncomingCall?{
+internal data class IncomingCall(val gameId:String,val callId:String,val kind:String,val caller:String,val remainingMs:Long)
+internal fun incoming(g:JSONObject?):IncomingCall?{
     if(g==null||g.optString("result").isNotBlank())return null
     val comm=g.optJSONObject("communication")?:return null
     val call=comm.optJSONObject("call")?:return null
@@ -37,9 +43,29 @@ internal fun ForegroundCallMonitor(m:KasifModel,matchArea:Boolean,openMatch:()->
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     var foreground by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
     DisposableEffect(lifecycle){
-        val observer=LifecycleEventObserver{_,_->foreground=lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)}
+        val observer=LifecycleEventObserver{_,_->foreground=lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED);MatchCallWatch.foreground=foreground}
+        MatchCallWatch.foreground=foreground
         lifecycle.addObserver(observer)
         onDispose{lifecycle.removeObserver(observer)}
+    }
+    val activeId=m.liveGame?.takeIf{it.optString("result").isBlank()}?.optString("id")?.takeIf{it.isNotBlank()}
+    val prefs=remember{context.getSharedPreferences("call-alerts",Context.MODE_PRIVATE)}
+    var notificationAllowed by remember{mutableStateOf(callNotificationsAllowed(context))}
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){notificationAllowed=callNotificationsAllowed(context)}
+    LaunchedEffect(activeId,foreground){
+        if(foreground){
+            notificationAllowed=callNotificationsAllowed(context)
+            if(activeId!=null&&Build.VERSION.SDK_INT>=33&&!notificationAllowed&&!prefs.getBoolean("asked",false)){
+                prefs.edit().putBoolean("asked",true).apply()
+                permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+    LaunchedEffect(activeId,foreground,notificationAllowed){
+        if(foreground&&activeId!=null&&notificationAllowed)MatchCallWatch.begin(context,m.api,activeId)
+    }
+    DisposableEffect(activeId){
+        onDispose{if(activeId!=null)MatchCallWatch.stop(context,m.api,activeId)}
     }
     val matchVisible by rememberUpdatedState(matchArea)
     // One poller shared by every tab, including lessons and computer practice.
@@ -72,6 +98,19 @@ internal fun ForegroundCallMonitor(m:KasifModel,matchArea:Boolean,openMatch:()->
             }
         }.getOrNull() else null
         onDispose{ringtone?.stop()}
+    }
+    val outgoing=game?.optJSONObject("communication")?.optJSONObject("call")?.takeIf {
+        game?.optString("result")==""&&it.optString("caller")=="mine"&&it.optString("status")=="ringing"
+    }
+    val outgoingId=outgoing?.optString("id")
+    val outgoingDeadline=remember(outgoingId,game){SystemClock.elapsedRealtime()+((outgoing?.optLong("expires")?:0L)-(game?.optLong("now")?:0L)).coerceIn(0L,45000L)}
+    LaunchedEffect(outgoingId,foreground){
+        if(outgoingId==null||!foreground)return@LaunchedEffect
+        val audio=context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if(audio.ringerMode!=AudioManager.RINGER_MODE_NORMAL)return@LaunchedEffect
+        val tone=runCatching{ToneGenerator(AudioManager.STREAM_MUSIC,45)}.getOrNull()?:return@LaunchedEffect
+        try{while(SystemClock.elapsedRealtime()<outgoingDeadline){tone.startTone(ToneGenerator.TONE_SUP_RINGTONE,1000);delay(3200)}}
+        finally{tone.stopTone();tone.release()}
     }
     if(ringing&&notice!=null){
         AlertDialog(

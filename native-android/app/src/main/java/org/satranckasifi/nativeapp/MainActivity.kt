@@ -1,6 +1,7 @@
 package org.satranckasifi.nativeapp
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -72,6 +73,7 @@ class KasifModel : ViewModel() {
     var botMode by mutableStateOf(false)
     var historyGame by mutableStateOf<JSONObject?>(null)
     var fullAcademy by mutableStateOf(false)
+    var notificationOpen by mutableIntStateOf(0)
     var requestedCallId by mutableStateOf<String?>(null)
     var handledCallId by mutableStateOf<String?>(null)
     var currentStudy by mutableStateOf<JSONObject?>(null)
@@ -122,9 +124,15 @@ class KasifModel : ViewModel() {
     }
 }
 class MainActivity : ComponentActivity() {
+    private lateinit var model:KasifModel
+    private fun handleNotification(intent:Intent?){
+        if(intent?.action==MatchCallWatch.OPEN_MATCH&&model.logged&&model.mode=="student")model.notificationOpen++
+    }
+    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);handleNotification(intent)}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val model=ViewModelProvider(this)[KasifModel::class.java]
+        model=ViewModelProvider(this)[KasifModel::class.java]
+        handleNotification(intent)
         setContent { MaterialTheme(colorScheme=colors,typography=kasifTypography,shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(20.dp),extraLarge=RoundedCornerShape(28.dp))) { KasifApp(model) } }
     }
 }
@@ -132,6 +140,12 @@ private val tabs=listOf("Ana Sayfa","Eğitimim","Maç Yap","Turnuvalar","Gelişi
 @Composable
 fun KasifApp(m: KasifModel) {
     var tab by rememberSaveable(m.logged) { mutableIntStateOf(0) }
+    LaunchedEffect(m.notificationOpen){
+        if(m.notificationOpen>0&&m.logged&&m.mode=="student"){
+            m.botMode=false;m.historyGame=null;m.fullAcademy=false;tab=2
+            try{m.refreshOnline(preferLobby=true)}catch(e:CancellationException){throw e}catch(e:Exception){m.onlineFailure(e)}
+        }
+    }
     val playTab=m.logged&&m.mode=="student"&&tab==2
     val inMatch=playTab&&(m.liveGame!=null||m.historyGame!=null)&&!m.botMode
     val academyVisible=m.logged&&m.mode=="student"&&tab==1&&m.fullAcademy
@@ -529,7 +543,7 @@ private fun Progress(m:KasifModel,onStudy:()->Unit) {
 private fun Settings(m:KasifModel) {
     Headline("Ayarlar","Hesabın ve bağlantın")
     Info("Hesap",m.handle)
-    if(m.mode=="student") { StudentJoin(m); ReminderSettings() }
+    if(m.mode=="student") { StudentJoin(m); CallNotificationSettings(); ReminderSettings() }
     Permissions(m)
     Info("Sunucu",BuildConfig.SERVER_ORIGIN)
     Info("Android uygulaması",BuildConfig.VERSION_NAME+" · Kotlin / Jetpack Compose")

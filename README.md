@@ -588,3 +588,8 @@ Mevcut kurum hesabınız yoksa, güncel Docker imajını çalıştırdıktan son
 - Canlı maç ve çağrı kayıtları, son 30 saniyedeki oyun merkezi etkinliği, son 24 saatteki anonim CAPTCHA ve kaynak engelleme eşiği olayları. Hibrit/TURN modları yapılandırma/izin durumudur; gerçek ICE seçilen aday çifti veya bant genişliği değildir.
 - Uygulama süreci bellek, ortalama CPU, çalışma süresi, konteyner dosya sistemi boş alanı, basit DB sorgu süresi ve Node.js sürümü. Docker socket veya sınırsız host yetkisi gerekmez; tam host/diğer servis metrikleri değildir.
 - Yeni tablolar başlatma sırasında eklenir; mevcut kayıtlar taşınmaz veya silinmez.
+
+### v2.6.1 / Native Android 0.3.16 – Arama uyarıları
+- Web: görünür çağrı kartı, mevcut gelen/giden zil sesi ve kullanıcının izin verdiği arka plan sekme bildirimi. Açık maç sayfası gerekir; kapalı tarayıcı için Web Push yoktur.
+- Android: aktif çevrimiçi maç sırasında başlatılan, görünür kalıcı bildirimli özel foreground service. Arka plana geçince aynı oturumla maç durumunu kontrol eder, geçerli gelen çağrıda yüksek önem düzeyli zil/titreşim bildirimi gösterir. Bildirim yalnız maç ekranına döner; kabul etmeden medya açılmaz. Maç tamamlanınca/oturum kapatılınca durur. İşletim sistemi izinleri, sessiz mod ve pil politikaları geçerlidir. Tam ekran zorlaması, uygulama zorla durdurulduğunda uyandırma, push ve arka planda kamera/mikrofon yoktur.
+- Android 14+ specialUse foreground service bildirimi Google Play incelemesine tabidir. Bildirim izni ilk aktif maçta istenir; Ayarlar içinden yönetilebilir. APK fiziksel cihazda, ekran kilitli ve farklı ağlarda ayrıca test edilmelidir.
