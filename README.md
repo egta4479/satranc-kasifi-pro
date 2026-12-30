@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 2.4.9
+# Satranç Kaşifi Pro 2.5.0
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -544,3 +544,38 @@ Bu sürüm hem yeni APK hem de güncel sunucu imajı gerektirir.
 - İki güncel, cihaz kimliği doğrulanan istemci hibrit görüşmede ICE toplamanın bitmesini beklemeden aday içermeyen SDP teklif/yanıtını gönderir. Adaylar ayrı, sınırlı gruplarda, yalnız görüşmeyi kabul eden/başlatan cihazlar arasında aktarılır. Uzak SDP uygulanmadan gelen adaylar tamponlanır. Adaylar normal maç görünümüne eklenmez.
 - P2P güvenlik politikası ve kullanıcı onayı değişmez. ICE iletileri çağrı ve deneme kimliğine bağlıdır; kapasite, hız sınırı ve süre sınırı vardır. Eski APK, yalnız TURN görüşmeleri ve hibrit başarısızlığından sonraki yeniden deneme önceki tam SDP akışını kullanır. Bir defalık TURN yeniden bağlantısı korunur; geçersiz eski adaylar yeni denemeye taşınmaz.
 - Android TURN sertifika doğrulaması korunur. Yeni 0.3.12 APK ve güncellenmiş web sunucusu gereklidir; gerçek cihazda kabulden bağlantıya geçen süre ölçülmelidir. Tam ICE Restart / ağ değişiminde kesintisiz handover ayrı geliştirmedir.
+
+### 2.5.0 / Android Native 0.3.13 — Güvenli üyelik
+
+Yeni öğrenci, veli ve kurum hesapları önce Cloudflare Turnstile doğrulamasından geçer, sonra e-postaya gönderilen 6 haneli kodu girer. Kod 10 dakika geçerlidir, en fazla 5 yanlış kod kabul edilir, yalnız gönderildiği e-posta ve kullanıcı adıyla kullanılabilir. Yeni hesap, üyelik ve oturum yalnız doğrulamanın başarıyla tüketildiği veritabanı işlemiyle oluşturulur. Aynı veli adresi farklı çocuk hesaplarında ayrı ayrı doğrulanabilir. Eski hesaplar için e-posta zorunluluğu geriye dönük uygulanmaz. Üç hatalı girişten sonra 15 dakikalık pencerede CAPTCHA zorunludur; başarılı giriş hesap sayacını temizler. Aynı kaynaktan 6 hatalı girişte farklı kullanıcı adları için de CAPTCHA gerekir. Mevcut hız sınırlamaları korunur.
+
+**Sunucu kurulumu** — Bu özellikler sağlayıcı anahtarları olmadan kayıt açmaz. Turnstile için [Cloudflare yönetim panelinde](https://dash.cloudflare.com/) Managed türünde widget oluşturun. Turnstile'ın kabul ettiği HTTPS alan adını widget'a tanımlayın. IP ile erişilen kurulumda ayrı bir HTTPS CAPTCHA alan adı kullanılabilir; Caddy bu alan adında uygulamaya reverse proxy yapmalıdır. Örneğin geçerli sertifikası ve DNS kaydı olan `captcha.example.com`:
+
+```caddy
+https://captcha.example.com {
+    reverse_proxy app:8787
+}
+```
+
+Mevcut Caddy bloklarını silmeyin. Uygulamanın `ORIGIN` ayarını değiştirmek gerekmez. Turnstile, IP değil geçerli alan adı gerektirir; test anahtarları canlı kullanımda kabul edilmez.
+
+Sunucudaki mevcut `.env` dosyasına aşağıdaki alanları ekleyin (örnek değerler, gerçek anahtarları yalnız sunucuda girin):
+
+```dotenv
+CAPTCHA_ORIGIN=https://captcha.example.com
+CAPTCHA_SITE_KEY=YOUR_TURNSTILE_SITE_KEY
+CAPTCHA_SECRET_KEY=YOUR_TURNSTILE_SECRET_KEY
+AUTH_TRUST_PROXY=1
+AUTH_SMTP_HOST=smtp.gmail.com
+AUTH_SMTP_USER=your-sender@gmail.com
+AUTH_SMTP_PASSWORD=YOUR_APP_PASSWORD
+AUTH_SMTP_FROM=your-sender@gmail.com
+```
+
+`AUTH_TRUST_PROXY=1` yalnız Caddy gibi güvenilen ve iletilen IP başlıklarını temizleyen ters proxy üzerinden erişim varsa kullanılmalıdır; doğrudan açık sunucuda 0 kalmalıdır.
+
+SMTP yalnız TLS ile port 465 üzerinden bağlanır; sağlayıcı bu portu ve AUTH PLAIN yöntemini desteklemelidir. Gmail kullanılıyorsa iki adımlı doğrulama ve uygulama parolası gerekir (normal hesap parolası değil). Kurumsal kullanımda özel alan adına ait güvenilir SMTP gönderici hesabı önerilir. Sunucudan dışarı TCP/465 ve HTTPS/443 erişimi gerekir. Dosya izinlerini `chmod 600 .env` ile koruyun; anahtar ve parola Git'e/uygulamaya girmemelidir.
+
+Mevcut Compose kurulumunuzdaki bütün override dosyalarını koruyarak yalnız `app` servisini `up -d --build --no-deps app` ile güncelleyin. Tercihen yeni sürümü kurmadan önce CAPTCHA ve SMTP servisini hazırlayın. `curl https://<mevcut-sunucu>/api/auth/settings` yanıtında `registrationAvailable: true` ve `captchaUrl` görünmelidir; bu yalnız yapılandırmanın varlığını, canlı teslimatı değil, gösterir. E-posta ve bot doğrulamasını gerçek kullanıcı hesabıyla uçtan uca deneyin. Android için yeni APK gerekir; eski APK ile kayıt yapılamaz ve CAPTCHA gereken giriş tamamlanamaz.
+
+Canlı SMTP/Turnstile bağlantısı ve fiziksel Android testi bu dağıtımda ayrıca yapılmalıdır.

@@ -26,7 +26,7 @@ test('Five themes include classic and four complete, original licensed sets',()=
  assert.ok(!validTheme('__proto__'));assert.ok(!licensedFile('shahi-white-gray','../LICENSE.txt'))
 })
 test('Theme preferences are private to each account, and all 48 SVGs are served with licenses',async t=>{
- const {server,sockets,state}=await launch()
+ const {server,sockets,state}=await launch({authTest:true})
  if(!server.listening)await once(server,'listening')
  t.after(()=>{for(const w of sockets.clients)w.terminate();server.close()})
  const origin='http://127.0.0.1:'+server.address().port

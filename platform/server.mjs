@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } from 'node:crypto'
 import { promisify } from 'node:util'
+import {isIP} from 'node:net'
 import { mkdirSync, readFileSync, existsSync, statSync, createReadStream } from 'node:fs'
 import { resolve, extname, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -17,6 +18,7 @@ import {tasks} from './tasks.mjs'
 import {createNativeStudy} from './native-study.mjs'
 import {createQuality} from './quality22.mjs'
 import {createClassMedia} from './class-media.mjs'
+import {createAuthSecurity} from './auth-security.mjs'
 const digest = (x) => createHash('sha256').update(x).digest('hex')
 const derive = (pw, salt) => promisify(scrypt)(pw, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 67108864 })
 const types = {
@@ -37,9 +39,12 @@ export function validateBind(host,port,origin,localTest=false){
     if(host!=='0.0.0.0'||port!==8787||origin!=='http://127.0.0.1:8787')throw Error('Yerel Docker testi yalnız http://127.0.0.1:8787 için kullanılabilir.')
   }else if(host!=='127.0.0.1'&&!origin?.startsWith('https://'))throw Error('Dış erişim için HTTPS ORIGIN zorunludur.')
 }
-export async function launch({ redisUrl, file = ':memory:', port = 0, host = '127.0.0.1', origin, localTest=false } = {}) {
+export async function launch({ redisUrl, file = ':memory:', port = 0, host = '127.0.0.1', origin, localTest=false, authTest=false, authOptions={} } = {}) {
   const state = await store(file),
     { stmt, command, tick, authorized } = state
+  const authSecurity=await createAuthSecurity(state.db,{origin,...authOptions})
+  const captchaSettings=authSecurity.settings()
+  const captchaFrame=captchaSettings.captchaUrl?' '+new URL(captchaSettings.captchaUrl).origin:''
   const progress = await createProgress(state.db)
   const nativeStudy = await createNativeStudy(state.db,progress,command)
   await state.db.exec('CREATE TABLE IF NOT EXISTS piece_preferences(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, theme TEXT NOT NULL)')
@@ -154,7 +159,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' ws: wss:"+sfuConnect,
+      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' ws: wss:"+sfuConnect+"; frame-src 'self'"+captchaFrame,
     )
     function reply(data, status = 200) {
       res.writeHead(status, { 'Content-Type': 'application/json' })
@@ -168,6 +173,14 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
       if(req.method==='GET'&&path==='/health/ready'){
         const ok=await ready()
         return reply({status:ok?'ready':'unavailable'},ok?200:503)
+      }
+      if(req.method==='GET'&&path==='/api/auth/settings')return reply(captchaSettings)
+      if(req.method==='GET'&&path==='/auth-captcha'){
+        const parent=origin||'http://127.0.0.1:'+server.address().port
+        const page=authSecurity.page(url.searchParams.get('action'),parent)
+        if(!page)return reply({error:'Güvenlik doğrulaması kullanılamıyor.'},503)
+        res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'self' "+parent+"; base-uri 'none'; object-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'")
+        res.writeHead(200,{'Content-Type':types['.html']});return res.end(page.html)
       }
       const token = session(req),
         uid = await user(token)
@@ -279,7 +292,10 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
           for (let ws of sockets.clients) if (ws.token === token) ws.close(4001)
           return reply({})
         }
-        await limit(req.socket.remoteAddress, 40)
+        // Trust forwarded addresses only when explicitly deployed behind the trusted proxy.
+        const forwarded=String(req.headers['x-forwarded-for']||'').trim()
+        const authSource=process.env.AUTH_TRUST_PROXY==='1'&&isIP(forwarded)?forwarded:req.socket.remoteAddress
+        await limit(authSource, 40)
         ensure(pending < 4, 'Sunucu meşgul. Tekrar deneyin.')
         if (a.op === 'delete') {
           ensure(uid && typeof a.password === 'string' && a.password.length <= 128)
@@ -295,19 +311,27 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
           for (const ws of sockets.clients) if (ws.uid === uid) ws.close(4001)
           return reply({})
         }
-        ensure(typeof a.handle === 'string')
+        ensure(typeof a.handle === 'string'&&a.handle.length<=128)
         const name = a.handle.trim().toLowerCase()
+        if(a.op==='registerStart'){
+          ensure(/^[a-z0-9._-]{4,32}$/.test(name),'Kullanıcı adını kontrol edin.')
+          await limit('register-email:'+authSource,12)
+          return reply(await authSecurity.startEmail(a,name))
+        }
         ensure(
           ['register', 'login', 'reset', 'rotate'].includes(a.op) &&
             /^[a-z0-9._-]{4,32}$/.test(name) &&
             typeof a.password === 'string' &&
-            a.password.length >= 12 &&
+            a.password.length >= (a.op==='login'?1:12) &&
             a.password.length <= 128,
           'Kullanıcı adını ve parolayı kontrol edin.',
         )
-        await limit('name:' + name, 8)
+        await limit('name:' + a.op + ':' + name, 8)
         const admission = normalizeAdmission(a)
+        const verification=a.op==='register'&&!authTest?await authSecurity.checkEmail(a,name):null
+        if(a.op==='login'&&!authTest&&await authSecurity.required(name,authSource))await authSecurity.captcha(a.captchaToken,'login')
         const account = await stmt('SELECT * FROM accounts WHERE handle=?').get(name)
+        if(a.op==='rotate')ensure(uid&&account?.id===uid,'Bu işlem için yetkiniz yok.')
         const salt = (a.op === 'reset' ? null : account?.salt) || randomBytes(16).toString('hex')
         pending++
         let value
@@ -315,6 +339,10 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
           value = await derive(a.password, salt)
         } finally {
           pending--
+        }
+        if(a.op==='login'&&(!account||!timingSafeEqual(value,Buffer.from(account.digest,'hex')))){
+          const captchaRequired=!authTest&&await authSecurity.failed(name,authSource)
+          return reply({error:'Kullanıcı adı veya parola hatalı.',code:captchaRequired?'CAPTCHA_REQUIRED':'LOGIN_FAILED'},captchaRequired?403:400)
         }
         const recovery = randomBytes(20).toString('hex')
         const raw = randomBytes(32).toString('hex')
@@ -324,6 +352,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
             ensure(!account, 'Bu kullanıcı adı alınmış.')
             id = randomUUID()
             await stmt('INSERT INTO accounts VALUES(?,?,?,?)').run(id, name, salt, value.toString('hex'))
+            if(verification)await authSecurity.consumeEmail(verification,id)
             const {mode,createSchool}=modeForRegistration(admission)
             await pinMode(state.db,id,mode,createSchool)
           } else {
@@ -366,6 +395,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
           await stmt('DELETE FROM sessions WHERE token=? OR until<=?').run(token, Date.now())
           await stmt('INSERT INTO sessions VALUES(?,?,?)').run(digest(raw), id, Date.now() + 43200000)
         })
+        if(a.op==='login'&&!authTest)await authSecurity.succeeded(name)
         if (a.op === 'reset') for (const ws of sockets.clients) if (ws.uid === id) ws.close(4001)
         cookie(raw, 43200)
         if (admitted) notify(admitted.id)
@@ -415,7 +445,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         if (a.op === 'team') notify(a.code.split('.')[0])
       }
     } catch (e) {
-      reply({ error: e instanceof ProError?e.message:failure(e) }, e instanceof ProError?e.status:400)
+      reply({ error: e.authCode?e.message:e instanceof ProError?e.message:failure(e), ...(e.authCode?{code:e.authCode}:{}) }, e.authCode?e.status:e instanceof ProError?e.status:400)
     }
   })
   server.on('upgrade', async (req, socket, head) => {

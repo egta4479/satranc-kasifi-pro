@@ -202,6 +202,18 @@ private fun Login(m:KasifModel) {
     var nick by remember {mutableStateOf("")}
     var schoolName by remember {mutableStateOf("")}
     var admissionType by remember {mutableStateOf("personal")}
+    var email by remember {mutableStateOf("")}
+    var emailCode by remember {mutableStateOf("")}
+    var verification by remember {mutableStateOf("")}
+    var captchaToken by remember {mutableStateOf("")}
+    var captchaRevision by remember {mutableIntStateOf(0)}
+    var captchaRequired by remember {mutableStateOf(false)}
+    var authSettings by remember {mutableStateOf<JSONObject?>(null)}
+    fun renewCaptcha(){captchaToken="";captchaRevision++}
+    fun resetVerification(){verification="";emailCode="";renewCaptcha()}
+    LaunchedEffect(Unit){authSettings=runCatching{m.api.request("/api/auth/settings")}.getOrNull()}
+    LaunchedEffect(register,mode,admissionType){resetVerification();captchaRequired=false}
+
     Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(KasifForest)){
         Row(Modifier.padding(20.dp),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -222,14 +234,47 @@ private fun Login(m:KasifModel) {
         if(admissionType=="create") OutlinedTextField(schoolName,{schoolName=it},label={Text("Okul adı")},modifier=Modifier.fillMaxWidth())
         Row(verticalAlignment=Alignment.CenterVertically){Checkbox(consent,{consent=it});Text("Yetişkin onayı var / yetkiliyim")}
     }
-    OutlinedTextField(handle,{handle=it},label={Text("Kullanıcı adı")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(handle,{handle=it;if(verification.isNotBlank())resetVerification()},label={Text("Kullanıcı adı")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(pass,{pass=it},label={Text("Parola")},singleLine=true,visualTransformation=if(showPassword)androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),trailingIcon={TextButton(onClick={showPassword=!showPassword}){Text(if(showPassword)"Gizle" else "Göster")}},modifier=Modifier.fillMaxWidth())
     if(register) Text("Kullanıcı adı 4–32 karakter, parola en az 12 karakter. Kişisel bilgilerini kullanıcı adına yazma. Güvenli kullanıcı adın maçlarda görünebilir.")
-    Button(enabled=!m.busy&&handle.isNotBlank()&&pass.length>=12&&(!register||consent),onClick={
+    if(register){
+        OutlinedTextField(email,{email=it;if(verification.isNotBlank())resetVerification()},label={Text("E-posta adresi")},singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Email))
+        Text("Veli e-postası kullanılabilir. Adres diğer oyunculara gösterilmez.",style=MaterialTheme.typography.bodySmall)
+        if(verification.isBlank()){
+            key(captchaRevision){AuthCaptcha(authSettings?.optString("captchaUrl").orEmpty(),"register"){captchaToken=it}}
+            TextButton(onClick={renewCaptcha()},enabled=!m.busy){Text("Doğrulamayı yenile")}
+            OutlinedButton(enabled=!m.busy&&captchaToken.isNotBlank()&&email.isNotBlank()&&handle.trim().matches(Regex("[A-Za-z0-9._-]{4,32}"))&&authSettings?.optBoolean("registrationAvailable")==true,onClick={
+                m.action{
+                    try{
+                        val r=m.api.request("/api/auth",json("op" to "registerStart","handle" to handle.trim(),"email" to email.trim(),"captchaToken" to captchaToken))
+                        verification=r.getString("verificationId")
+                    }finally{renewCaptcha()}
+                }
+            },modifier=Modifier.fillMaxWidth()){Text("E-posta doğrulama kodu gönder")}
+        }else{
+            Text("Kod gönderildi. E-postanı ve spam klasörünü kontrol et. Kod 10 dakika geçerli.",style=MaterialTheme.typography.bodySmall)
+            OutlinedTextField(emailCode,{emailCode=it.filter(Char::isDigit).take(6)},label={Text("6 haneli doğrulama kodu")},singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Number))
+            TextButton(onClick={resetVerification()},enabled=!m.busy){Text("Yeni kod iste")}
+        }
+        if(authSettings!=null&&authSettings?.optBoolean("registrationAvailable")!=true)Text("Kayıt hizmeti hazır değil. Yöneticinle iletişime geç.")
+    }
+    if(!register&&captchaRequired){
+        Text("Güvenliğin için doğrulamayı tamamla.")
+        key(captchaRevision){AuthCaptcha(authSettings?.optString("captchaUrl").orEmpty(),"login"){captchaToken=it}}
+        TextButton(onClick={renewCaptcha()},enabled=!m.busy){Text("Doğrulamayı yenile")}
+    }
+    Button(enabled=!m.busy&&handle.isNotBlank()&&pass.length>=(if(register)12 else 1)&&(!register||(consent&&verification.isNotBlank()&&emailCode.length==6))&&(register||!captchaRequired||captchaToken.isNotBlank()),onClick={
+
         m.action {
             val body=json("op" to if(register)"register" else "login","handle" to handle.trim(),"password" to pass,"expectedMode" to mode)
             if(register) body.put("admission",json("kind" to admissionType,"adultConfirmed" to consent,"name" to nick,"code" to code,"role" to role,"schoolName" to schoolName))
-            val r=m.api.request("/api/auth",body)
+            if(register){
+                body.put("email",email.trim());body.put("verificationId",verification);body.put("emailCode",emailCode)
+            }else if(captchaRequired)body.put("captchaToken",captchaToken)
+            val r=try{m.api.request("/api/auth",body)}catch(e:ApiError){
+                if(!register){if(e.code=="CAPTCHA_REQUIRED")captchaRequired=true;renewCaptcha()}
+                throw e
+            }
             if(r.optString("mode")!=mode){m.api.request("/api/auth",json("op" to "logout"));m.api.forget();error("Hesap türü uyuşmuyor.")}
             m.mode=mode
             m.handle=handle.trim();m.recovery=r.optString("recovery");pass="";m.logged=true

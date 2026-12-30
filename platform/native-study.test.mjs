@@ -5,7 +5,7 @@ import {launch} from './server.mjs'
 import {tasks} from './tasks.mjs'
 import {fixtureMode} from './test-fixture.mjs'
 test('native student study: authenticated catalog, legal moves, no duplicate completion and shared progress',async t=>{
- const {server,state,sockets}=await launch()
+ const {server,state,sockets}=await launch({authTest:true})
  if(!server.listening)await once(server,'listening')
  t.after(()=>{for(const w of sockets.clients)w.terminate();server.close()})
  const root='http://127.0.0.1:'+server.address().port

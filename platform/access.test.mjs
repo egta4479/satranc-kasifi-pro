@@ -10,7 +10,7 @@ const create={kind:'create',name:'Yönetici Takma Adı',schoolName:'Rol Test Oku
 const personal={kind:'personal',adultConfirmed:true}
 const join=(role,code)=>({kind:'join',role,code,name:'Takma Ad',adultConfirmed:true})
 test('Server pins student, guardian and institutional roles; one-step teacher enrollment + license rollback',{timeout:25000},async t=>{
- const {server,state}=await launch()
+ const {server,state}=await launch({authTest:true})
  if(!server.listening)await once(server,'listening')
  t.after(()=>server.close())
  const origin='http://127.0.0.1:'+server.address().port

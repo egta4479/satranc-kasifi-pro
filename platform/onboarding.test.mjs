@@ -18,7 +18,7 @@ test('Excel CSV nickname import and private invitation link + QR',()=>{
  assert.ok(q.getModuleCount()>21);assert.equal(q.isDark(0,0),true)
 })
 test('Atomic onboarding, role-scoped one-use admissions, teacher bulk invitations and class changes',async t=>{
- const {server,state}=await launch()
+ const {server,state}=await launch({authTest:true})
  if(!server.listening)await once(server,'listening')
  t.after(()=>server.close())
  const base='http://127.0.0.1:'+server.address().port

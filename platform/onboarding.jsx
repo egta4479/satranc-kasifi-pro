@@ -11,9 +11,34 @@ export const pathByRole={Oyuncu:'student',Öğretmen:'teacher',Veli:'parent'}
 function Choice({title,detail,icon:Icon,tone='mint',onClick}){
  return <button type="button" className="entry-choice" onClick={onClick}><span className={'pro-icon '+tone}><Icon/></span><span><strong>{title}</strong><small>{detail}</small></span><ArrowRight className="entry-arrow"/></button>
 }
+function Captcha({url,action,revision,onToken}){
+ const frame=useRef(null)
+ useEffect(()=>{
+  if(!url)return
+  const origin=new URL(url).origin
+  const listen=e=>{if(e.origin===origin&&e.source===frame.current?.contentWindow&&e.data?.type==='kasif-captcha'&&e.data.action===action&&typeof e.data.token==='string')onToken(e.data.token)}
+  window.addEventListener('message',listen);return()=>window.removeEventListener('message',listen)
+ },[url,action,onToken,revision])
+ if(!url)return <p role="status">Güvenlik doğrulama hizmeti henüz hazır değil.</p>
+ return <iframe ref={frame} key={revision} title="Güvenlik doğrulaması" src={url+'?action='+action} style={{border:0,width:'100%',height:205}}/>
+}
 export function Entry({invite,onAuth,onGuest,busy,error,setError}){
  const [stage,S]=useState(invite?'form':'choose'),[path,P]=useState(invite?pathByRole[invite.role]:''),[kind,K]=useState(invite?'join':'personal'),[action,A]=useState('register'),[show,V]=useState(false),[code,C]=useState(invite?.code||''),[handle,H]=useState(''),[nickname,N]=useState(''),[school,SC]=useState(''),[confirmed,CF]=useState(false)
+ const [settings,Settings]=useState(null),[email,E]=useState(''),[emailCode,EC]=useState(''),[verification,VC]=useState(''),[captchaRequired,CR]=useState(false),[captchaToken,CT]=useState(''),[captchaRevision,REV]=useState(0),[sending,Sending]=useState(false),[emailStatus,ES]=useState('')
  const heading=useRef(null)
+ const renewCaptcha=()=>{CT('');REV(x=>x+1)}
+ const resetVerification=()=>{VC('');EC('');ES('');renewCaptcha()}
+ useEffect(()=>{fetch('/api/auth/settings').then(r=>r.json()).then(Settings).catch(()=>Settings({}))},[])
+ useEffect(()=>{resetVerification();CR(false)},[action,path,kind,stage])
+ async function sendCode(){
+  if(!captchaToken||!email||!handle)return
+  Sending(true);setError('');ES('')
+  try{
+   const r=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'registerStart',handle,email,captchaToken})})
+   const d=await r.json();if(!r.ok)throw Error(d.error||'Kod gönderilemedi.')
+   VC(d.verificationId);EC('');ES('Kod gönderildi. E-postanı ve spam klasörünü kontrol et. Kod 10 dakika geçerli.')
+  }catch(e){setError(e.message)}finally{Sending(false);renewCaptcha()}
+ }
  useEffect(()=>{heading.current?.focus()},[stage,action])
  const begin=(p,k)=>{P(p);K(k);A('register');S('form');setError('');CF(false)}
  const choose=p=>{P(p);S('route');setError('')}
@@ -25,13 +50,17 @@ export function Entry({invite,onAuth,onGuest,busy,error,setError}){
   const f=Object.fromEntries(new FormData(e.currentTarget))
   if(action==='register'&&f.password!==f.repeat){setError('Parolalar aynı olmalıdır.');return}
   const payload={op:action,handle,password:f.password}
+  if(action==='register'){payload.email=email;payload.verificationId=verification;payload.emailCode=emailCode}
+  if(action==='login'&&captchaRequired)payload.captchaToken=captchaToken
   if(action==='register'&&path==='student')payload.showUsername=f.showUsername==='on'
   if(action==='login'&&path)payload.expectedMode=path==='student'?'student':path==='parent'?'parent':'staff'
   if(action==='reset')payload.code=f.recovery
   else if(kind==='join')payload.admission={kind,role:roleByPath[path],name:nickname,code,adultConfirmed:confirmed}
   else if(kind==='create')payload.admission={kind,name:nickname,schoolName:school,adultConfirmed:confirmed}
   else if(action==='register')payload.admission={kind:'personal',adultConfirmed:confirmed}
-  await onAuth(payload)
+  const result=await onAuth(payload)
+  if(action==='login'&&result?.code==='CAPTCHA_REQUIRED')CR(true)
+  if(action==='login'&&result?.error)renewCaptcha()
  }
  const formTitle=action==='reset'?'Parolanı yenile':kind==='join'?(action==='login'?'Giriş yap ve okula katıl':'Hesap oluştur ve okula katıl'):kind==='create'?(action==='login'?'Giriş yap ve okul oluştur':'Hesap ve okul oluştur'):action==='login'?'Hesabına giriş yap':'Hesabını oluştur'
  return <div className="entry-layout"><div className="entry-brand-panel"><div className="brand"><img src="/favicon.svg" alt=""/>Satranç Kaşifi <span>Pro</span></div><div className="entry-story"><h1>Satrançta ilk adımın burada.</h1><p>Öğren, antrenman yap ve okulunla birlikte yarış.</p></div><div className="entry-brand-bottom"><BookOpen/> Türkçe dersler · Kişisel antrenman · Okul turnuvaları</div></div>
@@ -54,15 +83,25 @@ export function Entry({invite,onAuth,onGuest,busy,error,setError}){
   <form onSubmit={submit} className="entry-form">
    {kind==='join'&&<div className="entry-context"><label>Davet kodu<input value={code} onChange={e=>C(e.target.value)} required maxLength={73} placeholder="Okulundan aldığın kod" autoComplete="off" spellCheck={false}/></label><small>Kod tek kullanımlık ve 7 gün geçerlidir.</small></div>}
    {kind==='create'&&<label>Okul veya kulüp adı<input value={school} onChange={e=>SC(e.target.value)} required minLength={2} maxLength={54}/></label>}
-   <label>Kullanıcı adı<input value={handle} onChange={e=>H(e.target.value)} required pattern={'[A-Za-z0-9._\\-]{4,32}'} autoComplete="username" placeholder="Örnek: mavi.at"/>{action==='register'&&<small>4–32 karakter; İngilizce harf, rakam, nokta, alt çizgi veya kısa çizgi.</small>}</label>
+   <label>Kullanıcı adı<input value={handle} onChange={e=>{H(e.target.value);if(verification)resetVerification()}} required pattern={'[A-Za-z0-9._\\-]{4,32}'} autoComplete="username" placeholder="Örnek: mavi.at"/>{action==='register'&&<small>4–32 karakter; İngilizce harf, rakam, nokta, alt çizgi veya kısa çizgi.</small>}</label>
    {action==='register'&&path==='student'&&<label className="entry-consent"><input type="checkbox" name="showUsername" defaultChecked/><span>Kullanıcı adım maçlarda görünsün<small>Rakiplerin ve izinli sıralamalardaki oyuncular bu adı görebilir. Gerçek ad, telefon veya başka kişisel bilgi kullanma.</small></span></label>}
    {kind!=='personal'&&<label>Görünen takma ad<input value={nickname} onChange={e=>N(e.target.value)} required minLength={2} maxLength={54} placeholder="Örnek: Mavi At"/><small>Gerçek adını veya iletişim bilgilerini yazma.</small></label>}
    {action==='reset'&&<label>Kurtarma kodu<input name="recovery" required maxLength={42} autoComplete="off"/></label>}
-   <label>{action==='reset'?'Yeni parola':'Parola'}<span className="entry-password"><input name="password" required type={show?'text':'password'} minLength={12} maxLength={128} autoComplete={action==='login'?'current-password':'new-password'} placeholder="En az 12 karakter"/><button type="button" aria-label={show?'Parolayı gizle':'Parolayı göster'} onClick={()=>V(!show)}>{show?<EyeOff/>:<Eye/>}</button></span></label>
+   <label>{action==='reset'?'Yeni parola':'Parola'}<span className="entry-password"><input name="password" required type={show?'text':'password'} minLength={action==='login'?1:12} maxLength={128} autoComplete={action==='login'?'current-password':'new-password'} placeholder="En az 12 karakter"/><button type="button" aria-label={show?'Parolayı gizle':'Parolayı göster'} onClick={()=>V(!show)}>{show?<EyeOff/>:<Eye/>}</button></span></label>
    {action==='register'&&<label>Parolayı tekrar yaz<input name="repeat" required type={show?'text':'password'} minLength={12} maxLength={128} autoComplete="new-password"/></label>}
    {(action==='register'||kind!=='personal')&&<label className="entry-consent"><input type="checkbox" checked={confirmed} onChange={e=>CF(e.target.checked)} required/><span>{kind==='create'?'Yetişkinim ve bu okul veya kulüp adına işlem yapmaya yetkiliyim.':'Yetişkinim veya bu işlemi velimle birlikte yapıyorum.'}<small>Çocuk hesapları için veli gözetimi gerekir.</small></span></label>}
+   {action==='register'&&<section className="entry-context">
+    <label>E-posta adresi<input type="email" value={email} onChange={e=>{E(e.target.value);if(verification)resetVerification()}} required autoComplete="email" maxLength={254}/></label>
+    <small>Veli e-postası da kullanılabilir. E-posta adresi diğer oyunculara gösterilmez.</small>
+    {!verification&&<><Captcha url={settings?.captchaUrl} action="register" revision={captchaRevision} onToken={CT}/><button type="button" onClick={renewCaptcha} disabled={sending||busy}>Doğrulamayı yenile</button></>}
+    {verification&&<><label>6 haneli doğrulama kodu<input value={emailCode} onChange={e=>EC(e.target.value.replace(/\D/g,'').slice(0,6))} required pattern="[0-9]{6}" inputMode="numeric" autoComplete="one-time-code"/></label><button type="button" onClick={resetVerification} disabled={busy||sending}>Yeni kod iste</button></>}
+    {!verification&&<button type="button" disabled={sending||busy||!captchaToken||!email||!/^[a-zA-Z0-9._-]{4,32}$/.test(handle.trim())||!settings?.registrationAvailable} onClick={sendCode}>{sending?'Gönderiliyor…':'E-posta doğrulama kodu gönder'}</button>}
+    {emailStatus&&<p role="status">{emailStatus}</p>}
+    {settings&&!settings.registrationAvailable&&<p role="status">Kayıt hizmeti hazır değil. Yöneticinle iletişime geç.</p>}
+   </section>}
+   {action==='login'&&captchaRequired&&<section className="entry-context"><p>Güvenliğin için doğrulamayı tamamla.</p><Captcha url={settings?.captchaUrl} action="login" revision={captchaRevision} onToken={CT}/><button type="button" onClick={renewCaptcha} disabled={busy}>Doğrulamayı yenile</button></section>}
    {error&&<p role="alert">{error}</p>}
-   <button className="primary" type="submit" disabled={busy}>{busy?'İşlem yapılıyor…':formTitle}<ArrowRight/></button>
+   <button className="primary" type="submit" disabled={busy||sending||(action==='register'&&(!verification||emailCode.length!==6))||(action==='login'&&captchaRequired&&!captchaToken)}>{busy?'İşlem yapılıyor…':formTitle}<ArrowRight/></button>
   </form>
   <div className="entry-bottom">
    {action!=='reset'&&<button className="link" type="button" disabled={busy} onClick={()=>{if(action==='login'&&kind==='personal'&&path!=='student'){setError('');if(path)S('route');else S('choose')}else{A(action==='login'?'register':'login');setError('')}}}>{action==='login'?'Yeni hesap oluştur':'Zaten hesabım var, giriş yap'}</button>}
@@ -70,7 +109,7 @@ export function Entry({invite,onAuth,onGuest,busy,error,setError}){
    {action==='reset'&&<button className="link" type="button" onClick={login}>Girişe dön</button>}
   </div>
  </>}
- <div className="entry-security"><ShieldCheck/> Hesaplar takma adla açılır. E-posta veya gerçek ad gerekmez.</div>
+ <div className="entry-security"><ShieldCheck/> Yeni hesaplar e-posta doğrulamasıyla açılır. Gerçek ad gerekmez.</div>
  </section></div>
 }
 export function JoinExisting({invite,accountMode,onJoin,onCancel,busy,error}){

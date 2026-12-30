@@ -41,6 +41,14 @@ services:
     ports: ["127.0.0.1:8787:8787"]
     environment:
       ORIGIN: ${ORIGIN:?HTTPS adresi gerekli}
+      AUTH_TRUST_PROXY: ${AUTH_TRUST_PROXY:-0}
+      CAPTCHA_SITE_KEY: ${CAPTCHA_SITE_KEY:-}
+      CAPTCHA_SECRET_KEY: ${CAPTCHA_SECRET_KEY:-}
+      CAPTCHA_ORIGIN: ${CAPTCHA_ORIGIN:-}
+      AUTH_SMTP_HOST: ${AUTH_SMTP_HOST:-}
+      AUTH_SMTP_USER: ${AUTH_SMTP_USER:-}
+      AUTH_SMTP_PASSWORD: ${AUTH_SMTP_PASSWORD:-}
+      AUTH_SMTP_FROM: ${AUTH_SMTP_FROM:-}
       DATABASE_URL: postgres://kasif:${DB_PASSWORD}@db:5432/kasif
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       LICENSE_KEY: ${LICENSE_KEY:?LICENSE_KEY gerekli}

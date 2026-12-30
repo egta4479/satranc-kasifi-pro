@@ -18,7 +18,7 @@ test('Shared catalogue uses identical V19 identifiers, positions and solutions',
  assert.throws(()=>validateData({'sk-a':'x'.repeat(3*1024*1024+1)}))
 })
 test('Pro accounts, consent boundaries, revisions, school reports, assignment separation and deletion', async t=>{
- const {server,state}=await launch()
+ const {server,state}=await launch({authTest:true})
  if(!server.listening)await once(server,'listening')
  t.after(()=>server.close())
  const origin='http://127.0.0.1:'+server.address().port

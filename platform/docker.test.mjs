@@ -41,7 +41,7 @@ test('HTTP external bind is rejected except explicit loopback-only Docker test c
  assert.throws(()=>validateBind('0.0.0.0',8787,'http://192.168.0.2:8787',true))
  assert.doesNotThrow(()=>validateBind('0.0.0.0',8787,localOrigin,true))
  assert.doesNotThrow(()=>validateBind('0.0.0.0',8787,'https://chess.example.org'))
- const {server,sockets}=await launch({origin:localOrigin,localTest:true})
+ const {server,sockets}=await launch({origin:localOrigin,localTest:true,authTest:true})
  if(!server.listening)await once(server,'listening')
  t.after(()=>{for(const w of sockets.clients)w.terminate();server.close()})
  const url='http://127.0.0.1:'+server.address().port+'/health/live'

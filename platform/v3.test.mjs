@@ -39,7 +39,7 @@ test('2–100 kişilik liglerde tek eşleşme, renk farkı en çok bir ve seri e
   }
 })
 test('Kurtarma kodu tek kullanımlıktır ve eski oturumları sonlandırır', async (t) => {
-  const { server } = await launch()
+  const { server } = await launch({authTest:true})
   await once(server, 'listening')
   t.after(() => server.close())
   const origin = 'http://127.0.0.1:' + server.address().port

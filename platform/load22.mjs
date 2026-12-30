@@ -8,7 +8,7 @@ import {WebSocket} from 'ws'
 const cluster=process.argv.includes('--cluster'),n=Number(process.argv[2]||240)
 if(cluster&&(process.env.KASIF_LOAD_ISOLATED!=='1'||process.env.TEST_DB!=='postgres://load:synthetic_only@db:5432/kasif_load'||process.env.TEST_REDIS!=='redis://redis:6379'))throw Error('Yalnızca izole Docker yük ortamı desteklenir.')
 if(!Number.isInteger(n)||n<20||n>(cluster?1000:400)||n%2)throw Error('20–1000 (yerel 400) arası çift oyuncu sayısı gerekli.')
-const apps=[];for(let i=0;i<(cluster?2:1);i++){const app=await launch(cluster?{file:process.env.TEST_DB,redisUrl:process.env.TEST_REDIS}:{});apps.push(app);if(!app.server.listening)await once(app.server,'listening')}
+const apps=[];for(let i=0;i<(cluster?2:1);i++){const app=await launch(cluster?{file:process.env.TEST_DB,redisUrl:process.env.TEST_REDIS,authTest:true}:{authTest:true});apps.push(app);if(!app.server.listening)await once(app.server,'listening')}
 const {state}=apps[0],roots=apps.map(a=>'http://127.0.0.1:'+serverPort(a.server)),users=[],ws=[],measure={},notifications=new Map()
 function serverPort(server){return server.address().port}
 const summary=times=>{times.sort((a,b)=>a-b);return {requests:times.length,p50:Math.round(times[Math.ceil(times.length*.5)-1]),p95:Math.round(times[Math.ceil(times.length*.95)-1]),max:Math.round(times.at(-1))}}

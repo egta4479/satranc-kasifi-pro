@@ -92,7 +92,7 @@ test('TURN configuration uses a strong generated secret and rejects private IPs/
 })
 
 test('New media and guest league APIs require an authenticated session; concurrent local readiness',async t=>{
- const {server}=await launch();if(!server.listening)await once(server,'listening');t.after(()=>server.close())
+ const {server}=await launch({authTest:true});if(!server.listening)await once(server,'listening');t.after(()=>server.close())
  const base='http://127.0.0.1:'+server.address().port
  for(const path of ['/api/class-media','/api/guest-league','/api/quality']){
   const r=await fetch(base+path,{method:'POST',headers:{origin:base,'Content-Type':'application/json'},body:JSON.stringify({op:'list'})})

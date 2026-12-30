@@ -147,7 +147,7 @@ test('103 ders ve 6000 bulmaca yasal hamlelerden oluşur', async () => {
   }
 })
 test('HTTP kayıt, iki farklı hesapla WebSocket maçı, kopma, tekrar bağlanma ve çıkış', async (t) => {
-  const { server, state, sockets } = await launch()
+  const { server, state, sockets } = await launch({authTest:true})
   await once(server, 'listening')
   t.after(() => {
     for (const ws of sockets.clients) ws.terminate()

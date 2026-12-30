@@ -29,7 +29,7 @@ test('Keyboard board boundaries and Turkish readable move notifications (includi
  assert.equal(moveText({color:'w',piece:'p',from:'e7',to:'e8',promotion:'q',san:'e8=Q+'}),'Beyaz piyon, e7 karesinden e8 karesine, vezir oldu, şah çekti.')
 })
 test('Teacher assigns several tasks atomically to one class; invalid IDs, duplicates and student roles rejected',async t=>{
- const {server,state}=await launch();if(!server.listening)await once(server,'listening');t.after(()=>server.close())
+ const {server,state}=await launch({authTest:true});if(!server.listening)await once(server,'listening');t.after(()=>server.close())
  await fixtureAccount(state,'teacher','staff',true)
  await fixtureAccount(state,'learner','student')
  let s=await state.command('teacher',{op:'create',name:'Örnek okul',nick:'Öğretmen'})

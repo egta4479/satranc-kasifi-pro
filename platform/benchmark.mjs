@@ -12,7 +12,7 @@ const servers = [],
   clients = new Map()
 try {
   for (let i = 0; i < 2; i++) {
-    let app = await launch({ file, redisUrl })
+    let app = await launch({ file, redisUrl,authTest:true })
     servers.push(app)
     await once(app.server, 'listening')
   }

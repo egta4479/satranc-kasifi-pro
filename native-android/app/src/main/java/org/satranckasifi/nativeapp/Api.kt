@@ -23,7 +23,7 @@ class Api(private val origin: String) {
         try {
             connection.instanceFollowRedirects = false
             connection.connectTimeout = 12000
-            connection.readTimeout = 12000
+            connection.readTimeout = if(body?.optString("op")=="registerStart")28000 else 12000
             connection.setRequestProperty("Accept", "application/json")
             if (cookie.isNotEmpty()) connection.setRequestProperty("Cookie", cookie)
             if (body != null) {
@@ -39,7 +39,7 @@ class Api(private val origin: String) {
                 ?.bufferedReader()?.use { it.readText() } ?: ""
             val result = runCatching { JSONObject(raw) }.getOrElse { json("error" to "Sunucu yanıtı okunamadı ($status).") }
             if (status !in 200..299 || result.has("error"))
-                throw ApiError(result.optString("error", "Bağlantı başarısız ($status)."), status)
+                throw ApiError(result.optString("error", "Bağlantı başarısız ($status)."), status, result.optString("code"))
             if (path == "/api/auth") {
                 connection.getHeaderField("Set-Cookie")?.substringBefore(';')?.let {
                     if (it.matches(Regex("okul=[a-f0-9]{64}"))) cookie = it
@@ -62,4 +62,4 @@ class Api(private val origin: String) {
         android.webkit.CookieManager.getInstance().setCookie(origin,"okul=; Path=/; Max-Age=0; Secure; HttpOnly")
     }
 }
-class ApiError(message: String, val status: Int): Exception(message)
+class ApiError(message: String, val status: Int, val code: String = ""): Exception(message)

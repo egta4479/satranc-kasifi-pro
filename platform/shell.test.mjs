@@ -37,7 +37,7 @@ test('Shared shell navigation is role-safe and preserves academy scope',()=>{
 })
 
 test('Academy documents and root serve the same shell assets; original study routes remain protected', {timeout:12000},async t=>{
- const {server,sockets}=await launch()
+ const {server,sockets}=await launch({authTest:true})
  if(!server.listening)await once(server,'listening')
  t.after(()=>{for(const w of sockets.clients)w.terminate();server.close()})
  const url='http://127.0.0.1:'+server.address().port

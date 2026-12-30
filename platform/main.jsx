@@ -40,13 +40,14 @@ function Root() {
     try {
       const res=await fetch('/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(a)})
       const data=await res.json()
-      if(!res.ok)throw Error(data.error||'İşlem tamamlanamadı.')
+      if(!res.ok){F(data.error||'İşlem tamamlanamadı.');return data}
       if(a.op==='logout'){localStorage.removeItem('kasif-active');sessionStorage.clear();SS('');history.replaceState(null,'','/')}
       loadPieceTheme()
       C(data.recovery||'');L(!!data.logged);U(!!data.operator);AM(data.mode||null);CC(!!data.canCreate);G(false);I(null);J(false);CR(false)
       if(data.school)openSchool(data.school.id)
       else {Sec('');M('home')}
-    }catch(e){F(e.message)}finally{B(false)}
+    return data
+    }catch(e){F(e.message);return {error:e.message}}finally{B(false)}
   }
   async function joinSchool(a){
     B(true);F('')

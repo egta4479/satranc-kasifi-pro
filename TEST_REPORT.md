@@ -177,3 +177,8 @@ ile kontrol edilmelidir; kamera/mikrofon aktarım ve fiziksel cihaz testi yapıl
 - `node --test platform/play.test.mjs platform/trickle-ice.test.mjs platform/media-attempt.test.mjs platform/call-layout.test.mjs platform/call-consent.test.mjs platform/media24.test.mjs platform/docker.test.mjs`: 27/27 başarılı. Erken SDP, ICE adaylarının doğrulanması/sıralanması, uzak SDP öncesi tamponlama, cihaz sahipliği, bitiş/dedup, güvenlik tercihi iptali ve eski istemci/TURN tam SDP uyumu test edildi.
 - `npm run okul:build`: başarılı (588 dosya). Gerçek Chromium döngü testi denendi; geliştirme ortamındaki Chromium ikilisi bulunmadığı için çalıştırılamadı. Android SDK/Gradle mevcut değil, Android GitHub CI ve gerçek cihaz testi gerekir.
 - Bağlantı hızındaki iyileşme henüz ölçülmedi. Önceki sürümün kullanıcı tarafından bildirilen yaklaşık 20 saniyelik süresi karşılaştırma noktasıdır.
+
+### Sunucu/web 2.5.0 / Native 0.3.13 — CAPTCHA ve e-posta
+- `npm run okul:build` başarılı; `npm test`: 97/97 platform testi ve v19 regresyon kontrolleri başarılı.
+- Yeni üretim akışı testlerinde sahte/eksik/yanlış amaçlı CAPTCHA, yinelenen CAPTCHA, doğrulamasız kayıt, e-posta/hesap uyuşmazlığı, süresi dolmuş kod ve 5 yanlış kod reddedildi. Tek kullanımlık kodla başarılı hesap oluşturma, aynı veli e-postasının ayrı doğrulama ile kullanımı, 3 hatalı hesap girişi/6 kaynak hatası, mevcut hesabın korunması ve eksik sağlayıcı yapılandırmasında kayıt reddi doğrulandı.
+- Sağlayıcılar test doubles ile sınandı; gerçek Turnstile, SMTP teslimatı ve fiziksel Android cihaz üzerinde CAPTCHA henüz doğrulanmadı. Android SDK bu çalışma ortamında yok; Gradle derlemesi GitHub Actions'ta doğrulanmalıdır.
