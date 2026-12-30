@@ -62,6 +62,7 @@ private val kasifTypography=Typography(
 class KasifModel : ViewModel() {
     val api = Api(BuildConfig.SERVER_ORIGIN)
     var logged by mutableStateOf(false)
+    var pieceTheme by mutableStateOf(CLASSIC_THEME)
     var mode by mutableStateOf("student")
     var assignment by mutableStateOf<JSONObject?>(null)
     var offline by mutableStateOf(false)
@@ -139,6 +140,10 @@ class MainActivity : ComponentActivity() {
 private val tabs=listOf("Ana Sayfa","Eğitimim","Maç Yap","Turnuvalar","Gelişimim","Ayarlar")
 @Composable
 fun KasifApp(m: KasifModel) {
+    CompositionLocalProvider(LocalPieceTheme provides if(m.logged)m.pieceTheme else CLASSIC_THEME){ KasifAppContent(m) }
+}
+@Composable
+private fun KasifAppContent(m:KasifModel){
     var tab by rememberSaveable(m.logged) { mutableIntStateOf(0) }
     LaunchedEffect(m.notificationOpen){
         if(m.notificationOpen>0&&m.logged&&m.mode=="student"){
@@ -149,6 +154,17 @@ fun KasifApp(m: KasifModel) {
     val playTab=m.logged&&m.mode=="student"&&tab==2
     val inMatch=playTab&&(m.liveGame!=null||m.historyGame!=null)&&!m.botMode
     val academyVisible=m.logged&&m.mode=="student"&&tab==1&&m.fullAcademy
+    // Refresh the shared account preference when switching areas, including after
+    // returning from the embedded web academy. Never replace a newer local selection.
+    LaunchedEffect(m.logged,m.handle,tab,academyVisible){
+        if(m.logged&&!academyVisible){
+            val before=m.pieceTheme
+            try{
+                val response=m.api.request("/api/piece-theme")
+                if(response.optBoolean("logged")&&m.pieceTheme==before)m.pieceTheme=response.optString("theme",CLASSIC_THEME)
+            }catch(e:CancellationException){throw e}catch(_:Exception){/* keep the last known theme */}
+        }
+    }
     val menu=if(m.mode=="student")tabs else listOf("Okullarım","İzinler","Ayarlar")
     val academySession=remember(m.logged,m.handle){AcademySession()}
     DisposableEffect(academySession){onDispose{academySession.close()}}
@@ -291,6 +307,7 @@ private fun Login(m:KasifModel) {
             }
             if(r.optString("mode")!=mode){m.api.request("/api/auth",json("op" to "logout"));m.api.forget();error("Hesap türü uyuşmuyor.")}
             m.mode=mode
+            m.pieceTheme=CLASSIC_THEME
             m.handle=handle.trim();m.recovery=r.optString("recovery");pass="";m.logged=true
         }
     },modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)) { Text(if(register)"Hesap oluştur" else "Giriş yap") }
@@ -494,7 +511,7 @@ internal fun Board(fen:String,black:Boolean,legal:List<String>,enabled:Boolean,
                                 else -> selected=""
                             }
                         },contentAlignment=Alignment.Center) {
-                        if(p!=null) ClassicPiece(p,Modifier.fillMaxSize(.90f))
+                        if(p!=null) ThemedPiece(p,Modifier.fillMaxSize(.90f))
                         if(target&&p==null)Box(Modifier.fillMaxSize(.24f).clip(androidx.compose.foundation.shape.CircleShape).background(Green.copy(alpha=.55f)))
                         val (rankLabel,fileLabel)=labels[rank*8+file]
                         val edgeColor=if(light||useContrast)Dark else Color(0xFFF7FBEF)
@@ -543,6 +560,7 @@ private fun Progress(m:KasifModel,onStudy:()->Unit) {
 private fun Settings(m:KasifModel) {
     Headline("Ayarlar","Hesabın ve bağlantın")
     Info("Hesap",m.handle)
+    PieceThemePicker(m)
     if(m.mode=="student") { StudentJoin(m); CallNotificationSettings(); ReminderSettings() }
     Permissions(m)
     Info("Sunucu",BuildConfig.SERVER_ORIGIN)

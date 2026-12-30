@@ -73,6 +73,7 @@ internal fun PlayLobby(m:KasifModel){
     Column(Modifier.widthIn(max=840.dp).fillMaxWidth().fillMaxHeight().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         KasifBrand()
         Headline("Oyun merkezi","Rakibini seç, süreyi belirle ve oyna.")
+        PieceThemePicker(m)
         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             listOf("online" to "Çevrimiçi","computer" to "Bilgisayar","history" to "Maçlarım","rank" to "Sıralama","safety" to "Güvenlik").forEach{(id,label)->
                 FilterChip(page==id,{if(id=="computer")m.botMode=true else page=id},label={Text(label)})

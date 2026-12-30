@@ -40,3 +40,5 @@ writeFileSync(join(dir,'specialist.json'),JSON.stringify({
  archive:archive.map(x=>({...x,frames:gameFrames(x.san)})),
  finals:[...tablebaseCases,...extraFinals].map(x=>({id:x.id,name:x.name,fen:x.fen,category:x.category,moves:x.moves.map(m=>({uci:m.uci,san:m.san,category:m.category})),source:x.source}))
 }))
+
+await import('./piece-assets.mjs')

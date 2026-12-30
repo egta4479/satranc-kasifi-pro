@@ -83,6 +83,7 @@ internal fun BotGame(m:KasifModel,back:()->Unit) {
     LaunchedEffect(Unit){start()}
     TextButton(onClick=back){Text("← Oyun merkezi")}
     Headline("Bilgisayara karşı","Stockfish 17.1 Lite · derecesiz")
+    PieceThemePicker(m)
     listOf("easy" to "Başlangıç","medium" to "Orta","advanced" to "İleri","expert" to "Usta").chunked(2).forEach{row->Row{row.forEach{(id,label)->FilterChip(selected=level==id,onClick={level=id},enabled=!m.busy,label={Text(label)})}}}
     game?.let{g->
         val fen=g.optString("fen")

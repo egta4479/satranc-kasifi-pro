@@ -104,6 +104,7 @@ internal fun LiveMatchScreen(m:KasifModel,g:JSONObject,connection:String,leave:(
                     Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         Text("Maç işlemleri",style=MaterialTheme.typography.titleMedium)
                         Row(verticalAlignment=Alignment.CenterVertically){Checkbox(contrast,{contrast=it});Text("Yüksek kontrast")}
+                        PieceThemePicker(m)
                         TextButton(onClick={flipped=!flipped}){Text("Tahtayı çevir")}
                         if(!ended){
                             if(g.optString("drawOffer")=="theirs"){
