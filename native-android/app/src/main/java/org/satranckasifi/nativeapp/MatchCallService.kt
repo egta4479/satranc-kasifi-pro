@@ -21,23 +21,23 @@ import kotlinx.coroutines.*
 
 // Credentials never leave the process, are not persisted or put in a notification/Intent.
 internal object MatchCallWatch {
-    data class Match(val api:Api,val gameId:String,val messages:MessageCursor)
+    data class Match(val api:Api,val messages:MessageCursor)
     @Volatile var match:Match?=null
     @Volatile var foreground=true
     const val OPEN_MATCH="org.satranckasifi.nativeapp.OPEN_MATCH"
-    fun begin(context:Context,api:Api,gameId:String,messages:MessageCursor):Boolean{
+    fun begin(context:Context,api:Api,messages:MessageCursor):Boolean{
         if(!callNotificationsAllowed(context))return false
         // Start only from a visible activity, and only during an active online game.
-        if(match?.let{it.api===api&&it.gameId==gameId}==true)return true
-        val current=Match(api,gameId,messages);match=current
+        if(match?.let{it.api===api}==true)return true
+        val current=Match(api,messages);match=current
         return runCatching{
             ContextCompat.startForegroundService(context,Intent(context,MatchCallService::class.java))
             true
         }.getOrElse{if(match===current)match=null;false}
     }
-    fun stop(context:Context,api:Api,gameId:String?=null){
+    fun stop(context:Context,api:Api){
         val old=match?:return
-        if(old.api!==api||(gameId!=null&&old.gameId!=gameId))return
+        if(old.api!==api)return
         match=null;context.stopService(Intent(context,MatchCallService::class.java))
     }
 }
@@ -52,10 +52,10 @@ class MatchCallService:Service(){
     private var current:MatchCallWatch.Match?=null
     private var shownId:String?=null
     private var expiresAt=0L
-    private var messageShown=false
+    private val messageTags=mutableSetOf<String>()
     private val manager get()=getSystemService(NotificationManager::class.java)
-    private fun matchIntent():PendingIntent=PendingIntent.getActivity(this,728,
-        Intent(this,MainActivity::class.java).setAction(MatchCallWatch.OPEN_MATCH).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+    private fun matchIntent(gameId:String="",type:Int=728):PendingIntent=PendingIntent.getActivity(this,type,
+        Intent(this,MainActivity::class.java).setAction(MatchCallWatch.OPEN_MATCH).setData(android.net.Uri.parse("kasif://match/"+gameId)).putExtra("gameId",gameId).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun channels(){
         if(Build.VERSION.SDK_INT>=26){
@@ -93,19 +93,21 @@ class MatchCallService:Service(){
                     if(!callNotificationsAllowed(this@MatchCallService))break
                     if(MatchCallWatch.foreground){
                         if(shownId!=null)clearCall()
-                        if(messageShown){manager.cancel(MESSAGE_NOTIFICATION);messageShown=false}
+                        clearMessages()
                         delay(350);continue
                     }
                     if(shownId!=null&&SystemClock.elapsedRealtime()>=expiresAt)clearCall()
                     try{
-                        val game=next.api.play("game","game" to next.gameId).optJSONObject("game")
+                        val games=next.api.play("lobby").activeGames()
                         if(MatchCallWatch.match!==next)break
-                        if(game==null||game.optString("result").isNotBlank())break
+                        if(games.isEmpty())break
                         if(!MatchCallWatch.foreground){
-                            val messages=next.messages.observeGame(game)
-                            if(messages.isNotEmpty())showMessage(messages)
+                            for(game in games){
+                                val messages=next.messages.observeGame(game)
+                                if(messages.isNotEmpty())showMessage(game.optString("id"),messages)
+                            }
                         }
-                        val notice=incoming(game)
+                        val notice=games.firstNotNullOfOrNull{incoming(it)}
                         if(MatchCallWatch.foreground||notice==null)clearCall()
                         else if(notice.callId!=shownId){
                             clearCall();showCall(notice)
@@ -136,13 +138,13 @@ class MatchCallService:Service(){
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(publicView)
             .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
             .setVibrate(longArrayOf(0,300,250,300)).setTimeoutAfter(notice.remainingMs)
-            .setContentIntent(matchIntent()).setAutoCancel(true).setOnlyAlertOnce(true)
-            .addAction(android.R.drawable.ic_menu_call,"Aramayı aç",matchIntent()).build()
+            .setContentIntent(matchIntent(notice.gameId,CALL_NOTIFICATION)).setAutoCancel(true).setOnlyAlertOnce(true)
+            .addAction(android.R.drawable.ic_menu_call,"Aramayı aç",matchIntent(notice.gameId,CALL_NOTIFICATION)).build()
         n.flags=n.flags or Notification.FLAG_INSISTENT
         manager.notify(CALL_NOTIFICATION,n)
         shownId=notice.callId;expiresAt=SystemClock.elapsedRealtime()+notice.remainingMs
     }
-    private fun showMessage(items:List<IncomingMessage>){
+    private fun showMessage(gameId:String,items:List<IncomingMessage>){
         if(!callNotificationsAllowed(this))return
         val publicView=NotificationCompat.Builder(this,MESSAGE_CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_email)
             .setContentTitle("Satranç Kaşifi Pro").setContentText("Yeni mesaj").build()
@@ -151,12 +153,13 @@ class MatchCallService:Service(){
             .setCategory(NotificationCompat.CATEGORY_MESSAGE).setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(publicView)
             .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)).setVibrate(longArrayOf(0,150))
-            .setContentIntent(matchIntent()).setAutoCancel(true).build()
-        manager.notify(MESSAGE_NOTIFICATION,alert);messageShown=true
+            .setContentIntent(matchIntent(gameId,MESSAGE_NOTIFICATION)).setAutoCancel(true).build()
+        manager.notify(gameId,MESSAGE_NOTIFICATION,alert);messageTags.add(gameId)
     }
+    private fun clearMessages(){for(tag in messageTags)manager.cancel(tag,MESSAGE_NOTIFICATION);messageTags.clear()}
     private fun clearCall(){manager.cancel(CALL_NOTIFICATION);shownId=null;expiresAt=0L}
     override fun onDestroy(){
-        val previous=current;current=null;scope.cancel();clearCall();manager.cancel(MESSAGE_NOTIFICATION)
+        val previous=current;current=null;scope.cancel();clearCall();clearMessages()
         if(MatchCallWatch.match===previous)MatchCallWatch.match=null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()

@@ -4,7 +4,7 @@ export function incomingNotice(game){
  if(!game||game.result||!call||call.status!=='ringing'||call.caller!=='theirs'||!['audio','video'].includes(call.kind)||c.allowed?.[call.kind]!==true)return null
  const remaining=Math.min(45000,Number(call.expires)-Number(game.now))
  if(!Number.isFinite(remaining)||remaining<=0||!call.id||!game.id)return null
- return {id:call.id,tag:'kasif-call-'+call.id,remaining,title:call.kind==='video'?'Gelen görüntülü arama':'Gelen sesli arama'}
+ return {gameId:game.id,id:call.id,tag:'kasif-call-'+call.id,remaining,title:call.kind==='video'?'Gelen görüntülü arama':'Gelen sesli arama'}
 }
 export function watchIncomingNotice(notice,{doc=document,notification=globalThis.Notification,serviceWorker=globalThis.navigator?.serviceWorker,now=()=>Date.now(),schedule=setTimeout,cancel=clearTimeout}={}){
  if(!notice||notification?.permission!=='granted')return ()=>{}
@@ -21,7 +21,7 @@ export function watchIncomingNotice(notice,{doc=document,notification=globalThis
   try{
    registration=await serviceWorker?.getRegistration()
    if(disposed||!doc.hidden||now()>=deadline)return
-   const options={body:'Satranç maçında rakibin seni arıyor. Açmak için bildirime dokun.',tag:notice.tag,icon:'/favicon.svg',data:{url:'/?view=play'},renotify:false}
+   const options={body:'Satranç maçında rakibin seni arıyor. Açmak için bildirime dokun.',tag:notice.tag,icon:'/favicon.svg',data:{url:'/?view=play',gameId:notice.gameId},renotify:false}
    if(registration){await registration.showNotification(notice.title,options);if(disposed||!doc.hidden||now()>=deadline)await clear()}
    else if(notification){local=new notification(notice.title,options);local.onclick=()=>{globalThis.window?.focus();local?.close()}}
   }catch{ /* permission, platform or browser policy may suppress notifications */ }

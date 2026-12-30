@@ -605,3 +605,7 @@ Yeni gelen yazı, emoji, hazır mesaj ve sesli mesaj için kısa uyarı ve bildi
 ### v2.6.3 — Çok satırlı maç mesajları
 
 Android klavyesinde Enter ile oluşturulan satır sonları artık sunucuda geçerlidir; CRLF standart LF biçimine dönüştürülür. 240 karakter sınırı ve iletişim izinleri korunur; satırlar arasına bölünmüş iletişim bilgileri de denetlenir. Web sohbeti alınan satırları olduğu gibi gösterir. Mevcut Android APK ile uyumludur; sunucu güncellemesi yeterlidir.
+
+### v2.7.0 / Android 0.3.19 — Eşzamanlı süresiz maçlar
+
+Oyuncu farklı rakiplerle en fazla sekiz süresiz ve derecesiz maç açabilir. Aynı rakiple ikinci açık maç veya süreli maçla eşzamanlı başka çevrimiçi maç açılamaz. Davetler ve hamleler sunucuda işlem kilidiyle denetlenir; her tahta ve sohbet kendi maç kimliğiyle çalışır. Oyun merkezinde maç listesi ve hamle sırası gösterilir. Android Maçlar düğmesi tahta sonucunu değiştirmeden listeye döner. Arama ve mesaj bildirimleri diğer aktif maçları da izler; bildirim ilgili maça yönlendirir. Aynı anda yalnız bir sesli/görüntülü görüşmeye izin verilir. Eski tek maç API alanı korunmuştur; tüm maçları görebilmek için yeni web sürümü ve Android APK gerekir.

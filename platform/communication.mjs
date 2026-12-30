@@ -213,6 +213,13 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   const current=await callState(row,uid,now,r,true)
   if(a.op==='chatCall'){
    ensure(['audio','video'].includes(a.kind)&&r[a.kind]&&!current,'Görüşme izni veya medya sunucusu yok; başka görüşme açık olabilir.')
+   // One media call per player across all simultaneous boards. The guarded
+   // play transaction protects this check against concurrent requests.
+   const others=await stmt('SELECT g.* FROM play_games g JOIN chat_calls c ON c.game=g.id WHERE g.closed=0 AND g.id<>? AND c.expires>? AND (g.white=? OR g.black=? OR g.white=? OR g.black=?)').all(row.id,now,uid,uid,other,other)
+   for(const match of others){
+    const rights=await allowed(match,match.white,now)
+    ensure(!await callState(match,match.white,now,rights),'Oyunculardan birinin başka maçta görüşmesi var.')
+   }
    // Limit repeated unsolicited ringing in rated or non-friend matches.
    if(parse(row.data).rated||(await relation(uid,other))?.status!=='accepted'){
     const last=await stmt('SELECT stamp FROM chat_call_requests WHERE game=? AND caller=?').get(row.id,uid)

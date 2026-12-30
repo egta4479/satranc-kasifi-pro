@@ -48,24 +48,25 @@ internal fun ForegroundCallMonitor(m:KasifModel,matchArea:Boolean,openMatch:()->
         lifecycle.addObserver(observer)
         onDispose{lifecycle.removeObserver(observer)}
     }
-    val activeId=m.liveGame?.takeIf{it.optString("result").isBlank()}?.optString("id")?.takeIf{it.isNotBlank()}
+    val games=m.activeGames()
+    val hasActive=games.isNotEmpty()
     val prefs=remember{context.getSharedPreferences("call-alerts",Context.MODE_PRIVATE)}
     var notificationAllowed by remember{mutableStateOf(callNotificationsAllowed(context))}
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){notificationAllowed=callNotificationsAllowed(context)}
-    LaunchedEffect(activeId,foreground){
+    LaunchedEffect(hasActive,foreground){
         if(foreground){
             notificationAllowed=callNotificationsAllowed(context)
-            if(activeId!=null&&Build.VERSION.SDK_INT>=33&&!notificationAllowed&&!prefs.getBoolean("asked",false)){
+            if(hasActive&&Build.VERSION.SDK_INT>=33&&!notificationAllowed&&!prefs.getBoolean("asked",false)){
                 prefs.edit().putBoolean("asked",true).apply()
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }
-    LaunchedEffect(activeId,foreground,notificationAllowed){
-        if(foreground&&activeId!=null&&notificationAllowed)MatchCallWatch.begin(context,m.api,activeId,m.messageCursor)
+    LaunchedEffect(hasActive,foreground,notificationAllowed){
+        if(foreground&&hasActive&&notificationAllowed)MatchCallWatch.begin(context,m.api,m.messageCursor)
     }
-    DisposableEffect(activeId){
-        onDispose{if(activeId!=null)MatchCallWatch.stop(context,m.api,activeId)}
+    DisposableEffect(hasActive){
+        onDispose{if(hasActive)MatchCallWatch.stop(context,m.api)}
     }
     val matchVisible by rememberUpdatedState(matchArea)
     // One poller shared by every tab, including lessons and computer practice.
@@ -80,11 +81,14 @@ internal fun ForegroundCallMonitor(m:KasifModel,matchArea:Boolean,openMatch:()->
         }
     }
     val game=m.liveGame
-    var messageAlert by remember(activeId){mutableStateOf("")}
-    LaunchedEffect(game,foreground){
+    var messageAlert by remember{mutableStateOf("")}
+    var messageGameId by remember{mutableStateOf("")}
+    LaunchedEffect(games,foreground){
         if(!foreground)return@LaunchedEffect
-        val items=m.messageCursor.observeGame(game)
+        val batches=games.map{it.optString("id") to m.messageCursor.observeGame(it)}.filter{it.second.isNotEmpty()}
+        val items=batches.flatMap{it.second}
         if(items.isNotEmpty()){
+            messageGameId=batches.last().first
             messageAlert=messageNoticeTitle(items)
             val audio=context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             if(audio.ringerMode==AudioManager.RINGER_MODE_NORMAL)runCatching{
@@ -100,12 +104,12 @@ internal fun ForegroundCallMonitor(m:KasifModel,matchArea:Boolean,openMatch:()->
         // This is non-modal so a lesson is never interrupted by a message.
         androidx.compose.ui.window.Popup(alignment=androidx.compose.ui.Alignment.TopCenter){
             Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=MaterialTheme.shapes.medium){
-                TextButton(onClick={messageAlert="";if(!matchArea)openMatch()}){Text(messageAlert+if(matchArea)"  ·  ×" else " · Maçı aç")}
+                TextButton(onClick={messageAlert="";if(!matchArea||m.liveGame?.optString("id")!=messageGameId){m.selectGame(messageGameId);openMatch()}}){Text(messageAlert+if(matchArea&&m.liveGame?.optString("id")==messageGameId)"  ·  ×" else " · Maçı aç")}
             }
         }
     }
-    val notice=remember(game){incoming(game)}
-    val deadline=remember(game){SystemClock.elapsedRealtime()+(notice?.remainingMs?:0L)}
+    val notice=remember(games){games.firstNotNullOfOrNull{incoming(it)}}
+    val deadline=remember(games){SystemClock.elapsedRealtime()+(notice?.remainingMs?:0L)}
     var expired by remember(notice?.callId){mutableStateOf(false)}
     LaunchedEffect(notice?.callId,deadline){
         if(notice!=null){
@@ -143,8 +147,7 @@ internal fun ForegroundCallMonitor(m:KasifModel,matchArea:Boolean,openMatch:()->
             text={Text("${notice.caller} seni arıyor. Yanıtlarsan maç ekranına geçeceksin.")},
             confirmButton={Button(enabled=!m.busy,onClick={
                 if(SystemClock.elapsedRealtime()<deadline){
-                    m.handledCallId=notice.callId;m.requestedCallId=notice.callId
-                    openMatch()
+                    if(m.selectGame(notice.gameId)){m.handledCallId=notice.callId;m.requestedCallId=notice.callId;openMatch()}
                 }
             }){Text("Yanıtla")}},
             dismissButton={OutlinedButton(enabled=!m.busy,onClick={
@@ -159,11 +162,11 @@ internal fun ForegroundCallMonitor(m:KasifModel,matchArea:Boolean,openMatch:()->
     // A match invitation is also visible during study; the pupil chooses whether to leave the lesson.
     var ignoredInvite by remember{mutableStateOf("")}
     val invite=m.onlineLobby?.objects("invites")?.firstOrNull{it.optBoolean("incoming")}
-    if(foreground&&!matchArea&&!ringing&&m.liveGame==null&&invite!=null&&invite.optString("id")!=ignoredInvite){
+    if(foreground&&!matchArea&&!ringing&&invite!=null&&invite.optString("id")!=ignoredInvite){
         val id=invite.optString("id")
         val name=invite.optJSONObject("person")?.optString("alias")?:"Arkadaşın"
         AlertDialog(onDismissRequest={ignoredInvite=id},title={Text("Maç daveti")},text={Text("$name seni maça davet ediyor. Eğitimine daha sonra devam edebilirsin.")},
-            confirmButton={Button(enabled=!m.busy,onClick={m.action{m.api.play("accept","id" to id);m.refreshOnline(preferLobby=true);openMatch()}}){Text("Maça başla")}},
+            confirmButton={Button(enabled=!m.busy&&m.onlineLobby?.canStart(invite.optString("control"),false,invite.optJSONObject("person")?.optString("id"))==true,onClick={m.action{val response=m.api.play("accept","id" to id);m.refreshOnline(preferLobby=true);m.selectGame(response.optString("game"));openMatch()}}){Text("Maça başla")}},
             dismissButton={TextButton(enabled=!m.busy,onClick={ignoredInvite=id;m.action{m.api.play("decline","id" to id);m.refreshOnline(preferLobby=true)}}){Text("Reddet")}})
     }
 

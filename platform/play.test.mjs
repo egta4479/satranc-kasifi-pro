@@ -767,3 +767,39 @@ test('Trickle ICE exchanges candidates incrementally for current call devices; l
  assert.equal(await view(a),null)
  assert.equal((await send(b,'chatICE',{call})).status,400)
 })
+
+test('Concurrent untimed games preserve invitations, independent boards, chat and exclusive timed play', {timeout:25000},async t=>{
+ const names=['CHAT_TURN_URLS','CHAT_TURN_SECRET'],old=names.map(k=>process.env[k])
+ t.after(()=>names.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]))
+ process.env.CHAT_TURN_URLS='turn:relay.example.invalid:3478';process.env.CHAT_TURN_SECRET='synthetic-test-secret-only-used-for-signaling'
+ const {account,ok,play}=await setup(t)
+ const a=await account('multi-a'),b=await account('multi-b'),c=await account('multi-c')
+ const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me,pc=(await ok(c,'lobby')).me
+ for(const [u,p] of [[b,pb],[c,pc]]){await ok(a,'friendRequest',{code:p.code});await ok(u,'friendAccept',{person:pa.id});await ok(a,'challenge',{person:p.id,control:'free'})}
+ const gb=(await ok(b,'accept',{id:(await ok(b,'lobby')).invites[0].id})).game
+ assert.equal((await ok(c,'lobby')).invites.length,1)
+ const gc=(await ok(c,'accept',{id:(await ok(c,'lobby')).invites[0].id})).game
+ const lobby=await ok(a,'lobby')
+ assert.equal(lobby.maxFreeGames,8);assert.deepEqual(new Set(lobby.activeGames.map(g=>g.id)),new Set([gb,gc]))
+ assert.ok(lobby.activeGames.every(g=>g.time===null&&!g.rated))
+ assert.equal((await play(a,'challenge',{person:pb.id,control:'free'})).status,400)
+ assert.equal((await play(a,'queue',{control:'rapid',rated:true})).status,400)
+ const board=(await ok(a,'game',{game:gb})).game
+ await ok(board.side==='w'?a:b,'move',{game:gb,ply:0,from:'e2',to:'e4'})
+ assert.equal((await ok(a,'game',{game:gc})).game.moves.length,0)
+ await ok(a,'chatSend',{game:gc,kind:'text',text:'Güzel oyun!'})
+ assert.equal((await ok(c,'game',{game:gc})).game.communication.messages.length,1)
+ assert.equal((await ok(b,'game',{game:gb})).game.communication.messages.length,0)
+ assert.equal((await play(b,'game',{game:gc})).status,400)
+ const call=await ok(a,'chatCall',{game:gb,kind:'video'})
+ assert.equal((await play(c,'chatCall',{game:gc,kind:'video'})).status,400)
+ await ok(a,'chatEnd',{game:gb,call:call.callId})
+ await ok(a,'resign',{game:gb})
+ assert.deepEqual((await ok(a,'lobby')).activeGames.map(g=>g.id),[gc])
+ await ok(a,'resign',{game:gc})
+ assert.equal((await ok(a,'lobby')).activeGames.length,0)
+ await ok(a,'challenge',{person:pb.id,control:'rapid'})
+ const timed=(await ok(b,'accept',{id:(await ok(b,'lobby')).invites[0].id})).game
+ assert.equal((await play(a,'challenge',{person:pc.id,control:'free'})).status,400)
+ await ok(a,'resign',{game:timed})
+})

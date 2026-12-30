@@ -64,3 +64,6 @@ html[data-board-large=yes] .play-board [data-kasif-piece],html[data-board-large=
 
 /* Preserve intentional line breaks on messages from Android and other clients. */
 .chat-bubble > span{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.play-active-games{margin:10px 0;padding:12px;border:1px solid #89b6a355;border-radius:12px;background:var(--panel,#f4faf7)}
+.play-active-games h2{font-size:1rem;margin:0 0 8px}.play-active-list{display:flex;gap:8px;flex-wrap:wrap}.play-active-list button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:56px}.play-active-list small{font-size:.78rem}.play-active-list .chosen{border:2px solid #236b59}

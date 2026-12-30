@@ -149,7 +149,7 @@ private fun MatchHeading(g:JSONObject,white:String,black:String,ended:Boolean,ba
     immersive:Boolean?=null,onImmersive:()->Unit={}){
     Surface(color=KasifForest,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth()){
         Row(Modifier.fillMaxWidth().padding(horizontal=4.dp,vertical=2.dp),verticalAlignment=Alignment.CenterVertically){
-            TextButton(onClick=back,contentPadding=PaddingValues(horizontal=6.dp)){Text("‹ Geri",color=KasifGold)}
+            TextButton(onClick=back,contentPadding=PaddingValues(horizontal=6.dp)){Text("‹ Maçlar",color=KasifGold)}
             Column(Modifier.weight(1f).padding(horizontal=4.dp)){
                 Text("$white – $black",style=MaterialTheme.typography.titleSmall,color=Color.White,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
                 val turn=g.strings("legalMoves").isNotEmpty()

@@ -25,7 +25,7 @@ export function messageNoticeTitle(items){
 }
 export async function showMessageNotice(gameId,items,{doc=document,notification=globalThis.Notification,serviceWorker=globalThis.navigator?.serviceWorker}={}){
  if(!items.length||!doc.hidden||notification?.permission!=='granted')return false
- const options={body:'Rakibinden mesaj geldi. Maçı açmak için dokun.',tag:'kasif-message-'+gameId,icon:'/favicon.svg',data:{url:'/?view=play'},renotify:true}
+ const options={body:'Rakibinden mesaj geldi. Maçı açmak için dokun.',tag:'kasif-message-'+gameId,icon:'/favicon.svg',data:{url:'/?view=play',gameId},renotify:true}
  try{
   const registration=await serviceWorker?.getRegistration()
   if(!doc.hidden)return false

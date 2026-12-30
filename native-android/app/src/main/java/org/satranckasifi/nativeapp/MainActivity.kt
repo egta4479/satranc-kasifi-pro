@@ -77,12 +77,18 @@ class KasifModel : ViewModel() {
     var historyGame by mutableStateOf<JSONObject?>(null)
     var fullAcademy by mutableStateOf(false)
     var notificationOpen by mutableIntStateOf(0)
+    var notificationGameId by mutableStateOf("")
     var requestedCallId by mutableStateOf<String?>(null)
     var handledCallId by mutableStateOf<String?>(null)
     var currentStudy by mutableStateOf<JSONObject?>(null)
     var studyKind by mutableStateOf("lesson")
     var studyOffset by mutableIntStateOf(0)
     private var onlineSequence=0L
+    fun activeGames():List<JSONObject> = onlineLobby?.let{it.activeGames()}.orEmpty()
+    fun selectGame(id:String):Boolean{
+        val game=activeGames().firstOrNull{it.optString("id")==id}?:return false
+        onlineSequence++;liveGame=game;botMode=false;historyGame=null;return true
+    }
     fun resetOnline(){
         messageCursor=MessageCursor();onlineSequence++;liveGame=null;onlineLobby=null;onlineConnection="";botMode=false;historyGame=null;fullAcademy=false
         requestedCallId=null;handledCallId=null;currentStudy=null;studyKind="lesson";studyOffset=0
@@ -91,13 +97,15 @@ class KasifModel : ViewModel() {
         if(!logged||mode!="student")return
         val sequence=++onlineSequence
         val epoch=actionEpoch
-        val id=if(preferLobby)null else liveGame?.optString("id")
-        val data=if(id.isNullOrEmpty())api.play("lobby") else api.play("game","game" to id)
+        val id=liveGame?.optString("id")
+        val data=api.play("lobby")
+        val games=data.activeGames()
+        // Keep the selected board fixed; a new invitation must not replace it.
+        val next=if(id.isNullOrBlank())null else {games.firstOrNull{it.optString("id")==id}
+            ?:api.play("game","game" to id).optJSONObject("game")}
         if(!logged||sequence!=onlineSequence||epoch!=actionEpoch||(poll&&busy))return
-        if(id.isNullOrEmpty()){onlineLobby=data;liveGame=data.optJSONObject("active");if(liveGame!=null){botMode=false;historyGame=null}}
-        else data.optJSONObject("game")?.let{next->
-            if(liveGame?.optString("id")==id&&next.strings("moves").size>=(liveGame?.strings("moves")?.size?:0))liveGame=next
-        }
+        onlineLobby=data
+        if(id!=null&&liveGame?.optString("id")==id&&next!=null&&next.strings("moves").size>=(liveGame?.strings("moves")?.size?:0))liveGame=next
         onlineConnection=""
     }
     fun onlineFailure(e:Exception){
@@ -129,7 +137,7 @@ class KasifModel : ViewModel() {
 class MainActivity : ComponentActivity() {
     private lateinit var model:KasifModel
     private fun handleNotification(intent:Intent?){
-        if(intent?.action==MatchCallWatch.OPEN_MATCH&&model.logged&&model.mode=="student")model.notificationOpen++
+        if(intent?.action==MatchCallWatch.OPEN_MATCH&&model.logged&&model.mode=="student"){model.notificationGameId=intent.getStringExtra("gameId").orEmpty();model.notificationOpen++}
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);handleNotification(intent)}
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -150,7 +158,7 @@ private fun KasifAppContent(m:KasifModel){
     LaunchedEffect(m.notificationOpen){
         if(m.notificationOpen>0&&m.logged&&m.mode=="student"){
             m.botMode=false;m.historyGame=null;m.fullAcademy=false;tab=2
-            try{m.refreshOnline(preferLobby=true)}catch(e:CancellationException){throw e}catch(e:Exception){m.onlineFailure(e)}
+            try{m.refreshOnline(preferLobby=true);if(m.notificationGameId.isNotBlank())m.selectGame(m.notificationGameId)}catch(e:CancellationException){throw e}catch(e:Exception){m.onlineFailure(e)}
         }
     }
     val playTab=m.logged&&m.mode=="student"&&tab==2
@@ -320,9 +328,9 @@ private fun Login(m:KasifModel) {
 }
 @Composable
 private fun Home(m:KasifModel,go:(Int)->Unit) {
-    val ongoing=m.liveGame?.takeIf{it.optString("result").isBlank()}
+    val ongoing=m.activeGames()
     Headline("Merhaba, "+m.handle+"!","Bugün hangi hamleyi keşfedeceksin?")
-    if(ongoing!=null) FeatureRow("Devam eden maç","Tahtaya dön ve sıradaki hamleni yap.",2,{go(2)})
+    if(ongoing.isNotEmpty()) FeatureRow("Devam eden maçlar (${ongoing.size})","Maçlarını aç ve sıradaki hamleni yap.",2,{m.liveGame=null;m.historyGame=null;go(2)})
     LearningHero("Satranç yolculuğun","Adım adım ilerle, yeni bir beceri kazan.",if(m.currentStudy!=null)"Eğitime devam et" else "Eğitime başla",{go(1)})
     SectionTitle("Keşfet")
     BoxWithConstraints(Modifier.fillMaxWidth()){
@@ -580,7 +588,7 @@ private fun Play(m:KasifModel,leave:()->Unit) {
     val g=m.liveGame?:m.historyGame
     if(g!=null){
         key(g.optString("id")){
-            LiveMatchScreen(m,g,connection,leave,
+            LiveMatchScreen(m,g,connection,{m.liveGame=null;m.historyGame=null;m.action{m.refreshOnline(preferLobby=true)}},
                 backToLobby={m.liveGame=null;m.historyGame=null;m.action{m.refreshOnline(preferLobby=true)}},
                 refresh={refresh()},
                 send={op->m.action {

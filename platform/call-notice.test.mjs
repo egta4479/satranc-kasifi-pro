@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {incomingNotice,watchIncomingNotice} from './call-notice.mjs'
 const game={id:'game-a',now:1000,result:'',communication:{allowed:{audio:true,video:true},call:{id:'call-a',caller:'theirs',status:'ringing',kind:'video',expires:46000}}}
 test('Only eligible, incoming, unexpired call alerts; reject disallowed, ended, accepted and outgoing',()=>{
- assert.deepEqual(incomingNotice(game),{id:'call-a',tag:'kasif-call-call-a',remaining:45000,title:'Gelen görüntülü arama'})
+ assert.deepEqual(incomingNotice(game),{gameId:'game-a',id:'call-a',tag:'kasif-call-call-a',remaining:45000,title:'Gelen görüntülü arama'})
  for(const call of [{caller:'mine'},{status:'accepted'},{expires:1000},{kind:'other'}])assert.equal(incomingNotice({...game,communication:{...game.communication,call:{...game.communication.call,...call}}}),null)
  assert.equal(incomingNotice({...game,result:'1-0'}),null)
  assert.equal(incomingNotice({...game,communication:{...game.communication,allowed:{video:false}}}),null)

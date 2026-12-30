@@ -1,4 +1,4 @@
-const cache='kasif-pro-shell-v2.6.3'
+const cache='kasif-pro-shell-v2.7.0'
 const paths=['/','/app.js','/app.css','/favicon.svg','/scene.svg','/manifest.webmanifest','/shell.mjs','/shell.css','/piece-themes.mjs','/piece-theme-model.mjs','/piece-themes.css']
 self.addEventListener('install',e=>e.waitUntil(caches.open(cache).then(c=>c.addAll(paths)).then(()=>self.skipWaiting())))
 self.addEventListener('fetch',e=>{
@@ -16,7 +16,7 @@ self.addEventListener('notificationclick',e=>{
  e.waitUntil((async()=>{
   const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true})
   const current=windows.find(c=>{const u=new URL(c.url);return u.origin===location.origin&&u.searchParams.get('view')==='play'})
-  if(current){if(e.notification.tag?.startsWith("kasif-message-"))current.postMessage({type:"kasif-open-active-match"});return current.focus()}
-  return self.clients.openWindow('/?view=play')
+  if(current){current.postMessage({type:'kasif-open-active-match',gameId:e.notification.data?.gameId});return current.focus()}
+  return self.clients.openWindow('/?view=play'+(e.notification.data?.gameId?'&game='+encodeURIComponent(e.notification.data.gameId):''))
  })())
 })

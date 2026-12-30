@@ -67,6 +67,7 @@ internal fun PlayLobby(m:KasifModel){
         if(op=="friendRequest")code=""
         notice=when(op){"friendRequest"->"Arkadaşlık isteği gönderildi.";"challenge"->"Maç daveti gönderildi.";"leaderboard"->"";else->"İşlem tamamlandı."}
         m.refreshOnline(preferLobby=true)
+        if(op=="queue"||op=="accept")r.optString("game").takeIf{it.isNotBlank()&&it!="null"}?.let{m.selectGame(it)}
     }
     LaunchedEffect(Unit){if(m.onlineLobby==null)m.action{m.refreshOnline(preferLobby=true)}}
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopCenter){
@@ -74,6 +75,17 @@ internal fun PlayLobby(m:KasifModel){
         KasifBrand()
         Headline("Oyun merkezi","Rakibini seç, süreyi belirle ve oyna.")
         PieceThemePicker(m)
+        val games=m.activeGames()
+        if(games.isNotEmpty())KasifPanel{
+            SectionTitle("Devam eden maçlar (${games.size})","Süresiz maçlarda farklı rakiplerle oynayabilirsin.")
+            games.forEach{g->
+                val opponent=if(g.optString("side")=="w")g.optJSONObject("black") else g.optJSONObject("white")
+                val myTurn=g.strings("moves").size%2==(if(g.optString("side")=="w")0 else 1)
+                OutlinedButton(enabled=!m.busy,onClick={m.selectGame(g.optString("id"))},modifier=Modifier.fillMaxWidth()){
+                    Column{Text(opponent?.optString("alias")?:"Rakip");Text((playControls[g.optString("control")]?:g.optString("control"))+" · "+if(myTurn)"Sıra sende" else "Rakibinin sırası",style=MaterialTheme.typography.bodySmall)}
+                }
+            }
+        }
         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
             listOf("online" to "Çevrimiçi","computer" to "Bilgisayar","history" to "Maçlarım","rank" to "Sıralama","safety" to "Güvenlik").forEach{(id,label)->
                 FilterChip(page==id,{if(id=="computer")m.botMode=true else page=id},label={Text(label)})
@@ -129,7 +141,7 @@ internal fun PlayLobby(m:KasifModel){
                         Text(i.optJSONObject("person")?.optString("alias")?:"Arkadaş",style=MaterialTheme.typography.titleMedium)
                         Text((playControls[i.optString("control")]?:"")+" · "+if(i.optBoolean("incoming"))"Sana maç teklif etti." else "Yanıt bekleniyor.",style=MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                            if(i.optBoolean("incoming"))Button(enabled=!m.busy,onClick={send("accept","id" to i.optString("id"))}){Text("Maça başla")}
+                            if(i.optBoolean("incoming"))Button(enabled=!m.busy&&lobby.canStart(i.optString("control"),false,i.optJSONObject("person")?.optString("id")),onClick={send("accept","id" to i.optString("id"))}){Text("Maça başla")}
                             TextButton(enabled=!m.busy,onClick={send("decline","id" to i.optString("id"))}){Text(if(i.optBoolean("incoming"))"Reddet" else "İptal et")}
                         }
                         if(i!=invitations.last())HorizontalDivider(color=KasifLine)
@@ -142,7 +154,7 @@ internal fun PlayLobby(m:KasifModel){
                         ControlOptions(control,rated){control=it}
                         val queue=lobby.optJSONObject("queue")
                         if(queue!=null){Text("Rakip aranıyor · "+(playControls[queue.optString("control")]?:""));OutlinedButton(enabled=!m.busy,onClick={send("unqueue")}){Text("Aramayı iptal et")}}
-                        else Button(enabled=!m.busy&&enabled,onClick={send("queue","control" to control,"rated" to rated)},modifier=Modifier.fillMaxWidth()){Text("Rakip bul")}
+                        else Button(enabled=!m.busy&&enabled&&lobby.canStart(control,rated),onClick={send("queue","control" to control,"rated" to rated)},modifier=Modifier.fillMaxWidth()){Text("Rakip bul")}
                         if(effective?.optBoolean("cross")!=true&&effective?.objects("regions").orEmpty().isEmpty())Text("Rastgele eşleşme için genel oyun izni gerekir. Tanıdığın arkadaşlarınla kodla oynayabilirsin.",style=MaterialTheme.typography.bodySmall)
                 }
                 KasifPanel{
@@ -170,7 +182,7 @@ internal fun PlayLobby(m:KasifModel){
                             when(f.optString("status")){
                                 "received"->Button(enabled=!m.busy&&f.optBoolean("mayPlay"),onClick={send("friendAccept","person" to f.optString("id"))}){Text("Kabul et")}
                                 "sent"->Text("Onay bekleniyor.")
-                                "friend"->Button(enabled=!m.busy&&f.optBoolean("mayPlay"),onClick={send("challenge","person" to f.optString("id"),"control" to friendControl)}){Text("Maç daveti gönder")}
+                                "friend"->Button(enabled=!m.busy&&f.optBoolean("mayPlay")&&lobby.canStart(friendControl,false,f.optString("id")),onClick={send("challenge","person" to f.optString("id"),"control" to friendControl)}){Text("Maç daveti gönder")}
                             }
                             FlowRow{TextButton(enabled=!m.busy,onClick={send("friendRemove","person" to f.optString("id"))}){Text("Kaldır / iptal et")};TextButton(enabled=!m.busy,onClick={confirmBlock=f}){Text("Engelle")}}
                         }

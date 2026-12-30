@@ -13,6 +13,7 @@ const json=x=>JSON.parse(x.data)
 const keyPair=(a,b)=>[a,b].sort()
 const clamp=n=>Math.max(0,Math.round(n))
 const onlineMs=30000
+export const MAX_FREE_GAMES=8
 const safeUsername=name=>typeof name==='string'&&/^[a-z0-9._-]{4,32}$/.test(name)&&!/(?:\d[._-]*){7,}|(?:www\.|\.(?:com|net|org|tr|io|me)$)/i.test(name)
 export async function createPlay(db){
  const {stmt,tx,postgres}=db,lock=postgres?' FOR UPDATE':''
@@ -97,7 +98,18 @@ export async function createPlay(db){
  }
  async function lookup(id){return stmt('SELECT * FROM play_profiles WHERE id=?').get(id)}
  async function relation(a,b){return stmt('SELECT * FROM play_friends WHERE a=? AND b=?').get(...keyPair(a,b))}
- async function active(uid){return stmt('SELECT * FROM play_games WHERE closed=0 AND (white=? OR black=?)').get(uid,uid)}
+ async function activeGames(uid){return (await stmt('SELECT * FROM play_games WHERE closed=0 AND (white=? OR black=?) ORDER BY id').all(uid,uid)).sort((a,b)=>json(b).started-json(a).started||a.id.localeCompare(b.id))}
+ async function admission(uid,other,control,rated=false){
+  const rows=await activeGames(uid)
+  if(rows.some(r=>r.white===other||r.black===other))return 'Bu rakiple zaten devam eden maçın var.'
+  if(control!=='free'||rated)return rows.length?'Süreli maçtan önce devam eden maçlarını bitir.':''
+  if(rows.some(r=>json(r).control!=='free'||json(r).rated))return 'Önce süreli maçını bitir.'
+  return rows.length>=MAX_FREE_GAMES?'Süresiz maç sınırına ulaşıldı ('+MAX_FREE_GAMES+').':''
+ }
+ async function checkAdmission(a,b,control,rated=false){
+  const reason=await admission(a,b,control,rated)||await admission(b,a,control,rated)
+  ensure(!reason,reason)
+ }
  async function opponent(row,uid){return row.white===uid?row.black:row.white}
  async function saveGame(row,g){
   const deadline=g.result||!g.time?null:g.since+g.time[g.moves.length%2]
@@ -136,14 +148,15 @@ export async function createPlay(db){
  }
  async function start(a,b,control,rated,now){
   ensure(byControl.has(control)&&(!rated||control!=='free'),'Geçersiz zaman kontrolü.')
-  ensure(!(await active(a))&&!(await active(b)),'Oyunculardan birinin devam eden maçı var.')
+  await checkAdmission(a,b,control,rated)
   const [white,black]=randomInt(2)?[a,b]:[b,a],rule=byControl.get(control),id=randomUUID()
   const g={control,rated:!!rated,minutes:rule.minutes,increment:rule.increment,moves:[],time:rule.minutes?[rule.minutes*60000,rule.minutes*60000]:null,since:now,started:now,result:'',closed:0,spent:[],messages:[],drawOffer:null}
   await stmt('INSERT INTO play_games VALUES(?,?,?,?,?,?)').run(id,white,black,0,g.time?now+g.time[0]:null,JSON.stringify(g))
   for(const uid of [a,b]){
    await stmt('DELETE FROM play_queue WHERE account=?').run(uid)
-   await stmt('DELETE FROM play_invites WHERE sender=? OR target=?').run(uid,uid)
+   if(control!=='free')await stmt('DELETE FROM play_invites WHERE sender=? OR target=?').run(uid,uid)
   }
+  await stmt('DELETE FROM play_invites WHERE (sender=? AND target=?) OR (sender=? AND target=?)').run(a,b,b,a)
   return id
  }
  async function presentGame(row,uid,now){
@@ -187,14 +200,16 @@ export async function createPlay(db){
    if(await blocked(uid,other))continue
    invites.push({id:r.id,person:publicProfile(await profile(other,now),now),control:r.control,incoming:r.target===uid})
   }
-  let current=await active(uid)
+  const ongoing=await activeGames(uid)
+  const current=[]
+  for(const row of ongoing)current.push(await presentGame(row,uid,now))
   const history=[]
   for(const r of await stmt('SELECT * FROM play_games WHERE closed>0 AND (white=? OR black=?) ORDER BY closed DESC LIMIT 30').all(uid,uid)){
    const g=json(r)
    history.push({id:r.id,result:g.result,reason:g.reason,control:g.control,rated:g.rated,closed:g.closed,side:r.white===uid?'w':'b',opponent:publicProfile(await profile(await opponent(r,uid),now),now).alias})
   }
   const queued=await stmt('SELECT control,rated,until FROM play_queue WHERE account=? AND until>?').get(uid,now)
-  return {me:{...publicProfile(p,now),username:(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle,showUsername:json(p).showUsername===true,canShowUsername:(await access(db,uid)).mode==='student',code:p.code,enabled:json(p).enabled,cross:json(p).cross,personalFriends:json(p).personalFriends===true,channels:defaultChatChannels(json(p).chat),directMedia:json(p).directMedia!==false,effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current?await presentGame(current,uid,now):null,history}
+  return {me:{...publicProfile(p,now),username:(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle,showUsername:json(p).showUsername===true,canShowUsername:(await access(db,uid)).mode==='student',code:p.code,enabled:json(p).enabled,cross:json(p).cross,personalFriends:json(p).personalFriends===true,channels:defaultChatChannels(json(p).chat),directMedia:json(p).directMedia!==false,effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current[0]||null,activeGames:current,maxFreeGames:MAX_FREE_GAMES,history}
  }
  async function leaderboard(uid,p,kind,now){
   ensure(['class','school','global'].includes(kind),'Geçersiz sıralama türü.')
@@ -242,7 +257,7 @@ export async function createPlay(db){
      data.showUsername=a.show
      const alias=a.show?username:(data.privateAlias||'Kaşif '+randomBytes(4).toString('hex').toUpperCase())
      await stmt('UPDATE play_profiles SET alias=?,data=? WHERE account=?').run(alias,JSON.stringify(data),uid)
-     const current=await active(uid);if(current)mark(await opponent(current,uid))
+     for(const current of await activeGames(uid))mark(await opponent(current,uid))
      result={ok:true};break
     }
     case 'chatPrefs':{
@@ -318,7 +333,7 @@ export async function createPlay(db){
       ensure(row,'Maç bulunamadı.');q=await profile(await opponent(row,uid),now)
      }else{q=await otherById();ensure((await relation(uid,q.account))?.status==='accepted','Önce arkadaşlık isteğini kabul edin.')}
      await requireCompatible(q,(await relation(uid,q.account))?.status==='accepted')
-     ensure(!(await active(uid))&&!(await active(q.account)),'Oyunculardan birinin devam eden maçı var.')
+     await checkAdmission(uid,q.account,a.control)
      ensure(!(await stmt('SELECT id FROM play_invites WHERE sender=? AND target=? AND until>?').get(uid,q.account,now)),'Bu oyuncuya zaten maç daveti gönderdin.')
      const count=await stmt('SELECT COUNT(*) AS n FROM play_invites WHERE sender=? AND until>?').get(uid,now)
      ensure(Number(count.n)<10,'Bekleyen maç daveti sınırına ulaşıldı.')
@@ -337,12 +352,12 @@ export async function createPlay(db){
     case 'queue':{
      ensure(sc.enabled,'Oyun iznin kapalı.')
      ensure(byControl.has(a.control)&&(!a.rated||a.control!=='free'),'Dereceli maç süreli olmalıdır.')
-     ensure(!await active(uid),'Önce devam eden maçını bitir.')
+     const reason=await admission(uid,null,a.control,!!a.rated);ensure(!reason,reason)
      const candidates=await stmt('SELECT * FROM play_queue WHERE account<>? AND control=? AND rated=? AND until>? ORDER BY until LIMIT 100').all(uid,a.control,Number(!!a.rated),now)
      let game=null
      for(const r of candidates){
       const q=await profile(r.account,now),sq=await scope(r.account,q)
-      if(now-Number(q.seen)>15000||!await compatible(uid,r.account,sc,sq)||await active(r.account))continue
+      if(now-Number(q.seen)>15000||!await compatible(uid,r.account,sc,sq)||await admission(uid,r.account,a.control,!!a.rated)||await admission(r.account,uid,a.control,!!a.rated))continue
       if(a.rated&&(Math.abs(data.rating.rating-json(q).rating.rating)>350||!await ratedPairAvailable(uid,r.account,now)))continue
       game=await start(uid,r.account,a.control,!!a.rated,now);mark(r.account);break
      }

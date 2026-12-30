@@ -12,6 +12,16 @@ class MatchMessageNoticeTest{
         assertTrue(c.observe("g",18,listOf(fresh)).isEmpty())
         assertTrue(c.observe("other",21,listOf(fresh)).isEmpty())
     }
+    @Test fun switchingBoardsDoesNotReplayPreviouslySeenMessages(){
+        val c=MessageCursor()
+        val a=IncomingMessage("a",9,"text")
+        val b=IncomingMessage("b",9,"text")
+        c.observe("first",10,listOf(a));c.observe("second",10,listOf(b))
+        val next=IncomingMessage("next",15,"voice")
+        assertEquals(listOf(next),c.observe("first",20,listOf(a,next)))
+        assertTrue(c.observe("second",20,listOf(b)).isEmpty())
+        assertTrue(c.observe("first",21,listOf(a,next)).isEmpty())
+    }
     @Test fun permissionsAndGenericTitles(){
         assertTrue(permittedMessage("emoji",true,true,false,false))
         assertFalse(permittedMessage("text",true,true,false,true))

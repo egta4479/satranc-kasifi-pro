@@ -7,15 +7,15 @@ internal data class IncomingMessage(val id:String,val at:Long,val kind:String)
 /** Shared by the visible activity and its foreground service. Only newly observed,
  * incoming, permitted messages can alert. Never expose text in a system notification. */
 internal class MessageCursor {
-    private var gameId=""
-    private var watermark=0L
-    private var seen=emptySet<String>()
+    private data class State(val watermark:Long,val seen:Set<String>)
+    private val games=LinkedHashMap<String,State>()
     @Synchronized fun observe(id:String,now:Long,items:List<IncomingMessage>):List<IncomingMessage>{
         if(id.isBlank()||now<=0L)return emptyList()
-        if(gameId!=id){gameId=id;watermark=now;seen=items.map{it.id}.toSet();return emptyList()}
-        if(now<watermark)return emptyList()
-        val fresh=items.filter{it.id !in seen&&it.at>=watermark&&it.at<=now}.distinctBy{it.id}
-        seen=items.map{it.id}.toSet();watermark=now
+        val previous=games[id]
+        if(previous!=null&&now<previous.watermark)return emptyList()
+        val fresh=if(previous==null)emptyList() else items.filter{it.id !in previous.seen&&it.at>=previous.watermark&&it.at<=now}.distinctBy{it.id}
+        games.remove(id);games[id]=State(now,items.map{it.id}.toSet())
+        if(games.size>32)games.remove(games.keys.first())
         return fresh
     }
 }

@@ -6,7 +6,8 @@ import {controls} from '../lib/play-rules.mjs'
 import {remaining} from '../lib/clock.mjs'
 import {Analysis} from './tools.jsx'
 import {MatchChat,MatchLiveCall,ChannelSettings} from './communication.jsx'
-import {MatchMessageNotice} from './message-notice.jsx'
+import {MatchMessageNotice,OtherMatchCall} from './message-notice.jsx'
+import {activeGames,canStart,ownTurn} from './active-games.mjs'
 const labels=Object.fromEntries(controls.map(x=>[x.id,x.label]))
 const pieces='♔♕♖♗♘♙♚♛♜♝♞♟'
 const types=['şah','vezir','kale','fil','at','piyon']
@@ -110,14 +111,18 @@ function OnlineLobby({lobby,act,busy,openGame,tab,T}){
  if(!lobby)return <section><p>Oyun merkezi yükleniyor…</p></section>
  const me=lobby.me
  async function copy(){try{await navigator.clipboard.writeText(me.code);S('Arkadaş kodu kopyalandı.')}catch{S('Kodu seçip elle kopyalayabilirsin.')}}
- return <>{lobby.active&&<div className="play-active line"><b>Devam eden maçın var.</b><button className="primary" onClick={()=>openGame(lobby.active.id)}>Maça dön <ArrowRight/></button></div>}
+ return <>{activeGames(lobby).length>0&&<ActiveGames lobby={lobby} openGame={openGame} busy={busy}/>}
  {tab==='safety'?<Safety lobby={lobby} act={act} busy={busy}/>:tab==='history'?<section><h2>Maç geçmişi</h2>{lobby.history.length?lobby.history.map(g=><button className="play-history" key={g.id} onClick={()=>openGame(g.id)}><span><b>{g.opponent}</b><small>{labels[g.control]} · {g.rated?'Dereceli':'Derecesiz'} · {new Date(g.closed).toLocaleDateString('tr-TR')}</small></span><strong>{g.result}</strong><ArrowRight/></button>):<p>Henüz tamamlanmış çevrimiçi maçın yok.</p>}</section>:tab==='rank'?<section><h2>Başarı sıralaması</h2><p>Dereceli hızlı maçların Glicko-2 puanları. Sınıf ve okul sıralamaları takma adla gösterilir.</p><div className="play-actions"><label>Kapsam<select value={kind} onChange={e=>{K(e.target.value);Rank([])}}><option value="class">Sınıf</option><option value="school">Okul</option><option value="global" disabled={!me.effective.cross}>Genel (izinli oyuncular)</option></select></label><button className="primary" disabled={busy} onClick={async()=>{const r=await act({op:'leaderboard',kind});if(r)Rank(r.rows)}}>Sıralamayı göster</button></div>{ranking.length?<table><thead><tr><th>Oyuncu</th><th>Derece</th><th>Maç</th></tr></thead><tbody>{ranking.map((x,i)=><tr key={x.id}><td>{i+1}. {x.alias}{x.self?' (sen)':''}</td><td>{x.rating}</td><td>{x.games}</td></tr>)}</tbody></table>:<p>Bu kapsamdaki sonuçları görmek için sıralamayı yükle.</p>}</section>:<>
  <div className="play-online-grid"><section><div className="play-title"><Zap/><h2>Hızlı maç</h2></div><p>İzin verilen oyuncular arasından uygun rakip bul.</p><div className="play-profile"><span className="play-avatar">♞</span><span><b>{me.alias}</b><small>Glicko-2 {me.rating} · {me.games} dereceli maç</small></span></div><label className="check"><input type="checkbox" checked={rated} onChange={e=>{R(e.target.checked);if(e.target.checked&&control==='free')C('rapid')}}/> Dereceli maç (en fazla 350 puan farkı)</label><Control rated={rated} value={control} onChange={C}/>
- <PlayerName me={me} act={act} busy={busy}/>{lobby.queue?<div className="play-queue"><p role="status">Rakip aranıyor · {labels[lobby.queue.control]}{lobby.queue.rated?' · Dereceli':''}</p><small>Arama iki dakika açık kalır.</small><button disabled={busy} onClick={()=>act({op:'unqueue'})}>Aramayı iptal et</button></div>:<button className="primary play-wide" disabled={busy||!me.effective.enabled||!!lobby.active} onClick={()=>act({op:'queue',control,rated})}><Zap/> Rakip bul</button>}
+ <PlayerName me={me} act={act} busy={busy}/>{lobby.queue?<div className="play-queue"><p role="status">Rakip aranıyor · {labels[lobby.queue.control]}{lobby.queue.rated?' · Dereceli':''}</p><small>Arama iki dakika açık kalır.</small><button disabled={busy} onClick={()=>act({op:'unqueue'})}>Aramayı iptal et</button></div>:<button className="primary play-wide" disabled={busy||!me.effective.enabled||!canStart(lobby,control,rated)} onClick={()=>act({op:'queue',control,rated})}><Zap/> Rakip bul</button>}
  {!me.effective.enabled&&<p role="status">Oyun izni kapalı.</p>}{!me.effective.regions.length&&!me.effective.cross&&<p>Rastgele eşleşme için güvenli oyun ayarlarında genel oyun tercihini açman gerekir. Tanıdığın bireysel arkadaşlarla kod ve karşılıklı onay yoluyla oynayabilirsin. <button className="link" onClick={()=>T('safety')}>Ayarları aç</button></p>}</section>
  <section><div className="play-title"><Users/><h2>Arkadaşlarımla oyna</h2></div><p>Arkadaşının özel kodunu al ve karşılıklı onayla.</p><details><summary>Arkadaş kodum</summary><input aria-label="Arkadaş kodum" readOnly value={me.code} onFocus={e=>e.target.select()}/><div className="play-actions"><button onClick={copy}><Copy/> Kopyala</button><button disabled={busy} onClick={()=>act({op:'rotateCode'})}>Kodu yenile</button></div><small>Kodu sadece tanıdığın kişilerle paylaş. Kod hesap parolan değildir.</small>{status&&<p role="status">{status}</p>}</details><form onSubmit={async e=>{e.preventDefault();const r=await act({op:'friendRequest',code:friendCode});if(r)F('')}}><label>Arkadaş kodu<input value={friendCode} onChange={e=>F(e.target.value)} minLength={32} maxLength={32} required autoComplete="off" spellCheck={false}/></label><button disabled={busy||!me.effective.enabled}><UserPlus/> Arkadaşlık isteği gönder</button></form>
- <p><b>Arkadaş maçının süresi</b></p><Control value={friendControl} onChange={FC}/>{lobby.friends.map(x=><div className="play-friend" key={x.id}><span className={'play-presence '+(x.online?'online':'')}/><div className="grow"><b>{x.alias}</b><small>{x.online?'Çevrimiçi':'Çevrimdışı'} · {x.status==='received'?'Gelen istek':x.status==='sent'?'Onay bekliyor':x.rating+' puan'}</small></div>{x.status==='received'?<button className="primary" disabled={busy} onClick={()=>act({op:'friendAccept',person:x.id})}><Check/> Kabul et</button>:x.status==='friend'?<button disabled={busy||!x.mayPlay||!!lobby.active} onClick={()=>act({op:'challenge',person:x.id,control:friendControl})}>Maç iste</button>:null}<button disabled={busy} onClick={()=>act({op:'friendRemove',person:x.id})}>{x.status==='friend'?'Kaldır':'İptal'}</button><button className="link" disabled={busy} onClick={()=>{if(confirm('Bu oyuncuyu engellemek istiyor musun?'))act({op:'block',person:x.id})}}>Engelle</button></div>)}
- </section></div><section><h2>Maç davetleri</h2>{!lobby.invites.length&&<p>Şu anda bekleyen maç daveti yok.</p>}{lobby.invites.map(i=><div className="play-friend" key={i.id}><div className="grow"><b>{i.person.alias}</b><small>{labels[i.control]} · {i.incoming?'Sana maç teklif etti.':'Yanıt bekleniyor.'}</small></div>{i.incoming&&<button className="primary" disabled={busy||!!lobby.active} onClick={()=>act({op:'accept',id:i.id})}>Maça başla</button>}<button disabled={busy} onClick={()=>act({op:'decline',id:i.id})}>{i.incoming?'Reddet':'İptal et'}</button></div>)}</section></>}</>
+ <p><b>Arkadaş maçının süresi</b> · Süresiz maçlarda birden fazla rakiple oynayabilirsin.</p><Control value={friendControl} onChange={FC}/>{lobby.friends.map(x=><div className="play-friend" key={x.id}><span className={'play-presence '+(x.online?'online':'')}/><div className="grow"><b>{x.alias}</b><small>{x.online?'Çevrimiçi':'Çevrimdışı'} · {x.status==='received'?'Gelen istek':x.status==='sent'?'Onay bekliyor':x.rating+' puan'}</small></div>{x.status==='received'?<button className="primary" disabled={busy} onClick={()=>act({op:'friendAccept',person:x.id})}><Check/> Kabul et</button>:x.status==='friend'?<button disabled={busy||!x.mayPlay||!canStart(lobby,friendControl,false,x.id)} onClick={()=>act({op:'challenge',person:x.id,control:friendControl})}>Maç iste</button>:null}<button disabled={busy} onClick={()=>act({op:'friendRemove',person:x.id})}>{x.status==='friend'?'Kaldır':'İptal'}</button><button className="link" disabled={busy} onClick={()=>{if(confirm('Bu oyuncuyu engellemek istiyor musun?'))act({op:'block',person:x.id})}}>Engelle</button></div>)}
+ </section></div><section><h2>Maç davetleri</h2>{!lobby.invites.length&&<p>Şu anda bekleyen maç daveti yok.</p>}{lobby.invites.map(i=><div className="play-friend" key={i.id}><div className="grow"><b>{i.person.alias}</b><small>{labels[i.control]} · {i.incoming?'Sana maç teklif etti.':'Yanıt bekleniyor.'}</small></div>{i.incoming&&<button className="primary" disabled={busy||!canStart(lobby,i.control,false,i.person.id)} onClick={()=>act({op:'accept',id:i.id})}>Maça başla</button>}<button disabled={busy} onClick={()=>act({op:'decline',id:i.id})}>{i.incoming?'Reddet':'İptal et'}</button></div>)}</section></>}</>
+}
+function ActiveGames({lobby,openGame,busy,selected=null}){
+ const games=activeGames(lobby)
+ return <section className="play-active-games"><h2>Devam eden maçlar ({games.length})</h2><div className="play-active-list">{games.map(g=><button key={g.id} disabled={busy||selected===g.id} className={selected===g.id?'chosen':''} onClick={()=>openGame(g.id)}><b>{(g.side==='w'?g.black:g.white)?.alias}</b><small>{labels[g.control]} · {ownTurn(g)?'Sıra sende':'Rakibinin sırası'}</small></button>)}</div></section>
 }
 export function PlayCenter({logged,home,exit,accountMode}){
  const [tab,T]=useState(['parent','staff'].includes(accountMode)?'safety':'online'),[lobby,L]=useState(null),[game,G]=useState(null),[error,E]=useState(''),[busy,B]=useState(false),[connected,C]=useState(false),[notice,N]=useState('')
@@ -128,9 +133,9 @@ export function PlayCenter({logged,home,exit,accountMode}){
   try{
    const data=await api({op:'lobby'})
    if(!live.current||gen!==generation.current)return
-   L(data);const previous=activeId.current,next=data.active?.id||null;activeId.current=next
-   if(next&&next!==previous){selected.current=next;G(data.active)}
-   else if(selected.current){let id=selected.current;const value=data.active?.id===id?data.active:(await api({op:'game',game:id})).game;if(live.current&&gen===generation.current&&selected.current===id)G(value)}
+   L(data);const games=activeGames(data),previous=activeId.current;activeId.current=games.map(g=>g.id).join(',')
+   if(!selected.current&&!previous&&games.length){const requested=new URLSearchParams(location.search).get('game'),initial=games.find(g=>g.id===requested)||(games.length===1?games[0]:null);if(initial){selected.current=initial.id;G(initial)}}
+   else if(selected.current){let id=selected.current;const value=games.find(g=>g.id===id)||(await api({op:'game',game:id})).game;if(live.current&&gen===generation.current&&selected.current===id)G(value)}
 
   }catch(e){if(live.current)E(e.message)}finally{inflight.current=false}
  },[logged])
@@ -152,19 +157,21 @@ export function PlayCenter({logged,home,exit,accountMode}){
    return r
   }catch(e){E(e.message)}finally{acting.current=false;B(false);refresh()}
  }
- async function openGame(id){selected.current=id;await act({op:'game',game:id})}
+ async function openGame(id){if(acting.current)return;selected.current=id;await act({op:'game',game:id})}
  function closeGame(){selected.current=null;G(null);T('online')}
- function navigate(t){if(lobby?.active&&['computer','local'].includes(t)){N('Önce devam eden çevrimiçi maçını tamamla.');return}selected.current=null;G(null);T(t)}
+ function navigate(t){if(activeGames(lobby).some(g=>g.control!=='free')&&['computer','local'].includes(t)){N('Önce devam eden çevrimiçi maçını tamamla.');return}selected.current=null;G(null);T(t)}
+ const ongoing=activeGames(lobby)
+ const snapshots=ongoing.filter(g=>!(game?.id===g.id&&game.result)).map(g=>game?.id===g.id&&!game.result&&game.now>=g.now?game:g)
+ if(game&&!game.result&&!snapshots.some(g=>g.id===game.id))snapshots.push(game)
  useEffect(()=>{
-  const open=e=>{if(e.data?.type==='kasif-open-active-match'&&lobby?.active?.id&&game?.id!==lobby.active.id)void openGame(lobby.active.id)}
+  const open=e=>{if(e.data?.type==='kasif-open-active-match'){const target=ongoing.find(g=>g.id===e.data.gameId)||(!e.data.gameId?ongoing[0]:null);if(target&&game?.id!==target.id)void openGame(target.id)}}
   navigator.serviceWorker?.addEventListener('message',open)
   return()=>navigator.serviceWorker?.removeEventListener('message',open)
- },[lobby?.active?.id,game?.id])
- const active=lobby?.active
- const messageGame=game&&!game.result&&(!active||game.id===active.id&&game.now>=active.now)?game:active
+ },[ongoing.map(g=>g.id).join(','),game?.id])
  const tabs=[['online','Çevrimiçi',Users],['computer','Bilgisayar',Bot],['local','Aynı cihaz',Tablet],['history','Maçlarım',History],['rank','Sıralama',Trophy],['safety','Güvenlik',ShieldCheck]]
  return <div className="play-shell"><header className="pro-header"><button onClick={home}><ArrowLeft/> Ana sayfa</button><span className="pro-workspace-label">Oyun Merkezi</span><button onClick={()=>window.kasifPieceThemes?.open()} aria-label="Taş temasını seç"><Settings/> Taş teması</button>{logged?<span className={'play-connection '+(connected?'live':'')}>{connected?'● Canlı':'◌ Bağlanıyor'}</span>:<button onClick={exit}>Giriş yap</button>}</header><main className="play-content"><div className="play-heading"><h1>Satranç oyna</h1><p>Bir rakip seç ve öğrendiklerini tahtada göster.</p></div><nav className="play-tabs" aria-label="Oyun merkezi">{tabs.filter(([t])=>logged||['online','computer','local'].includes(t)).map(([t,label,Icon])=><button key={t} aria-pressed={tab===t&&!game} className={tab===t&&!game?'chosen':''} onClick={()=>navigate(t)}><Icon/>{label}</button>)}</nav>{error&&<p role="alert">{error} <button className="link" onClick={()=>{E('');refresh()}}>Yenile</button></p>}{notice&&<p role="status" className="play-active">{notice}</p>}
- {logged&&<MatchMessageNotice game={messageGame} matchOpen={game?.id===messageGame?.id} openGame={openGame}/>}
+ {logged&&<><MatchMessageNotice games={snapshots} selectedId={game?.id} openGame={openGame}/><OtherMatchCall games={snapshots} selectedId={game?.id} openGame={openGame}/></>}
+ {game&&ongoing.length>0&&<><ActiveGames lobby={lobby} selected={game.id} openGame={openGame} busy={busy}/><button className="link" disabled={busy} onClick={closeGame}>Oyun merkezine dön / yeni maç</button></>}
  {game?<Game key={game.id} game={game} act={act} busy={busy} onBack={closeGame}/>:tab==='computer'?<OfflineGame key="engine" engine/>:tab==='local'?<OfflineGame key="local"/>:logged?<OnlineLobby lobby={lobby} act={act} busy={busy} openGame={openGame} tab={tab} T={T}/>:<section><h2>Gerçek rakiplerle oyna</h2><p>Çevrimiçi maçlar için hesabınla giriş yap. Bilgisayara karşı veya aynı cihazda iki kişi üye olmadan oynayabilirsin.</p><button className="primary" onClick={exit}>Giriş yap veya hesap oluştur</button></section>}
  </main></div>
 }
