@@ -153,7 +153,7 @@ Platform yöneticiliği varsayılan olarak kapalıdır. İlk olarak ayrı bir ku
 npm run pro:operator-id -- KULLANICI_ADI
 ```
 
-Çıktıdaki `PRO_ADMIN_ACCOUNT_ID` değerini sunucu ortam değişkenine ekleyip yeniden başlatın. Başka kullanıcılar kendilerini platform yöneticisi olarak kaydedemez. Yetkili hesap Pro ana ekranındaki Platform menüsünden okul ve hesap sayılarını, kurumsal lisans durumunu görebilir. Öğrenci özel kayıtlarının ham içeriğini göstermez. `LICENSE_KEY` en az 32 karakterlik gizli, rastgele değer olmalıdır. Yönetici kontenjanı ve son geçerlilik tarihini belirleyerek imzalı kod üretir; okul yöneticisi kodu kendi okulunda etkinleştirir. `REQUIRE_LICENSE=1` kurumsal kontenjan kontrolünü etkinleştirir. Ödeme sağlayıcısı ve otomatik faturalama entegrasyonu yoktur.
+Çıktıdaki `PRO_ADMIN_ACCOUNT_ID` değerini sunucu ortam değişkenine ekleyip yeniden başlatın. Başka kullanıcılar kendilerini platform yöneticisi olarak kaydedemez. Yetkili kurum hesabı Pro ana ekranındaki Yönetim paneli düğmesinden veya /?view=admin adresinden ayrı platform yönetim ekranını açabilir. Öğrenci özel kayıtlarının ham içeriğini göstermez. `LICENSE_KEY` en az 32 karakterlik gizli, rastgele değer olmalıdır. Yönetici kontenjanı ve son geçerlilik tarihini belirleyerek imzalı kod üretir; okul yöneticisi kodu kendi okulunda etkinleştirir. `REQUIRE_LICENSE=1` kurumsal kontenjan kontrolünü etkinleştirir. Ödeme sağlayıcısı ve otomatik faturalama entegrasyonu yoktur.
 
 ## 5. Mobil
 
@@ -570,3 +570,9 @@ SMTP sağlayıcısı değiştirilebilir (kurumun veya kendi posta sunucunuz dahi
 Caddy kullanan `compose.proxy.yaml` ve `compose.lan.yaml` varsayılan olarak `AUTH_TRUST_PROXY=1` ayarlar; Caddy iletilen adresleri temizler. Doğrudan sunulan uygulamada 0 kullanılmalıdır. Başka bir proxy/CDN varsa iletilen adreslerin güvenilirliğini ayrıca doğrulayın. Yalnız uygulama servisini, tüm mevcut Compose override dosyaları korunarak `up -d --build --no-deps app` ile güncelleyin. `GET /api/auth/settings` aynı sunucudaki `captchaUrl` değerini ve SMTP yapılandırmasının varlığını gösteren `registrationAvailable` alanını döndürür. Gerçek posta teslimatı ve fiziksel Android cihaz testi ayrı yapılmalıdır.
 
 Güvenlik eşiklerinin yalnız anahtarlı takma kimlik özetleri için: `SELECT kind,count(*) FROM auth_guard_events GROUP BY kind;` (7 günlük temizleme, yeni eşik olayı yazılırken). Mevcut uygulama ve kurum verilerine erişim değişmez.
+
+### v2.5.2 – Platform yönetim paneli
+
+Yalnız sunucuda belirlenen kurum hesabı erişebilir. Genel bakış, sayfalı kullanıcı ve kurum dizinleri, maç/görüşme özeti, platform güvenlik bildirimleri, abonelik ve lisans işlemleri, içerik denetimi ve SMTP/STUN/TURN yapılandırma durumunu içerir. Geçerli oturum sayıları gerçek zamanlı çevrimiçi kullanıcı sayısı değildir; çağrı kayıtları medya bağlantısını doğrulamaz. Kullanıcı dizini parola, oturum anahtarı ya da e-posta adreslerini göstermez. Hesap silme veya genel hesap engelleme bu sürümde yoktur; mevcut süreli iletişim kısıtlama işlevi korunmuştur.
+
+Docker sunucusunda mevcut kurum hesabı için `docker exec satranc-kasifi-pro-app-1 npm run pro:operator-id -- KULLANICI_ADI` komutuyla UUID alın. Çıktıyı yalnız özel sunucu ortam dosyasında `PRO_ADMIN_ACCOUNT_ID` olarak ayarlayın ve mevcut Compose katmanlarının tamamını koruyarak app servisini yeniden oluşturun. Yeni SMTP yapılandırması veya port değişikliği gerekmez.

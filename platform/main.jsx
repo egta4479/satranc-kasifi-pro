@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import Panel from '../app/panel'
 import { SchoolTools, GameTools } from './tools'
 import { ProHome, ProSchoolLearning, trainingURL } from './pro-home'
+import {PlatformAdmin} from './admin.jsx'
 import { Entry, JoinExisting, CreateSchoolExisting } from './onboarding'
 import {PlayCenter} from './play.jsx'
 import {GuestLeague} from './guest-league.jsx'
@@ -24,7 +25,7 @@ function Root() {
   const [code, C] = useState(''), [logged, L] = useState(null), [operator, U] = useState(false),
     [accountMode,AM]=useState(null),[canCreate,CC]=useState(false),[creating,CR]=useState(false),
     [guest, G] = useState(new URLSearchParams(location.search).get('guest')==='1'&&!invite),
-    [mode, M] = useState(['school','play'].includes(new URLSearchParams(location.search).get('view'))?new URLSearchParams(location.search).get('view'):'home'),
+    [mode, M] = useState(['school','play','admin'].includes(new URLSearchParams(location.search).get('view'))?new URLSearchParams(location.search).get('view'):'home'),
     [err, F] = useState(''), [busy, B] = useState(false), [join, J] = useState(!!invite)
   useEffect(() => {
     if(invite) history.replaceState(null,'',location.pathname+location.search)
@@ -45,7 +46,7 @@ function Root() {
       loadPieceTheme()
       C(data.recovery||'');L(!!data.logged);U(!!data.operator);AM(data.mode||null);CC(!!data.canCreate);G(false);I(null);J(false);CR(false)
       if(data.school)openSchool(data.school.id)
-      else {Sec('');M('home')}
+      else {Sec('');M(data.logged&&data.operator&&data.mode==='staff'&&mode==='admin'?'admin':'home')}
     return data
     }catch(e){F(e.message);return {error:e.message}}finally{B(false)}
   }
@@ -73,6 +74,7 @@ function Root() {
   const active=mode==='home'?(section==='settings'?'settings':'home'):mode==='school'?(section==='tournaments'?'tournaments':section==='assignments'&&accountMode==='student'?'academy':'school'):mode
   const navigate=(next)=>{Sec('');M(next);history.replaceState(null,'',rootHref({guest:!logged,view:next}))}
   const frame=content=><div className="kasif-app-frame"><kasif-navigation logged={String(logged)} account-mode={accountMode||''} active={active} school={selectedSchool} scope={mode==='school'&&accountMode==='student'?(section==='assignments'?params.get('return')||'personal':selectedSchool):''}/>{content}</div>
+  if(mode==='admin'&&(logged||guest))return logged&&operator&&accountMode==='staff'?<PlatformAdmin exit={exitApp}/>:<main className="pro-content"><h1>Yetki gerekli</h1><p>Bu alan yalnız platform yöneticisine açıktır.</p><a href="/">Ana sayfaya dön</a></main>
   if((logged||guest)&&mode==='home')return frame(<ProHome logged={logged} accountMode={accountMode} canCreate={canCreate} operator={operator} openSchool={openSchool} openPlay={()=>navigate('play')} joinSchool={startJoin} createSchool={startCreate} exit={exitApp} initialSettings={section==='settings'}/>)
   if((logged||guest)&&mode==='play')return frame(<PlayCenter logged={logged} accountMode={accountMode} home={()=>navigate('home')} exit={exitApp}/>)
   if(logged||guest)return frame(<><Panel logged={logged} accountMode={accountMode} canCreate={canCreate} joinSchool={startJoin} createSchool={startCreate} features={features} play={()=>navigate('play')} exit={exitApp} home={()=>navigate('home')} entryPage={section==='tournaments'?1:section==='assignments'?5:0} requestedAssignment={params.get('assignment')||''} returnScope={params.get('return')||'personal'} requestedSchool={selectedSchool} onSchoolChange={id=>{SS(id);history.replaceState(null,'',rootHref({view:'school',school:id,section:section==='tournaments'?'tournaments':section==='assignments'?'assignments':'',assignment:id===selectedSchool?params.get('assignment')||'':'',returnScope:params.get('return')||''}))}} onSectionChange={p=>{const next=p===1?'tournaments':p===5?'assignments':'';Sec(next);history.replaceState(null,'',rootHref({guest:!logged,view:'school',school:logged?(localStorage.getItem('kasif-active')||selectedSchool):'',section:next}))}}/>{err&&<p role="alert">{err}</p>}</>)

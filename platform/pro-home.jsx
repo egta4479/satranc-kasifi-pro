@@ -1,5 +1,3 @@
-import {PlatformChatReports} from './communication.jsx'
-import {ContentReview,Subscription,PilotStudy} from './quality22.jsx'
 import {parentSummary} from '../lib/teacher-plan.mjs'
 import {BoardAppearance} from './board-access.jsx'
 import {useState,useEffect} from 'react'
@@ -20,7 +18,7 @@ function Tile({icon:Icon,title,description,href,action,tone='mint'}) {
 const topicLabels={basic:'Temel kurallar',mate:'Mat',tactic:'Taktik',attack:'Saldırı',defense:'Savunma',quiet:'Ara hamle',mixed:'Hesaplama',opening:'Açılış',endgame:'Oyun sonu',tablebase:'Kesin finaller',fork:'Çatal',pin:'Açmaz',film:'Sesli dersler'}
 const empty={attempts:0,weekly:0,accuracy:null,levels:0}
 export function ProHome({logged,accountMode,canCreate,operator,openSchool,openPlay,joinSchool,createSchool,exit,initialSettings=false}) {
-  const [summary,S]=useState(null),[schools,L]=useState([]),[err,E]=useState(''),settings=initialSettings,[admin,A]=useState(false)
+  const [summary,S]=useState(null),[schools,L]=useState([]),[err,E]=useState(''),settings=initialSettings
   const scope=logged?'personal':'guest'
   useEffect(()=>{
     if(!logged)return
@@ -51,12 +49,11 @@ export function ProHome({logged,accountMode,canCreate,operator,openSchool,openPl
     </main></div>
   return <div className="pro-shell">
     <header className="pro-header"><span className="pro-workspace-label">Okul çalışma alanı</span>
-      <div className="pro-header-actions">{operator&&<button onClick={()=>A(!admin)} aria-expanded={admin}><School/><span>Platform</span></button>}<button onClick={exit}><LogOut/><span>{logged?'Çıkış yap':'Giriş yap'}</span></button></div>
+      <div className="pro-header-actions">{operator&&<button onClick={()=>location.assign("/?view=admin")}><School/><span>Yönetim paneli</span></button>}<button onClick={exit}><LogOut/><span>{logged?'Çıkış yap':'Giriş yap'}</span></button></div>
     </header>
     <main className="pro-content">
       <div className="pro-heading"><div><span className="pro-overline">KURUM ÇALIŞMA ALANI</span><h1>Okul ve kulüp panelin</h1><p>Okulunu seçerek öğrencilerini, sınıflarını, ödevlerini ve turnuvalarını yönet.</p></div><div className="pro-heading-tag"><UserRound/>{logged?'Üye hesabı':'Misafir'}</div></div>
       {err&&<p role="alert">{err}</p>}
-      {admin&&operator&&<><OperatorPanel/><PlatformChatReports/><Subscription operator/><ContentReview/></>}
       {settings&&logged&&<section className="pro-account"><h2>Hesap güvenliği</h2><Recovery/><Account/></section>}
       {logged&&schools.length>0&&<section className="pro-school-block"><div><span className="pro-section-icon"><School/></span><h2>Okullarım ve kulüplerim</h2></div><div className="pro-school-list">{schools.map(s=><Tile key={s.id} icon={GraduationCap} title={s.name} description={s.role==='Oyuncu'?'Öğrenci · Ödev ve turnuvalarım':s.role==='Veli'?'Veli · Çocuğumun gelişimi':(s.role||'Üye')+' · Okul yönetimi'} action={()=>openSchool(s.id)}/>)}</div><button onClick={joinSchool}>Başka okula davetle katıl <ArrowRight/></button></section>}
       {logged&&!schools.length&&<div className="entry-note line"><span><b>Okulundan davet aldın mı?</b><small>Hesabını öğretmeninin sınıfına bağla.</small></span><button onClick={joinSchool}>Davet koduyla katıl <ArrowRight/></button></div>}
@@ -105,12 +102,12 @@ export function ProSchoolLearning({s,test,logged,page}) {
     </details>)}
   </section>
 }
-function OperatorPanel(){
+export function OperatorPanel(){
  const [data,D]=useState(null),[err,E]=useState(''),[code,C]=useState(''),[busy,B]=useState(false)
  async function load(){try{E('');D(await post('/api/pro/admin',{op:'overview'}))}catch(e){E(e.message)}}
  useEffect(()=>{load()},[])
  async function license(ev){ev.preventDefault();B(true);E('');C('');try{const form=Object.fromEntries(new FormData(ev.target));C((await post('/api/pro/admin',{op:'issue',...form})).code)}catch(e){E(e.message)}finally{B(false)}}
- return <section className="pro-account"><div className="line"><h2>Platform yönetimi</h2><button onClick={load}>Yenile</button></div>
+ return <section className="pro-account"><div className="line"><h2>Kurumsal lisanslar</h2><button onClick={load}>Yenile</button></div>
  {err&&<p role="alert">{err}</p>}{data&&<><div className="pro-metrics">{Object.entries({accounts:'Hesap',schools:'Okul',kids:'Öğrenci',events:'Turnuva',pro_learning:'Eğitim kaydı'}).map(([k,v])=><div key={k}><b>{data.counts[k]}</b><small>{v}</small></div>)}</div>
  <p>Kurumsal lisans oluştur. Okul yöneticisi kodu okul panelinde etkinleştirmelidir.</p>
  {data.licenseConfigured&&data.schools.length?<form onSubmit={license}><label>Okul<select name="school" required>{data.schools.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label>Plan<select name="plan"><option>Okul</option><option>Kulüp</option></select></label><label>Kontenjan<input name="seats" type="number" min="1" max="10000" defaultValue="30" required/></label><label>Son geçerlilik günü<input type="date" name="expires" required/></label><button className="primary" disabled={busy}>Lisans kodu oluştur</button></form>:<p>Lisans oluşturmak için sunucu anahtarını yapılandırın ve en az bir okul oluşturun.</p>}
