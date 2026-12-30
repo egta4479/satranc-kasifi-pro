@@ -61,6 +61,8 @@ private val kasifTypography=Typography(
     labelSmall=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Medium,fontSize=11.sp,lineHeight=14.sp))
 class KasifModel : ViewModel() {
     val api = Api(BuildConfig.SERVER_ORIGIN)
+    internal var messageCursor=MessageCursor()
+        private set
     var logged by mutableStateOf(false)
     var pieceTheme by mutableStateOf(CLASSIC_THEME)
     var mode by mutableStateOf("student")
@@ -82,7 +84,7 @@ class KasifModel : ViewModel() {
     var studyOffset by mutableIntStateOf(0)
     private var onlineSequence=0L
     fun resetOnline(){
-        onlineSequence++;liveGame=null;onlineLobby=null;onlineConnection="";botMode=false;historyGame=null;fullAcademy=false
+        messageCursor=MessageCursor();onlineSequence++;liveGame=null;onlineLobby=null;onlineConnection="";botMode=false;historyGame=null;fullAcademy=false
         requestedCallId=null;handledCallId=null;currentStudy=null;studyKind="lesson";studyOffset=0
     }
     suspend fun refreshOnline(poll:Boolean=false,preferLobby:Boolean=false){

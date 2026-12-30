@@ -1,5 +1,6 @@
 // Local, original synthesized call tones; no recordings, network, or microphone.
 export const callRingPattern={
+ message:{period:1000,notes:[[0,.14,740],[.16,.14,990]]},
  incoming:{period:3200,notes:[[0,.24,660],[.30,.24,880],[.68,.24,660],[.98,.24,880]]},
  outgoing:{period:4000,notes:[[0,.38,440],[.48,.38,440]]}
 }

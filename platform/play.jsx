@@ -6,6 +6,7 @@ import {controls} from '../lib/play-rules.mjs'
 import {remaining} from '../lib/clock.mjs'
 import {Analysis} from './tools.jsx'
 import {MatchChat,MatchLiveCall,ChannelSettings} from './communication.jsx'
+import {MatchMessageNotice} from './message-notice.jsx'
 const labels=Object.fromEntries(controls.map(x=>[x.id,x.label]))
 const pieces='♔♕♖♗♘♙♚♛♜♝♞♟'
 const types=['şah','vezir','kale','fil','at','piyon']
@@ -154,8 +155,16 @@ export function PlayCenter({logged,home,exit,accountMode}){
  async function openGame(id){selected.current=id;await act({op:'game',game:id})}
  function closeGame(){selected.current=null;G(null);T('online')}
  function navigate(t){if(lobby?.active&&['computer','local'].includes(t)){N('Önce devam eden çevrimiçi maçını tamamla.');return}selected.current=null;G(null);T(t)}
+ useEffect(()=>{
+  const open=e=>{if(e.data?.type==='kasif-open-active-match'&&lobby?.active?.id&&game?.id!==lobby.active.id)void openGame(lobby.active.id)}
+  navigator.serviceWorker?.addEventListener('message',open)
+  return()=>navigator.serviceWorker?.removeEventListener('message',open)
+ },[lobby?.active?.id,game?.id])
+ const active=lobby?.active
+ const messageGame=game&&!game.result&&(!active||game.id===active.id&&game.now>=active.now)?game:active
  const tabs=[['online','Çevrimiçi',Users],['computer','Bilgisayar',Bot],['local','Aynı cihaz',Tablet],['history','Maçlarım',History],['rank','Sıralama',Trophy],['safety','Güvenlik',ShieldCheck]]
  return <div className="play-shell"><header className="pro-header"><button onClick={home}><ArrowLeft/> Ana sayfa</button><span className="pro-workspace-label">Oyun Merkezi</span><button onClick={()=>window.kasifPieceThemes?.open()} aria-label="Taş temasını seç"><Settings/> Taş teması</button>{logged?<span className={'play-connection '+(connected?'live':'')}>{connected?'● Canlı':'◌ Bağlanıyor'}</span>:<button onClick={exit}>Giriş yap</button>}</header><main className="play-content"><div className="play-heading"><h1>Satranç oyna</h1><p>Bir rakip seç ve öğrendiklerini tahtada göster.</p></div><nav className="play-tabs" aria-label="Oyun merkezi">{tabs.filter(([t])=>logged||['online','computer','local'].includes(t)).map(([t,label,Icon])=><button key={t} aria-pressed={tab===t&&!game} className={tab===t&&!game?'chosen':''} onClick={()=>navigate(t)}><Icon/>{label}</button>)}</nav>{error&&<p role="alert">{error} <button className="link" onClick={()=>{E('');refresh()}}>Yenile</button></p>}{notice&&<p role="status" className="play-active">{notice}</p>}
+ {logged&&<MatchMessageNotice game={messageGame} matchOpen={game?.id===messageGame?.id} openGame={openGame}/>}
  {game?<Game key={game.id} game={game} act={act} busy={busy} onBack={closeGame}/>:tab==='computer'?<OfflineGame key="engine" engine/>:tab==='local'?<OfflineGame key="local"/>:logged?<OnlineLobby lobby={lobby} act={act} busy={busy} openGame={openGame} tab={tab} T={T}/>:<section><h2>Gerçek rakiplerle oyna</h2><p>Çevrimiçi maçlar için hesabınla giriş yap. Bilgisayara karşı veya aynı cihazda iki kişi üye olmadan oynayabilirsin.</p><button className="primary" onClick={exit}>Giriş yap veya hesap oluştur</button></section>}
  </main></div>
 }

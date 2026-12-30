@@ -225,7 +225,7 @@ export function MatchLiveCall({game}){
  return <section className="match-live-panel" aria-label="Canlı görüşme">
   <h2>{c.call?.kind==='video'?<Video/>:<Phone/>}{c.call?c.call.kind==='video'?'Görüntülü görüşme':'Sesli görüşme':'Canlı görüşme'}</h2>
   {incoming&&<aside className="chat-incoming-banner" aria-label={incoming.title}><div role="alert"><strong><Bell/> {incoming.title}</strong><p>Rakibin seni arıyor. Kabul etmeden kamera veya mikrofon açılmaz.</p></div><div className="chat-incoming-actions"><button className="primary" disabled={actionPending} onClick={()=>send('chatAccept',{call:incoming.id}).catch(e=>E(e.message))}>Kabul et</button><button disabled={actionPending} onClick={()=>send('chatEnd',{call:incoming.id}).catch(e=>E(e.message))}>Reddet</button></div>{error&&<p role="alert">{error}</p>}</aside>}
-  {noticePermission==='default'&&<button onClick={enableNotice}><Bell/> Arka plan arama bildirimlerine izin ver</button>}
+  {noticePermission==='default'&&<button onClick={enableNotice}><Bell/> Arama ve mesaj bildirimlerine izin ver</button>}
   {noticePermission==='denied'&&<small>Arka plan bildirimi kapalı. Tarayıcının site bildirim izinlerinden açabilirsin.</small>}
   {ringing&&!soundReady&&<button className="chat-ring-unlock" onClick={()=>void ringer.current?.unlock()}><Bell/> Zil sesini etkinleştir</button>}
   {c.call?<Call key={c.call.id} call={c.call} send={send} gameNow={game.now} onFailure={E} consent={consent} actionPending={actionPending} directAllowed={r.direct}/>:<>

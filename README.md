@@ -597,3 +597,7 @@ Mevcut kurum hesabınız yoksa, güncel Docker imajını çalıştırdıktan son
 ### Native Android 0.3.17 — Taş temaları
 
 Ayarlar, Oyun Merkezi, bilgisayar maçları ve canlı maç işlemlerindeki **Taş teması** düğmesinden webdeki beş set önizlenip kaydedilebilir. Tercih mevcut `/api/piece-theme` hesabına yazılır; yerel eğitim, maç ve geçmiş tahtaları ortak çiziciyi kullanır. Eğitim web görünümü de aynı sunucu tercihini kullanır. Giriş yapmadan çevrimdışı dersler klasik seti kullanır. Görseller APK'ya dahil edilir ve maç sırasında indirilmez. Orijinal SVG'ler ve lisanslar aynen korunur; gösterim için 384 px PNG oluşturulur. Yerel APK derlemesinde `node native-android/prepare.mjs` öncesinde Inkscape kurulu ve PATH üzerinde olmalı (alternatif: `INKSCAPE` ortam değişkeniyle yürütülebilir dosyayı belirtin). GitHub Actions gerekli aracı otomatik kurar.
+
+### v2.6.2 / Android 0.3.18 — Maç mesajı bildirimleri
+
+Yeni gelen yazı, emoji, hazır mesaj ve sesli mesaj için kısa uyarı ve bildirim. Android'de mevcut aktif maç arka plan hizmeti aynı mesaj imlecini paylaşır; bildirim izni açıkken sistem bildirimi gösterir. Web Oyun Merkezi açıkken görünür sayfada kısa ses, gizli sekmede izinli tarayıcı bildirimi kullanılır. İlk yüklemede eski mesajlar ve kendi gönderilerin bildirilmez; iletişim izinleri korunur, bildirimde mesaj metni gösterilmez. Push altyapısı yoktur: tamamen kapatılan uygulama veya tarayıcı için garanti verilmez.

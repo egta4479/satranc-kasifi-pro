@@ -11,7 +11,7 @@
     <application android:label="Satranç Kaşifi Pro" android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false" android:allowBackup="false" android:supportsRtl="true">
         <service android:name=".MatchCallService" android:exported="false" android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-initiated active online chess match: timely incoming call alerts while the player briefly switches apps; stops when match or session ends."/>
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-initiated active online chess match: timely incoming call and message alerts while the player briefly switches apps; stops when match or session ends."/>
         </service>
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

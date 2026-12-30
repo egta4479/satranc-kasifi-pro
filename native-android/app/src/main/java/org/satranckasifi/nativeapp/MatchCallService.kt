@@ -21,15 +21,15 @@ import kotlinx.coroutines.*
 
 // Credentials never leave the process, are not persisted or put in a notification/Intent.
 internal object MatchCallWatch {
-    data class Match(val api:Api,val gameId:String)
+    data class Match(val api:Api,val gameId:String,val messages:MessageCursor)
     @Volatile var match:Match?=null
     @Volatile var foreground=true
     const val OPEN_MATCH="org.satranckasifi.nativeapp.OPEN_MATCH"
-    fun begin(context:Context,api:Api,gameId:String):Boolean{
+    fun begin(context:Context,api:Api,gameId:String,messages:MessageCursor):Boolean{
         if(!callNotificationsAllowed(context))return false
         // Start only from a visible activity, and only during an active online game.
         if(match?.let{it.api===api&&it.gameId==gameId}==true)return true
-        val current=Match(api,gameId);match=current
+        val current=Match(api,gameId,messages);match=current
         return runCatching{
             ContextCompat.startForegroundService(context,Intent(context,MatchCallService::class.java))
             true
@@ -52,6 +52,7 @@ class MatchCallService:Service(){
     private var current:MatchCallWatch.Match?=null
     private var shownId:String?=null
     private var expiresAt=0L
+    private var messageShown=false
     private val manager get()=getSystemService(NotificationManager::class.java)
     private fun matchIntent():PendingIntent=PendingIntent.getActivity(this,728,
         Intent(this,MainActivity::class.java).setAction(MatchCallWatch.OPEN_MATCH).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -59,6 +60,12 @@ class MatchCallService:Service(){
     private fun channels(){
         if(Build.VERSION.SDK_INT>=26){
             manager.createNotificationChannel(NotificationChannel(MATCH_CHANNEL,"Devam eden çevrimiçi maç",NotificationManager.IMPORTANCE_LOW).apply{setSound(null,null)})
+            manager.createNotificationChannel(NotificationChannel(MESSAGE_CHANNEL,"Maç mesajları",NotificationManager.IMPORTANCE_HIGH).apply{
+                description="Aktif maçtaki yeni mesajlar"
+                enableVibration(true)
+                setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+                lockscreenVisibility=Notification.VISIBILITY_PRIVATE
+            })
             manager.createNotificationChannel(NotificationChannel(CALL_CHANNEL,"Gelen sesli ve görüntülü aramalar",NotificationManager.IMPORTANCE_HIGH).apply{
                 description="Aktif maçtaki gelen aramalar"
                 enableVibration(true)
@@ -69,7 +76,7 @@ class MatchCallService:Service(){
     }
     private fun ongoing()=NotificationCompat.Builder(this,MATCH_CHANNEL)
         .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Satranç Kaşifi Pro")
-        .setContentText("Çevrimiçi maç devam ediyor · Aramalar izleniyor").setOngoing(true).setSilent(true)
+        .setContentText("Çevrimiçi maç devam ediyor · Arama ve mesajlar izleniyor").setOngoing(true).setSilent(true)
         .setContentIntent(matchIntent()).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
@@ -86,6 +93,7 @@ class MatchCallService:Service(){
                     if(!callNotificationsAllowed(this@MatchCallService))break
                     if(MatchCallWatch.foreground){
                         if(shownId!=null)clearCall()
+                        if(messageShown){manager.cancel(MESSAGE_NOTIFICATION);messageShown=false}
                         delay(350);continue
                     }
                     if(shownId!=null&&SystemClock.elapsedRealtime()>=expiresAt)clearCall()
@@ -93,6 +101,10 @@ class MatchCallService:Service(){
                         val game=next.api.play("game","game" to next.gameId).optJSONObject("game")
                         if(MatchCallWatch.match!==next)break
                         if(game==null||game.optString("result").isNotBlank())break
+                        if(!MatchCallWatch.foreground){
+                            val messages=next.messages.observeGame(game)
+                            if(messages.isNotEmpty())showMessage(messages)
+                        }
                         val notice=incoming(game)
                         if(MatchCallWatch.foreground||notice==null)clearCall()
                         else if(notice.callId!=shownId){
@@ -130,9 +142,21 @@ class MatchCallService:Service(){
         manager.notify(CALL_NOTIFICATION,n)
         shownId=notice.callId;expiresAt=SystemClock.elapsedRealtime()+notice.remainingMs
     }
+    private fun showMessage(items:List<IncomingMessage>){
+        if(!callNotificationsAllowed(this))return
+        val publicView=NotificationCompat.Builder(this,MESSAGE_CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setContentTitle("Satranç Kaşifi Pro").setContentText("Yeni mesaj").build()
+        val alert=NotificationCompat.Builder(this,MESSAGE_CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setContentTitle(messageNoticeTitle(items)).setContentText("Rakibinden mesaj geldi. Maçı açmak için dokun.")
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE).setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(publicView)
+            .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)).setVibrate(longArrayOf(0,150))
+            .setContentIntent(matchIntent()).setAutoCancel(true).build()
+        manager.notify(MESSAGE_NOTIFICATION,alert);messageShown=true
+    }
     private fun clearCall(){manager.cancel(CALL_NOTIFICATION);shownId=null;expiresAt=0L}
     override fun onDestroy(){
-        val previous=current;current=null;scope.cancel();clearCall()
+        val previous=current;current=null;scope.cancel();clearCall();manager.cancel(MESSAGE_NOTIFICATION)
         if(MatchCallWatch.match===previous)MatchCallWatch.match=null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
@@ -140,6 +164,8 @@ class MatchCallService:Service(){
     companion object{
         private const val MATCH_CHANNEL="kasif-active-match-v1"
         private const val CALL_CHANNEL="kasif-incoming-call-v1"
+        private const val MESSAGE_CHANNEL="kasif-incoming-message-v1"
+        private const val MESSAGE_NOTIFICATION=730
         private const val MATCH_NOTIFICATION=728
         private const val CALL_NOTIFICATION=729
     }

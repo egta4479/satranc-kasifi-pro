@@ -49,8 +49,8 @@ internal fun ReminderSettings(){
 @Composable
 internal fun CallNotificationSettings(){
     val c=LocalContext.current
-    Text("Arama bildirimleri",style=MaterialTheme.typography.titleMedium)
-    Text("Devam eden çevrimiçi maçta, uygulama arka plandayken gelen arama bildirimi al. Mikrofon veya kamera yalnız aramayı kabul edersen açılır.")
+    Text("Arama ve mesaj bildirimleri",style=MaterialTheme.typography.titleMedium)
+    Text("Devam eden çevrimiçi maçta, uygulama arka plandayken gelen arama ve mesaj bildirimlerini al. Mikrofon veya kamera yalnız aramayı kabul edersen açılır.")
     OutlinedButton(onClick={
         c.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,c.packageName))
     }){Text("Bildirim izinlerini yönet")}

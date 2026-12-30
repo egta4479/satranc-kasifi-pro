@@ -62,7 +62,7 @@ internal fun ForegroundCallMonitor(m:KasifModel,matchArea:Boolean,openMatch:()->
         }
     }
     LaunchedEffect(activeId,foreground,notificationAllowed){
-        if(foreground&&activeId!=null&&notificationAllowed)MatchCallWatch.begin(context,m.api,activeId)
+        if(foreground&&activeId!=null&&notificationAllowed)MatchCallWatch.begin(context,m.api,activeId,m.messageCursor)
     }
     DisposableEffect(activeId){
         onDispose{if(activeId!=null)MatchCallWatch.stop(context,m.api,activeId)}
@@ -80,6 +80,30 @@ internal fun ForegroundCallMonitor(m:KasifModel,matchArea:Boolean,openMatch:()->
         }
     }
     val game=m.liveGame
+    var messageAlert by remember(activeId){mutableStateOf("")}
+    LaunchedEffect(game,foreground){
+        if(!foreground)return@LaunchedEffect
+        val items=m.messageCursor.observeGame(game)
+        if(items.isNotEmpty()){
+            messageAlert=messageNoticeTitle(items)
+            val audio=context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            if(audio.ringerMode==AudioManager.RINGER_MODE_NORMAL)runCatching{
+                RingtoneManager.getRingtone(context,RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)).play()
+            }
+            delay(3500);messageAlert=""
+        }
+    }
+    LaunchedEffect(messageAlert){
+        if(messageAlert.isNotBlank()){delay(4000);messageAlert=""}
+    }
+    if(foreground&&messageAlert.isNotBlank()){
+        // This is non-modal so a lesson is never interrupted by a message.
+        androidx.compose.ui.window.Popup(alignment=androidx.compose.ui.Alignment.TopCenter){
+            Surface(color=MaterialTheme.colorScheme.primaryContainer,shape=MaterialTheme.shapes.medium){
+                TextButton(onClick={messageAlert="";if(!matchArea)openMatch()}){Text(messageAlert+if(matchArea)"  ·  ×" else " · Maçı aç")}
+            }
+        }
+    }
     val notice=remember(game){incoming(game)}
     val deadline=remember(game){SystemClock.elapsedRealtime()+(notice?.remainingMs?:0L)}
     var expired by remember(notice?.callId){mutableStateOf(false)}

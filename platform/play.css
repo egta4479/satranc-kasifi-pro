@@ -58,3 +58,6 @@ html[data-board-large=yes] .play-board [data-kasif-piece],html[data-board-large=
 .chat-media-route{font-size:.82rem;font-weight:600;color:var(--muted,#516762);margin:.3rem 0 .5rem}
 
 .chat-incoming-banner{position:fixed;z-index:999;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));width:min(420px,calc(100vw - 24px));box-sizing:border-box;padding:17px;background:#fff;border:2px solid #2c8068;border-radius:16px;box-shadow:0 10px 42px #143c3a36;color:#173c38}.chat-incoming-banner strong{display:flex;align-items:center;gap:8px;font-size:1.15rem}.chat-incoming-banner p{margin:7px 0 12px}.chat-incoming-actions{display:flex;gap:8px}.chat-incoming-actions button{flex:1;min-height:46px}.chat-incoming-banner button:focus-visible{outline:3px solid #bd972c;outline-offset:2px}
+
+.match-message-notice{position:fixed;z-index:70;top:64px;right:16px;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:9px;padding:9px 12px;background:#e1f4e9;color:#164f43;border:1px solid #83bca3;border-radius:12px;box-shadow:0 4px 18px #174b3920;font-weight:600}
+.match-message-notice svg{width:18px;height:18px;flex-shrink:0}.match-message-notice button{min-height:34px;padding:4px 9px}
