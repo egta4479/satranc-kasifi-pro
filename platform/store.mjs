@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { create, run, view, done } from '../lib/school.mjs'
 import { flag } from '../lib/clock.mjs'
 import { tasks } from './tasks.mjs'
+import {setupOperatorControls} from './operator-controls.mjs'
 import {access,roleAllowed,setupAccess} from './access.mjs'
 export function ensure(ok, message = 'Bu işlem için yetkiniz yok.') {
   if (!ok) throw new Error(message)
@@ -59,6 +60,7 @@ export async function store(file, pool) {
     )
   await db.exec('CREATE INDEX IF NOT EXISTS memberships ON members(k)')
   await setupAccess(db)
+  await setupOperatorControls(db)
   async function load(id) {
     const row = await stmt('SELECT * FROM schools WHERE id=?' + lock).get(id)
     ensure(row, 'Okul veya davet bulunamadı.')

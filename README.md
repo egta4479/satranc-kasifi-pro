@@ -580,3 +580,11 @@ Docker sunucusunda mevcut kurum hesabı için `docker exec satranc-kasifi-pro-ap
 ### v2.5.3 – Okulsuz platform yönetici hesabı
 
 Mevcut kurum hesabınız yoksa, güncel Docker imajını çalıştırdıktan sonra özel sunucu terminalinde `docker exec -it satranc-kasifi-pro-app-1 npm run pro:operator-create -- egemen.admin` komutunu kullanın. Yeni kullanıcı adı, rastgele güçlü parola ve kurtarma kodu üretilir. Parola ve kurtarma kodu yalnız bir kez gösterilir; paylaşmayın. Mevcut hesaplar değiştirilmez ve okul oluşturulmaz. Yalnız `PRO_ADMIN_ACCOUNT_ID=...` satırını sunucunun özel .env dosyasına ekleyin ve aynı Compose katmanlarıyla app servisini yeniden oluşturun. `/?view=admin` adresi özel yönetici giriş ekranını açar. Normal web ve mobil kayıtlarında e-posta doğrulaması aynen zorunludur. Konsol hesabı e-posta doğrulanmış olarak işaretlenmez; teknik hesap ailesi staff olup okul üyeliği ve okul oluşturma izni yoktur.
+
+### v2.6.0 – Yönetim Merkezi 2.0, ilk aşama
+
+- Kullanıcı askıya alma, yeniden etkinleştirme, tüm oturumları sonlandırma ve sabit gerekçe seçimi; yönetici kendi hesabını bu işlemlerle değiştiremez. Normal giriş/kurtarma, mevcut oturumlar ve oyun erişimi sunucuda denetlenir. Askıya alma, eğitim ve maç geçmişini silmez; turnuva sonuçlarını otomatik değiştirmez. Aktif çağrı sinyalleşmesi temizlenir; başka süreçlerdeki WebSocket bağlantıları heartbeat ile kapanır. Kurulmuş P2P bağlantısının fiziksel olarak anında kesilmesi garanti edilemez.
+- Hesap yönetim işlemleri için tarih, yönetici, hedef ve gerekçe içeren sayfalı işlem geçmişi.
+- Canlı maç ve çağrı kayıtları, son 30 saniyedeki oyun merkezi etkinliği, son 24 saatteki anonim CAPTCHA ve kaynak engelleme eşiği olayları. Hibrit/TURN modları yapılandırma/izin durumudur; gerçek ICE seçilen aday çifti veya bant genişliği değildir.
+- Uygulama süreci bellek, ortalama CPU, çalışma süresi, konteyner dosya sistemi boş alanı, basit DB sorgu süresi ve Node.js sürümü. Docker socket veya sınırsız host yetkisi gerekmez; tam host/diğer servis metrikleri değildir.
+- Yeni tablolar başlatma sırasında eklenir; mevcut kayıtlar taşınmaz veya silinmez.

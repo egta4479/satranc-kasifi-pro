@@ -3,6 +3,7 @@ import {Chess} from '../lib/chess.mjs'
 import {initial,update} from '../lib/ratings.mjs'
 import {remaining} from '../lib/clock.mjs'
 import {ensure} from './store.mjs'
+import {suspended} from './operator-controls.mjs'
 import {access,roleAllowed} from './access.mjs'
 
 import {createCommunication,channels,defaultChatChannels} from './communication.mjs'
@@ -66,6 +67,7 @@ export async function createPlay(db){
  // Every active guardian's restriction is respected. A school player needs a linked guardian's
  // affirmative permission as well as the school administrator's permission to play across schools.
  async function scope(uid,p){
+  if(await suspended(db,uid))return {enabled:false,cross:false,personalFriends:false,regions:[]}
   const own=json(p),mem=(await memberships(uid)).filter(m=>m.role==='Oyuncu')
   let enabled=own.enabled,cross=own.cross,regions=[]
   const student=(await access(db,uid)).mode==='student'

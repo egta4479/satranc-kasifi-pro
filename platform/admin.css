@@ -33,3 +33,10 @@
 .kasif-admin .ad-shortcuts{display:flex;gap:12px;flex-wrap:wrap}
 .kasif-admin :focus-visible{outline:3px solid #d19b32;outline-offset:3px}
 @media(max-width:820px){.kasif-admin{grid-template-columns:1fr}.kasif-admin .ad-sidebar{height:auto;position:static;gap:12px;padding:14px}.kasif-admin .ad-sidebar nav{display:flex;overflow-x:auto;padding:3px 0}.kasif-admin .ad-sidebar nav button{flex-shrink:0}.kasif-admin .ad-sidebar-bottom{display:flex;flex-wrap:wrap}.kasif-admin .ad-main{padding:18px}.kasif-admin .ad-metrics{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}.kasif-admin .ad-metric,.kasif-admin .ad-panel{padding:14px}}
+.kasif-admin .ad-account-action{border:1px solid #b8d5ca;background:#f4faf7;border-radius:12px;padding:18px;margin:16px 0;max-width:740px}
+.kasif-admin .ad-account-action h2{font-size:20px}
+.kasif-admin .ad-account-action .ad-shortcuts{margin-top:12px}
+.kasif-admin .ad-danger{background:#a62626;color:#fff;border-color:#a62626}
+.kasif-admin .ad-section-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.kasif-admin .ad-section-header h2{margin:0}
+.kasif-admin .ad-metric strong{overflow-wrap:anywhere}

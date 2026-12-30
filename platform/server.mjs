@@ -9,6 +9,7 @@ import Redis from 'ioredis'
 import { WebSocketServer } from 'ws'
 import { store, ensure } from './store.mjs'
 import { createProgress, ProError, MAX_STATE } from './progress-pro.mjs'
+import {suspended} from './operator-controls.mjs'
 import {isOperator,operatorAction} from './operator.mjs'
 import {normalizeAdmission} from '../lib/onboarding.mjs'
 import {createPlay} from './play-store.mjs'
@@ -63,7 +64,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   const matches = (req) => req.headers.origin === (origin || 'http://127.0.0.1:' + server.address().port)
   const session = (req) => digest(req.headers.cookie?.match(/(?:^|; *)okul=([a-f0-9]{64})(?:;|$)/)?.[1] || '')
   const user = async (token) =>
-    (await stmt('SELECT account FROM sessions WHERE token=? AND until>?').get(token, Date.now()))?.account
+    (await stmt('SELECT s.account FROM sessions s WHERE s.token=? AND s.until>? AND NOT EXISTS (SELECT 1 FROM platform_account_holds h WHERE h.account=s.account)').get(token, Date.now()))?.account
   const redis = redisUrl ? new Redis(redisUrl, { maxRetriesPerRequest: 1 }) : null
   const sub = redis?.duplicate()
   if (sub) {
@@ -394,6 +395,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
               if (a.op === 'rotate') ensure(uid === id)
             }
           }
+          if(await suspended(state.db,id))throw new ProError('Bu hesap geçici olarak kullanıma kapatılmıştır. Platform yöneticisiyle görüşün.',403)
           if(a.expectedOperator===true)ensure(['login','reset'].includes(a.op)&&isOperator(id)&&(await access(state.db,id)).mode==='staff','Platform yöneticisi yetkisi gerekli.')
           if(a.op==='login'&&a.expectedMode!=null)ensure((await access(state.db,id)).mode===a.expectedMode,'Bu hesap seçtiğiniz giriş türüne ait değil.')
           // A failed or mismatched invitation rolls back account creation, recovery and session.
@@ -418,7 +420,16 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
       if (path.startsWith('/api/pro/')) {
         if(path==='/api/pro/save') return reply(await progress.write(uid,a.scope,a.revision,a.data))
         if(path==='/api/pro/report') return reply(await progress.report(uid,a.scope))
-        if(path==='/api/pro/admin') return reply(await operatorAction(state.db,uid,a))
+        if(path==='/api/pro/admin'){
+          const result=await operatorAction(state.db,uid,a)
+          if(result.revokedAccount){
+            for(const ws of sockets.clients)if(ws.uid===result.revokedAccount)ws.close(4001)
+            const affected=await stmt('SELECT white,black FROM play_games WHERE closed=0 AND (white=? OR black=?)').all(result.revokedAccount,result.revokedAccount)
+            notifyPlay([...new Set(affected.flatMap(x=>[x.white,x.black]))])
+            delete result.revokedAccount
+          }
+          return reply(result)
+        }
         return reply({},404)
       }
       if(path==='/api/native/study'){await limit('native-study:'+uid,120);return reply(await nativeStudy(uid,a))}
