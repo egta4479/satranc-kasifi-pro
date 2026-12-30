@@ -1,10 +1,14 @@
 import {createHash,createHmac,randomInt,randomBytes,timingSafeEqual} from 'node:crypto'
 import {connect} from 'node:tls'
 import {createInterface} from 'node:readline'
+import {createChallenge,verifySolution} from 'altcha-lib'
+import {deriveKey} from 'altcha-lib/algorithms/pbkdf2'
 const hash=x=>createHash('sha256').update(x).digest('hex')
 const fail=(message,code,status=400)=>Object.assign(new Error(message),{authCode:code,status})
 export const emailAddress=x=>typeof x==='string'&&x.length<=254&&/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(x.trim())?x.trim().toLowerCase():null
 const minute=60000, windowMs=15*minute
+const captchaLifetime=5*minute, captchaCost=800, captchaMin=1500, captchaMax=3000
+const validAction=action=>action==='register'||action==='login'
 // SMTP submission over authenticated, certificate-verified implicit TLS (port 465).
 export async function smtpMail({host,user,password,from},to,code){
  const socket=connect({host,port:465,servername:host,rejectUnauthorized:true})
@@ -33,35 +37,63 @@ export async function smtpMail({host,user,password,from},to,code){
 export async function createAuthSecurity(db,{origin,config=process.env,verifyCaptcha,sendMail,now=Date.now}={}){
  const {stmt,tx}=db
  await db.exec(`CREATE TABLE IF NOT EXISTS auth_failures(k TEXT PRIMARY KEY, count INTEGER NOT NULL, until BIGINT NOT NULL);
+ CREATE TABLE IF NOT EXISTS auth_security_key(id INTEGER PRIMARY KEY,secret TEXT NOT NULL);
+ CREATE TABLE IF NOT EXISTS auth_guard_events(id TEXT PRIMARY KEY,kind TEXT NOT NULL,source TEXT NOT NULL,handle TEXT NOT NULL,stamp BIGINT NOT NULL);
+ CREATE INDEX IF NOT EXISTS auth_guard_event_expiry ON auth_guard_events(stamp);
  CREATE TABLE IF NOT EXISTS auth_captcha_used(proof TEXT PRIMARY KEY,until BIGINT NOT NULL);
  CREATE INDEX IF NOT EXISTS auth_captcha_expiry ON auth_captcha_used(until);
  CREATE TABLE IF NOT EXISTS auth_email_pending(id TEXT PRIMARY KEY,handle TEXT NOT NULL,email TEXT NOT NULL,proof TEXT NOT NULL,attempts INTEGER NOT NULL,until BIGINT NOT NULL);
  CREATE TABLE IF NOT EXISTS auth_verified_email(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,email TEXT NOT NULL,verified BIGINT NOT NULL);
  CREATE INDEX IF NOT EXISTS auth_email_expiry ON auth_email_pending(until);
  CREATE INDEX IF NOT EXISTS auth_failures_expiry ON auth_failures(until);`)
- const siteKey=config.CAPTCHA_SITE_KEY||'',secret=config.CAPTCHA_SECRET_KEY||''
- let captchaOrigin=''
- try{const u=new URL(config.CAPTCHA_ORIGIN||origin||'');if(u.protocol==='https:'&&u.pathname==='/'&&!u.search&&!u.hash&&!u.username&&!u.password)captchaOrigin=u.origin}catch{}
- const captchaReady=!!(siteKey&&secret&&captchaOrigin&&!/0{16}/.test(siteKey)&&!/0{16}/.test(secret))
+ // One persistent key shared by every process using the same database. Optional
+ // server-side override keeps the root key outside the database in managed deployments.
+ const configured=config.AUTH_SECURITY_SECRET
+ if(configured&&!/^[a-f0-9]{64}$/i.test(configured))throw Error('AUTH_SECURITY_SECRET 64 hexadecimal karakter olmalıdır.')
+ if(!configured)await stmt('INSERT INTO auth_security_key VALUES(1,?) ON CONFLICT(id) DO NOTHING').run(randomBytes(32).toString('hex'))
+ const rootKey=configured||(await stmt('SELECT secret FROM auth_security_key WHERE id=1').get()).secret
+ const subKey=purpose=>createHmac('sha256',rootKey).update('kasif-auth:'+purpose).digest('hex')
+ const signatureKey=subKey('captcha-signature'),keySignatureKey=subKey('captcha-derived-key'),proofSecret=subKey('email-code'),sourceKey=subKey('source'),eventKey=subKey('event')
+ const sourceTag=source=>createHmac('sha256',sourceKey).update(String(source||'')).digest('hex')
+ const eventTag=value=>createHmac('sha256',eventKey).update(String(value||'')).digest('hex')
  const from=emailAddress(config.AUTH_SMTP_FROM||config.AUTH_SMTP_USER)
  const smtpReady=!!(from&&config.AUTH_SMTP_HOST&&/^[a-z0-9.-]+$/i.test(config.AUTH_SMTP_HOST)&&config.AUTH_SMTP_USER&&config.AUTH_SMTP_PASSWORD)
  const emailReady=!!(sendMail||smtpReady)
- const proofSecret=secret||randomBytes(32).toString('hex')
  const proof=(id,code)=>createHmac('sha256',proofSecret).update(id+':'+code).digest('hex')
- async function captcha(token,action){
-  if(typeof token!=='string'||token.length>2048||!token)throw fail('Güvenlik doğrulamasını tamamlayın.','CAPTCHA_REQUIRED',403)
-  // Siteverify's global replay state is eventually consistent: also reserve locally.
+ async function challenge(action,source){
+  if(!validAction(action))throw fail('Geçersiz doğrulama işlemi.','CAPTCHA_REQUIRED',400)
+  return createChallenge({algorithm:'PBKDF2/SHA-256',cost:captchaCost,counter:randomInt(captchaMin,captchaMax+1),deriveKey,
+   hmacSignatureSecret:signatureKey,hmacKeySignatureSecret:keySignatureKey,
+   expiresAt:Math.floor((now()+captchaLifetime)/1000),data:{action,source:sourceTag(source)}})
+ }
+ const rejectCaptcha=()=>fail('Güvenlik doğrulaması geçersiz, kullanılmış veya süresi dolmuş. Tekrar deneyin.','CAPTCHA_REQUIRED',403)
+ async function captcha(token,action,source){
+  if(typeof token!=='string'||token.length>4096||!token)throw fail('Güvenlik doğrulamasını tamamlayın.','CAPTCHA_REQUIRED',403)
+  let replayKey,expiry=now()+captchaLifetime
+  if(verifyCaptcha){
+   // Explicit server-side fixture injection only; not a production configuration.
+   if(!await verifyCaptcha(token,action))throw rejectCaptcha()
+   replayKey=hash(token)
+  }else{
+   try{
+    if(!/^[A-Za-z0-9+/]+={0,2}$/.test(token))throw rejectCaptcha()
+    const {challenge:c,solution}=JSON.parse(Buffer.from(token,'base64').toString('utf8')),p=c?.parameters
+    const hex=(v,len)=>typeof v==='string'&&v.length===len&&/^[0-9a-f]+$/.test(v)
+    if(!p||!validAction(action)||!hex(c.signature,64)||!hex(p.keySignature,64)||!hex(p.keyPrefix,32)||!hex(p.salt,32)||!hex(p.nonce,32)||
+       p.algorithm!=='PBKDF2/SHA-256'||p.cost!==captchaCost||p.keyLength!==32||
+       !Number.isInteger(p.expiresAt)||p.expiresAt*1000<=now()||p.expiresAt*1000>now()+captchaLifetime||
+       p.data?.action!==action||p.data?.source!==sourceTag(source)||
+       !Number.isInteger(solution?.counter)||solution.counter<0||solution.counter>captchaMax||!hex(solution.derivedKey,64))throw rejectCaptcha()
+    const result=await verifySolution({challenge:c,solution,deriveKey,hmacSignatureSecret:signatureKey,hmacKeySignatureSecret:keySignatureKey})
+    if(!result.verified)throw rejectCaptcha()
+    // Use the signed challenge identity, not the mutable base64 payload. Different
+    // encodings, solution timings or counter changes cannot replay the same challenge.
+    replayKey=hash('altcha:'+c.signature);expiry=p.expiresAt*1000
+   }catch{throw rejectCaptcha()}
+  }
   await stmt('DELETE FROM auth_captcha_used WHERE until<=?').run(now())
-  const reserved=await stmt('INSERT INTO auth_captcha_used VALUES(?,?) ON CONFLICT(proof) DO NOTHING').run(hash(token),now()+10*minute)
-  if(reserved.changes!==1)throw fail('Güvenlik doğrulaması kullanılmış. Tekrar deneyin.','CAPTCHA_REQUIRED',403)
-  if(verifyCaptcha){if(await verifyCaptcha(token,action))return;throw fail('Güvenlik doğrulaması geçersiz. Tekrar deneyin.','CAPTCHA_REQUIRED',403)}
-  if(!captchaReady)throw fail('Güvenlik doğrulama hizmeti henüz yapılandırılmadı. Yöneticinize başvurun.','CAPTCHA_UNAVAILABLE',503)
-  let result
-  try{
-   const response=await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify',{method:'POST',body:new URLSearchParams({secret,response:token}),signal:AbortSignal.timeout(8000)})
-   result=await response.json()
-  }catch{throw fail('Güvenlik doğrulamasına ulaşılamadı. Tekrar deneyin.','CAPTCHA_REQUIRED',503)}
-  if(!result.success||result.action!==action||result.hostname!==new URL(captchaOrigin).hostname)throw fail('Güvenlik doğrulaması geçersiz veya süresi doldu. Tekrar deneyin.','CAPTCHA_REQUIRED',403)
+  const reserved=await stmt('INSERT INTO auth_captcha_used VALUES(?,?) ON CONFLICT(proof) DO NOTHING').run(replayKey,expiry)
+  if(reserved.changes!==1)throw rejectCaptcha()
  }
  async function bump(key,duration){
   const k=hash(key),t=now()
@@ -77,16 +109,24 @@ export async function createAuthSecurity(db,{origin,config=process.env,verifyCap
   return Number(row?.count||0)
  }
  async function required(name,source){return (await count(loginKey(name)))>=3||(source&&(await count('login-source:'+source))>=6)}
+ async function guardEvent(kind,name,source){
+  const t=now()
+  await stmt('DELETE FROM auth_guard_events WHERE stamp<?').run(t-7*24*60*minute)
+  await stmt('INSERT INTO auth_guard_events VALUES(?,?,?,?,?)').run(randomBytes(16).toString('hex'),kind,eventTag(source),eventTag(name),t)
+ }
+ async function blocked(source){return !!source&&(await count('login-source:'+source))>=30}
  async function failed(name,source){
   const n=await bump(loginKey(name),windowMs),m=source?await bump('login-source:'+source,windowMs):0
+  if(n===3||m===6)await guardEvent('captcha-required',name,source)
+  if(m===30)await guardEvent('source-blocked',name,source)
   return n>=3||m>=6
  }
  async function succeeded(name){await stmt('DELETE FROM auth_failures WHERE k=?').run(hash(loginKey(name)))}
- async function startEmail(a,name){
+ async function startEmail(a,name,source){
   const email=emailAddress(a.email)
   if(!email)throw fail('Geçerli bir e-posta adresi yazın.','EMAIL_INVALID')
   if(!emailReady)throw fail('E-posta gönderimi henüz yapılandırılmadı. Yöneticinize başvurun.','EMAIL_UNAVAILABLE',503)
-  await captcha(a.captchaToken,'register')
+  await captcha(a.captchaToken,'register',source)
   if(await bump('mail:'+email,windowMs)>3||await bump('mail-handle:'+name,windowMs)>3)throw fail('Çok fazla kod istendi. 15 dakika sonra tekrar deneyin.','EMAIL_LIMIT',429)
   const id=randomBytes(24).toString('hex'),code=String(randomInt(0,1000000)).padStart(6,'0')
   await stmt('DELETE FROM auth_email_pending WHERE until<=?').run(now())
@@ -118,10 +158,10 @@ export async function createAuthSecurity(db,{origin,config=process.env,verifyCap
   if(deleted.changes!==1)throw fail('Doğrulama kodu artık geçerli değil. Yeni kod isteyin.','EMAIL_REQUIRED',403)
   await stmt('INSERT INTO auth_verified_email VALUES(?,?,?)').run(account,v.email,now())
  }
- function settings(){return {captchaUrl:captchaReady?captchaOrigin+'/auth-captcha':null,registrationAvailable:captchaReady&&emailReady}}
- function page(action,parentOrigin){
-  if(!captchaReady||!['register','login'].includes(action))return null
-  return {html:`<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Güvenlik doğrulaması</title><link rel="stylesheet" href="/auth-captcha.css"><main><p>Güvenlik doğrulaması</p><div id="captcha" data-sitekey="${siteKey.replace(/[^a-zA-Z0-9_-]/g,'')}" data-action="${action}" data-parent="${parentOrigin.replace(/[^a-zA-Z0-9:/.-]/g,'')}"></div><p id="status" role="status">Doğrulama yükleniyor…</p></main><script src="/auth-captcha.js" defer></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script></html>`}
+ function settings(parentOrigin){return {captchaUrl:parentOrigin+'/auth-captcha',registrationAvailable:emailReady}}
+ function page(action){
+  if(!validAction(action))return null
+  return {html:`<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Güvenlik doğrulaması</title><link rel="stylesheet" href="/auth-captcha.css"><main><p>Güvenlik doğrulaması</p><altcha-widget id="captcha" data-action="${action}" challenge="/api/auth/challenge?action=${action}" language="tr" auto="off" workers="2" configuration='{"humanInteractionSignature":false,"hideFooter":true}'></altcha-widget><p id="status" role="status">Doğrulamayı başlatın.</p></main><script type="module" src="/auth-captcha.js"></script></html>`}
  }
- return {settings,page,captcha,required,failed,succeeded,startEmail,checkEmail,consumeEmail}
+ return {settings,page,challenge,captcha,required,failed,blocked,succeeded,startEmail,checkEmail,consumeEmail}
 }

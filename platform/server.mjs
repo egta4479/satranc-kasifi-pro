@@ -43,8 +43,6 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   const state = await store(file),
     { stmt, command, tick, authorized } = state
   const authSecurity=await createAuthSecurity(state.db,{origin,...authOptions})
-  const captchaSettings=authSecurity.settings()
-  const captchaFrame=captchaSettings.captchaUrl?' '+new URL(captchaSettings.captchaUrl).origin:''
   const progress = await createProgress(state.db)
   const nativeStudy = await createNativeStudy(state.db,progress,command)
   await state.db.exec('CREATE TABLE IF NOT EXISTS piece_preferences(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE, theme TEXT NOT NULL)')
@@ -56,6 +54,12 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 32768, perMessageDeflate: false })
   const rates = new Map()
   let pending = 0
+  const requestOrigin=()=>origin?new URL(origin).origin:'http://127.0.0.1:'+server.address().port
+  const authSourceFor=req=>{
+    // Only enable behind a trusted proxy that overwrites forwarded addresses.
+    const forwarded=String(req.headers['x-forwarded-for']||'').trim()
+    return process.env.AUTH_TRUST_PROXY==='1'&&isIP(forwarded)?forwarded:req.socket.remoteAddress
+  }
   const matches = (req) => req.headers.origin === (origin || 'http://127.0.0.1:' + server.address().port)
   const session = (req) => digest(req.headers.cookie?.match(/(?:^|; *)okul=([a-f0-9]{64})(?:;|$)/)?.[1] || '')
   const user = async (token) =>
@@ -159,7 +163,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' ws: wss:"+sfuConnect+"; frame-src 'self'"+captchaFrame,
+      "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src 'self' blob:; connect-src 'self' ws: wss:"+sfuConnect+"; frame-src 'self'",
     )
     function reply(data, status = 200) {
       res.writeHead(status, { 'Content-Type': 'application/json' })
@@ -174,12 +178,16 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         const ok=await ready()
         return reply({status:ok?'ready':'unavailable'},ok?200:503)
       }
-      if(req.method==='GET'&&path==='/api/auth/settings')return reply(captchaSettings)
+      if(req.method==='GET'&&path==='/api/auth/settings')return reply(authSecurity.settings(requestOrigin()))
+      if(req.method==='GET'&&path==='/api/auth/challenge'){
+        const source=authSourceFor(req)
+        await limit('captcha-challenge:'+source,20)
+        return reply(await authSecurity.challenge(url.searchParams.get('action'),source))
+      }
       if(req.method==='GET'&&path==='/auth-captcha'){
-        const parent=origin||'http://127.0.0.1:'+server.address().port
-        const page=authSecurity.page(url.searchParams.get('action'),parent)
+        const page=authSecurity.page(url.searchParams.get('action'))
         if(!page)return reply({error:'Güvenlik doğrulaması kullanılamıyor.'},503)
-        res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'self' "+parent+"; base-uri 'none'; object-src 'none'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'")
+        res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'self'; base-uri 'none'; object-src 'none'; script-src 'self'; frame-src 'none'; connect-src 'self'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:")
         res.writeHead(200,{'Content-Type':types['.html']});return res.end(page.html)
       }
       const token = session(req),
@@ -293,8 +301,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
           return reply({})
         }
         // Trust forwarded addresses only when explicitly deployed behind the trusted proxy.
-        const forwarded=String(req.headers['x-forwarded-for']||'').trim()
-        const authSource=process.env.AUTH_TRUST_PROXY==='1'&&isIP(forwarded)?forwarded:req.socket.remoteAddress
+        const authSource=authSourceFor(req)
         await limit(authSource, 40)
         ensure(pending < 4, 'Sunucu meşgul. Tekrar deneyin.')
         if (a.op === 'delete') {
@@ -316,7 +323,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         if(a.op==='registerStart'){
           ensure(/^[a-z0-9._-]{4,32}$/.test(name),'Kullanıcı adını kontrol edin.')
           await limit('register-email:'+authSource,12)
-          return reply(await authSecurity.startEmail(a,name))
+          return reply(await authSecurity.startEmail(a,name,authSource))
         }
         ensure(
           ['register', 'login', 'reset', 'rotate'].includes(a.op) &&
@@ -329,7 +336,10 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         await limit('name:' + a.op + ':' + name, 8)
         const admission = normalizeAdmission(a)
         const verification=a.op==='register'&&!authTest?await authSecurity.checkEmail(a,name):null
-        if(a.op==='login'&&!authTest&&await authSecurity.required(name,authSource))await authSecurity.captcha(a.captchaToken,'login')
+        if(a.op==='login'&&!authTest){
+          if(await authSecurity.blocked(authSource))return reply({error:'Bu bağlantıdan çok fazla hatalı giriş denendi. Bir süre sonra tekrar deneyin.',code:'LOGIN_TEMPORARILY_BLOCKED'},429)
+          if(await authSecurity.required(name,authSource))await authSecurity.captcha(a.captchaToken,'login',authSource)
+        }
         const account = await stmt('SELECT * FROM accounts WHERE handle=?').get(name)
         if(a.op==='rotate')ensure(uid&&account?.id===uid,'Bu işlem için yetkiniz yok.')
         const salt = (a.op === 'reset' ? null : account?.salt) || randomBytes(16).toString('hex')

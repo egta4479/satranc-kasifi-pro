@@ -16,11 +16,12 @@ function Captcha({url,action,revision,onToken}){
  useEffect(()=>{
   if(!url)return
   const origin=new URL(url).origin
+  if(origin!==location.origin)return
   const listen=e=>{if(e.origin===origin&&e.source===frame.current?.contentWindow&&e.data?.type==='kasif-captcha'&&e.data.action===action&&typeof e.data.token==='string')onToken(e.data.token)}
   window.addEventListener('message',listen);return()=>window.removeEventListener('message',listen)
  },[url,action,onToken,revision])
- if(!url)return <p role="status">Güvenlik doğrulama hizmeti henüz hazır değil.</p>
- return <iframe ref={frame} key={revision} title="Güvenlik doğrulaması" src={url+'?action='+action} style={{border:0,width:'100%',height:205}}/>
+ if(!url||new URL(url,location.origin).origin!==location.origin)return <p role="status">Güvenlik doğrulama hizmeti henüz hazır değil.</p>
+ return <iframe ref={frame} key={revision} title="Güvenlik doğrulaması" src={url+'?action='+action} style={{border:0,width:'100%',height:160}}/>
 }
 export function Entry({invite,onAuth,onGuest,busy,error,setError}){
  const [stage,S]=useState(invite?'form':'choose'),[path,P]=useState(invite?pathByRole[invite.role]:''),[kind,K]=useState(invite?'join':'personal'),[action,A]=useState('register'),[show,V]=useState(false),[code,C]=useState(invite?.code||''),[handle,H]=useState(''),[nickname,N]=useState(''),[school,SC]=useState(''),[confirmed,CF]=useState(false)

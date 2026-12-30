@@ -1,5 +1,8 @@
 # Public HTTPS site; use with compose.yaml and compose.turn.yaml.
 services:
+  app:
+    environment:
+      AUTH_TRUST_PROXY: ${AUTH_TRUST_PROXY:-1}
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped

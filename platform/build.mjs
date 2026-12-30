@@ -14,6 +14,10 @@ await build({
 })
 for (const name of ['scene.svg', 'favicon.svg', 'chess-license.txt','auth-captcha.js','auth-captcha.css'])
   copyFileSync('public/' + name, 'school-web/' + name)
+// All widget assets (including translations and bundled workers) ship locally.
+copyFileSync('node_modules/altcha/dist/main/altcha.i18n.min.js','school-web/auth-altcha.js')
+copyFileSync('node_modules/altcha/LICENSE.txt','school-web/auth-altcha-license.txt')
+copyFileSync('node_modules/altcha-lib/LICENSE.txt','school-web/auth-altcha-lib-license.txt')
 for (const name of ['sw.js', 'manifest.webmanifest', 'index.html','shell.mjs','shell.css','piece-themes.mjs','piece-theme-model.mjs','piece-themes.css'])
   copyFileSync('platform/' + name, 'school-web/' + name)
 for (const ext of ['js', 'wasm'])

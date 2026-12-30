@@ -3,6 +3,11 @@ import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {randomBytes,scryptSync,randomUUID} from 'node:crypto'
 import {launch} from './server.mjs'
+import {solveChallenge} from 'altcha-lib'
+import {deriveKey} from 'altcha-lib/algorithms/pbkdf2'
+import {mkdtemp,rm} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 const password='test-password-for-auth-2026!'
 test('production registration requires CAPTCHA + email, OTP bound, limited, expiring, single-use; login CAPTCHA after 3 failures',async t=>{
  let now=Date.now(),sent=[]
@@ -50,7 +55,7 @@ test('missing services fail closed; legacy accounts retain normal login',async t
  if(!server.listening)await once(server,'listening')
  t.after(()=>{sockets.close();server.close()})
  const base='http://127.0.0.1:'+server.address().port
- const r=await fetch(base+'/api/auth/settings');assert.deepEqual(await r.json(),{captchaUrl:null,registrationAvailable:false})
+ const r=await fetch(base+'/api/auth/settings');assert.deepEqual(await r.json(),{captchaUrl:base+'/auth-captcha',registrationAvailable:false})
  const post=async a=>{const r=await fetch(base+'/api/auth',{method:'POST',headers:{origin:base,'content-type':'application/json'},body:JSON.stringify(a)});return await r.json()}
  assert.equal((await post({op:'registerStart',handle:'testuser',email:'parent@example.com',captchaToken:'forged'})).code,'EMAIL_UNAVAILABLE')
  assert.equal((await post({op:'register',handle:'testuser',password})).code,'EMAIL_REQUIRED')
@@ -63,4 +68,66 @@ test('missing services fail closed; legacy accounts retain normal login',async t
   assert.equal(r.code,i===5?'CAPTCHA_REQUIRED':'LOGIN_FAILED')
  }
  assert.equal((await post({op:'login',handle:'legacy.user',password})).code,'CAPTCHA_REQUIRED')
+})
+
+test('real self-hosted ALTCHA: local assets, signed purpose and source, replay, expiry, forged payload, persistent server key',async t=>{
+ let time=Date.now(),code
+ const dir=await mkdtemp(join(tmpdir(),'kasif-altcha-')),file=join(dir,'test.db')
+ const options={file,authOptions:{config:{},now:()=>time,sendMail:async(email,c)=>{code=c}}}
+ let app=await launch(options)
+ const ready=async()=>{if(!app.server.listening)await once(app.server,'listening');return 'http://127.0.0.1:'+app.server.address().port}
+ let base=await ready()
+ t.after(async()=>{app.sockets.close();await new Promise(r=>app.server.close(r));await rm(dir,{recursive:true,force:true})})
+ const post=async a=>{const r=await fetch(base+'/api/auth',{method:'POST',headers:{origin:base,'content-type':'application/json'},body:JSON.stringify(a)});return {status:r.status,...await r.json()}}
+ const challenge=async action=>(await fetch(base+'/api/auth/challenge?action='+action)).json()
+ const encode=(c,s)=>Buffer.from(JSON.stringify({challenge:c,solution:s})).toString('base64')
+ const solve=async c=>{const s=await solveChallenge({challenge:c,deriveKey});assert.ok(s);return s}
+ assert.deepEqual(await (await fetch(base+'/api/auth/settings')).json(),{captchaUrl:base+'/auth-captcha',registrationAvailable:true})
+ const page=await fetch(base+'/auth-captcha?action=register')
+ assert.equal(page.status,200)
+ const html=await page.text()
+ assert.match(html,/altcha-widget/);assert.doesNotMatch(html,/cloudflare|https:\/\//)
+ assert.doesNotMatch(page.headers.get('content-security-policy'),/cloudflare|https:\/\//)
+ assert.equal((await fetch(base+'/api/auth/challenge?action=bad')).status,400)
+ const c=await challenge('register'),s=await solve(c)
+ const handle='real.student',email='real@example.com',req={op:'registerStart',handle,email}
+ assert.equal((await post({...req,captchaToken:encode(c,{...s,derivedKey:'0'.repeat(64)})})).code,'CAPTCHA_REQUIRED')
+ const altered=structuredClone(c);altered.parameters.data.action='login'
+ assert.equal((await post({...req,captchaToken:encode(altered,s)})).code,'CAPTCHA_REQUIRED')
+ const wrong=await challenge('login')
+ assert.equal((await post({...req,captchaToken:encode(wrong,await solve(wrong))})).code,'CAPTCHA_REQUIRED')
+ const won=await post({...req,captchaToken:encode(c,s)})
+ assert.equal(won.status,200)
+ assert.equal((await post({...req,captchaToken:encode(c,{...s,time:999})})).code,'CAPTCHA_REQUIRED')
+ assert.equal((await post({op:'register',handle,email,password,verificationId:won.verificationId,emailCode:code})).logged,true)
+ const old=await challenge('register'),oldSolution=await solve(old)
+ time+=6*60000
+ assert.equal((await post({...req,captchaToken:encode(old,oldSolution)})).code,'CAPTCHA_REQUIRED')
+ time=Date.now()
+ const survives=await challenge('register'),survivesSolution=await solve(survives)
+ app.sockets.close();await new Promise(r=>app.server.close(r))
+ app=await launch(options);base=await ready()
+ assert.equal((await post({op:'registerStart',handle:'new.student',email:'new@example.com',captchaToken:encode(survives,survivesSolution)})).status,200)
+})
+
+test('CAPTCHA source binding and atomic concurrent replay; temporary source block and pseudonymous security events',async t=>{
+ const {store}=await import('./store.mjs'),{createAuthSecurity}=await import('./auth-security.mjs')
+ const state=await store(':memory:')
+ t.after(()=>state.db.close())
+ let now=Date.now()
+ const guard=await createAuthSecurity(state.db,{config:{},now:()=>now})
+ const c=await guard.challenge('login','192.0.2.1')
+ const solution=await solveChallenge({challenge:c,deriveKey})
+ const token=Buffer.from(JSON.stringify({challenge:c,solution})).toString('base64')
+ await assert.rejects(guard.captcha(token,'login','192.0.2.2'),{authCode:'CAPTCHA_REQUIRED'})
+ const results=await Promise.allSettled([guard.captcha(token,'login','192.0.2.1'),guard.captcha(token,'login','192.0.2.1')])
+ assert.equal(results.filter(x=>x.status==='fulfilled').length,1)
+ for(let i=0;i<30;i++)await guard.failed('unknown'+i,'192.0.2.1')
+ assert.equal(await guard.blocked('192.0.2.1'),true)
+ assert.equal(await guard.blocked('192.0.2.2'),false)
+ const events=await state.stmt('SELECT kind,source,handle FROM auth_guard_events').all()
+ assert.ok(events.some(x=>x.kind==='source-blocked'))
+ assert.ok(events.every(x=>/^[a-f0-9]{64}$/.test(x.source)&&/^[a-f0-9]{64}$/.test(x.handle)))
+ now+=15*60000+1
+ assert.equal(await guard.blocked('192.0.2.1'),false)
 })

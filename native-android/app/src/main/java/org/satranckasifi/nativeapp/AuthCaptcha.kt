@@ -19,7 +19,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 @Composable
 internal fun AuthCaptcha(url:String,action:String,onToken:(String)->Unit){
     val base=Uri.parse(url)
-    if(base.scheme!="https"||base.host.isNullOrBlank()||base.path!="/auth-captcha"){
+    val server=Uri.parse(BuildConfig.SERVER_ORIGIN)
+    if(base.scheme!="https"||base.host!=server.host||base.port!=server.port||base.path!="/auth-captcha"||base.userInfo!=null){
         Text("Güvenlik doğrulama hizmeti henüz hazır değil.")
         return
     }
@@ -39,7 +40,7 @@ internal fun AuthCaptcha(url:String,action:String,onToken:(String)->Unit){
                         val target=request.url
                         if(target.scheme==base.scheme&&target.host==base.host&&target.port==base.port&&target.path=="/auth-captcha-done"){
                             val token=target.fragment.orEmpty()
-                            if(token.isNotBlank()&&token.length<=2048)callback.value(token)
+                            if(token.isNotBlank()&&token.length<=4096)callback.value(token)
                             return true
                         }
                         return !(target.scheme==base.scheme&&target.host==base.host&&target.port==base.port&&target.path==base.path)
@@ -48,7 +49,7 @@ internal fun AuthCaptcha(url:String,action:String,onToken:(String)->Unit){
                 loadUrl(base.buildUpon().appendQueryParameter("action",action).build().toString())
             }
         },
-        modifier=Modifier.fillMaxWidth().height(205.dp),
+        modifier=Modifier.fillMaxWidth().height(160.dp),
         onReset=null,
         onRelease={it.stopLoading();it.destroy()}
     )

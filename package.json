@@ -1,6 +1,6 @@
 {
   "name": "satranc-kasifi-pro",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -36,6 +36,8 @@
     "android:lan": "npm --prefix mobile run lan"
   },
   "dependencies": {
+    "altcha": "3.9.2",
+    "altcha-lib": "2.10.0",
     "ioredis": "5.6.1",
     "livekit-client": "2.26.3",
     "livekit-server-sdk": "2.21.0",

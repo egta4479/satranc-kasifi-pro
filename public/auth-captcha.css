@@ -1,1 +1,1 @@
-body{font:16px system-ui,sans-serif;margin:0;color:#173a30;background:#fff}main{padding:8px}p{margin:4px 0 8px}#captcha{min-height:65px}#status{font-size:14px}
+body{font:16px system-ui,sans-serif;margin:0;color:#173a30;background:#fff}main{padding:8px}p{margin:4px 0 8px}#captcha{display:block;max-width:100%;--altcha-color-base:#fff;--altcha-color-text:#173a30;--altcha-color-border:#78978d;--altcha-max-width:100%}#status{font-size:14px}

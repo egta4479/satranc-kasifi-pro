@@ -182,3 +182,9 @@ ile kontrol edilmelidir; kamera/mikrofon aktarım ve fiziksel cihaz testi yapıl
 - `npm run okul:build` başarılı; `npm test`: 97/97 platform testi ve v19 regresyon kontrolleri başarılı.
 - Yeni üretim akışı testlerinde sahte/eksik/yanlış amaçlı CAPTCHA, yinelenen CAPTCHA, doğrulamasız kayıt, e-posta/hesap uyuşmazlığı, süresi dolmuş kod ve 5 yanlış kod reddedildi. Tek kullanımlık kodla başarılı hesap oluşturma, aynı veli e-postasının ayrı doğrulama ile kullanımı, 3 hatalı hesap girişi/6 kaynak hatası, mevcut hesabın korunması ve eksik sağlayıcı yapılandırmasında kayıt reddi doğrulandı.
 - Sağlayıcılar test doubles ile sınandı; gerçek Turnstile, SMTP teslimatı ve fiziksel Android cihaz üzerinde CAPTCHA henüz doğrulanmadı. Android SDK bu çalışma ortamında yok; Gradle derlemesi GitHub Actions'ta doğrulanmalıdır.
+
+### Sunucu/web 2.5.1 / Native 0.3.14 — Kendi sunucusunda ALTCHA
+- ALTCHA 3.9.2 + altcha-lib 2.10.0 (MIT, sabitlenen npm sürümleri); Türkçe widget ve worker'lar Docker build'de yerel web varlığı olarak kopyalanır. Cloudflare script/API/ayarları kaldırıldı.
+- `npm run okul:build` başarılı; `npm test` 99/99 platform testi ve v19 regresyonları başarılı.
+- Gerçek ALTCHA kriptografik çözümleriyle sahte kanıt, değiştirilmiş amaç, farklı bağlantı kaynağı, süresi geçmiş kanıt, eşzamanlı/yeniden kodlanmış tekrar kullanım ve sunucu yeniden başlatma sınandı. 30 kaynak hatasında geçici engel ve 15 dakika sonunda açılma, anahtarlı güvenlik olayları denetlendi.
+- Headless Chromium: doğrudan Android benzeri doğrulama sayfasında Türkçe kutu, 0,53 s yerel çözüm ve başarılı kayıt başlangıcı; 400×900 web ekranında iframe → gerçek ALTCHA → test posta kodu → hesap oluşturma tamamlandı (HTTP 200). Her iki testte CAPTCHA/üyelik akışında 0 dış ağ isteği ve 0 tarayıcı çalışma zamanı hatası. SMTP test göndericisi kullanıldı; gerçek teslimat ve fiziksel Android cihazda WebView testi ayrıca yapılmalıdır. Gradle CI ayrı doğrulanır.

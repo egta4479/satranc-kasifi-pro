@@ -3,6 +3,7 @@ services:
   app:
     ports: !reset []
     environment:
+      AUTH_TRUST_PROXY: ${AUTH_TRUST_PROXY:-1}
       LOCAL_DOCKER_TEST: "0"
       CHAT_TURN_URLS: turn:${LAN_IP:?LAN_IP gerekli}:3479?transport=tcp
       CHAT_TURN_SECRET: ${CHAT_TURN_SECRET:?CHAT_TURN_SECRET gerekli}

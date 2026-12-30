@@ -1,4 +1,4 @@
-# Satranç Kaşifi Pro 2.5.0
+# Satranç Kaşifi Pro 2.5.1
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
@@ -545,37 +545,28 @@ Bu sürüm hem yeni APK hem de güncel sunucu imajı gerektirir.
 - P2P güvenlik politikası ve kullanıcı onayı değişmez. ICE iletileri çağrı ve deneme kimliğine bağlıdır; kapasite, hız sınırı ve süre sınırı vardır. Eski APK, yalnız TURN görüşmeleri ve hibrit başarısızlığından sonraki yeniden deneme önceki tam SDP akışını kullanır. Bir defalık TURN yeniden bağlantısı korunur; geçersiz eski adaylar yeni denemeye taşınmaz.
 - Android TURN sertifika doğrulaması korunur. Yeni 0.3.12 APK ve güncellenmiş web sunucusu gereklidir; gerçek cihazda kabulden bağlantıya geçen süre ölçülmelidir. Tam ICE Restart / ağ değişiminde kesintisiz handover ayrı geliştirmedir.
 
-### 2.5.0 / Android Native 0.3.13 — Güvenli üyelik
+### 2.5.1 / Android Native 0.3.14 — Bağımsız güvenli üyelik
 
-Yeni öğrenci, veli ve kurum hesapları önce Cloudflare Turnstile doğrulamasından geçer, sonra e-postaya gönderilen 6 haneli kodu girer. Kod 10 dakika geçerlidir, en fazla 5 yanlış kod kabul edilir, yalnız gönderildiği e-posta ve kullanıcı adıyla kullanılabilir. Yeni hesap, üyelik ve oturum yalnız doğrulamanın başarıyla tüketildiği veritabanı işlemiyle oluşturulur. Aynı veli adresi farklı çocuk hesaplarında ayrı ayrı doğrulanabilir. Eski hesaplar için e-posta zorunluluğu geriye dönük uygulanmaz. Üç hatalı girişten sonra 15 dakikalık pencerede CAPTCHA zorunludur; başarılı giriş hesap sayacını temizler. Aynı kaynaktan 6 hatalı girişte farklı kullanıcı adları için de CAPTCHA gerekir. Mevcut hız sınırlamaları korunur.
+Yeni öğrenci, veli ve kurum hesapları önce **kendi sunucumuzda çalışan ALTCHA** doğrulamasından geçer, sonra e-postaya gönderilen 6 haneli kodu girer. ALTCHA MIT lisanslı widget ve sunucu kütüphanesi doğrudan Docker imajına dahil edilir; tarayıcı/Android doğrulaması için dış CDN, CAPTCHA API anahtarı, Cloudflare hesabı veya ayrı alan adı gerekmez. Paket indirmeleri yalnız Docker imajı oluşturulurken yapılır. HTTPS (IP adresi de olabilir) veya yerel güvenli localhost bağlamı kullanılır.
 
-**Sunucu kurulumu** — Bu özellikler sağlayıcı anahtarları olmadan kayıt açmaz. Turnstile için [Cloudflare yönetim panelinde](https://dash.cloudflare.com/) Managed türünde widget oluşturun. Turnstile'ın kabul ettiği HTTPS alan adını widget'a tanımlayın. IP ile erişilen kurulumda ayrı bir HTTPS CAPTCHA alan adı kullanılabilir; Caddy bu alan adında uygulamaya reverse proxy yapmalıdır. Örneğin geçerli sertifikası ve DNS kaydı olan `captcha.example.com`:
+- Görsel bulmaca yok; Türkçe, klavyeyle kullanılabilen doğrulama kutusu ve cihazda hesaplama. PBKDF2/SHA-256 tabanlı kanıt, imzalı amaç ve bağlantı kaynağı ile 5 dakikalık süre, veritabanında atomik tek kullanım. İmzalı doğrulama kodları yeniden başlatma ve birden fazla sunucu sürecinde ortak veritabanıyla geçerliliğini korur.
+- Üç hatalı kullanıcı adı/parola girişinden sonra CAPTCHA gerekir; aynı bağlantı kaynağından farklı kullanıcı adlarıyla altı hatalı girişte de zorunlu olur. 15 dakikalık pencerede aynı kaynaktan 30 hatalı giriş geçici olarak engellenir; başarılı giriş hesap sayacını temizler. Eşik olayları gerçek kullanıcı adı veya IP yerine anahtarlı özetlerle tanılama için tutulur. Ortak okul bağlantılarında yanlış pozitifleri pilot uygulamada izleyin.
+- E-posta kodu 10 dakika geçerli, en fazla 5 yanlış deneme, e-posta ve kullanıcı adına bağlı, tek kullanımlıktır. Aynı veli adresi farklı çocuk hesaplarında ayrı ayrı doğrulanabilir. Eski hesaplar ve eğitim verileri korunur. Önceki sürümden kalan tamamlanmamış e-posta kodları yeniden istenmelidir.
+- Proof-of-work botlara maliyet yükler; insan olduğunu kesin olarak kanıtlamaz. Zorunlu e-posta doğrulama, giriş ve kod gönderim sınırları birlikte savunma sağlar. Cloudflare'ın davranış analiziyle eşdeğer değildir.
 
-```caddy
-https://captcha.example.com {
-    reverse_proxy app:8787
-}
-```
+**Sunucu kurulumu** — Mevcut HTTPS Caddy/TURN/STUN yapılandırması ve `ORIGIN` aynen kalır. Eski `CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY` ve `CAPTCHA_ORIGIN` artık kullanılmaz; .env dosyasından kaldırılabilir. CAPTCHA sıfır harici ayarla otomatik çalışır. Varsayılan kök anahtar veritabanında güvenli rastgele üretilir; istenirse `AUTH_SECURITY_SECRET` (64 hex karakter, örneğin `openssl rand -hex 32`) ile ayrı bir sunucu sırrı sağlanabilir. Anahtar sonradan değiştirilirse bekleyen doğrulamalar geçersiz olur; tüm uygulama süreçlerinde aynı değer kullanılmalıdır.
 
-Mevcut Caddy bloklarını silmeyin. Uygulamanın `ORIGIN` ayarını değiştirmek gerekmez. Turnstile, IP değil geçerli alan adı gerektirir; test anahtarları canlı kullanımda kabul edilmez.
-
-Sunucudaki mevcut `.env` dosyasına aşağıdaki alanları ekleyin (örnek değerler, gerçek anahtarları yalnız sunucuda girin):
+Gerçek e-posta teslimatı için mevcut `.env` dosyasına SMTP ayarları girilmelidir:
 
 ```dotenv
-CAPTCHA_ORIGIN=https://captcha.example.com
-CAPTCHA_SITE_KEY=YOUR_TURNSTILE_SITE_KEY
-CAPTCHA_SECRET_KEY=YOUR_TURNSTILE_SECRET_KEY
-AUTH_TRUST_PROXY=1
 AUTH_SMTP_HOST=smtp.gmail.com
 AUTH_SMTP_USER=your-sender@gmail.com
 AUTH_SMTP_PASSWORD=YOUR_APP_PASSWORD
 AUTH_SMTP_FROM=your-sender@gmail.com
 ```
 
-`AUTH_TRUST_PROXY=1` yalnız Caddy gibi güvenilen ve iletilen IP başlıklarını temizleyen ters proxy üzerinden erişim varsa kullanılmalıdır; doğrudan açık sunucuda 0 kalmalıdır.
+SMTP sağlayıcısı değiştirilebilir (kurumun veya kendi posta sunucunuz dahil). TLS ile port 465 ve AUTH PLAIN desteklenmelidir. Gmail kullanılıyorsa iki adımlı doğrulama ve uygulama parolası gerekir; normal hesap parolası kullanılmamalıdır. Sunucunun SMTP hizmetine ulaşması gerekir. E-posta göndermek için posta hizmeti zorunludur; CAPTCHA bağımsızdır. SMTP ayarları yoksa yeni üyelik açılmaz, mevcut girişler ve ALTCHA çalışır. Gerçek anahtarları/şifreyi Git'e veya istemcilere koymayın; `chmod 600 .env`.
 
-SMTP yalnız TLS ile port 465 üzerinden bağlanır; sağlayıcı bu portu ve AUTH PLAIN yöntemini desteklemelidir. Gmail kullanılıyorsa iki adımlı doğrulama ve uygulama parolası gerekir (normal hesap parolası değil). Kurumsal kullanımda özel alan adına ait güvenilir SMTP gönderici hesabı önerilir. Sunucudan dışarı TCP/465 ve HTTPS/443 erişimi gerekir. Dosya izinlerini `chmod 600 .env` ile koruyun; anahtar ve parola Git'e/uygulamaya girmemelidir.
+Caddy kullanan `compose.proxy.yaml` ve `compose.lan.yaml` varsayılan olarak `AUTH_TRUST_PROXY=1` ayarlar; Caddy iletilen adresleri temizler. Doğrudan sunulan uygulamada 0 kullanılmalıdır. Başka bir proxy/CDN varsa iletilen adreslerin güvenilirliğini ayrıca doğrulayın. Yalnız uygulama servisini, tüm mevcut Compose override dosyaları korunarak `up -d --build --no-deps app` ile güncelleyin. `GET /api/auth/settings` aynı sunucudaki `captchaUrl` değerini ve SMTP yapılandırmasının varlığını gösteren `registrationAvailable` alanını döndürür. Gerçek posta teslimatı ve fiziksel Android cihaz testi ayrı yapılmalıdır.
 
-Mevcut Compose kurulumunuzdaki bütün override dosyalarını koruyarak yalnız `app` servisini `up -d --build --no-deps app` ile güncelleyin. Tercihen yeni sürümü kurmadan önce CAPTCHA ve SMTP servisini hazırlayın. `curl https://<mevcut-sunucu>/api/auth/settings` yanıtında `registrationAvailable: true` ve `captchaUrl` görünmelidir; bu yalnız yapılandırmanın varlığını, canlı teslimatı değil, gösterir. E-posta ve bot doğrulamasını gerçek kullanıcı hesabıyla uçtan uca deneyin. Android için yeni APK gerekir; eski APK ile kayıt yapılamaz ve CAPTCHA gereken giriş tamamlanamaz.
-
-Canlı SMTP/Turnstile bağlantısı ve fiziksel Android testi bu dağıtımda ayrıca yapılmalıdır.
+Güvenlik eşiklerinin yalnız anahtarlı takma kimlik özetleri için: `SELECT kind,count(*) FROM auth_guard_events GROUP BY kind;` (7 günlük temizleme, yeni eşik olayı yazılırken). Mevcut uygulama ve kurum verilerine erişim değişmez.
