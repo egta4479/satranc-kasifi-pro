@@ -394,6 +394,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
               if (a.op === 'rotate') ensure(uid === id)
             }
           }
+          if(a.expectedOperator===true)ensure(['login','reset'].includes(a.op)&&isOperator(id)&&(await access(state.db,id)).mode==='staff','Platform yöneticisi yetkisi gerekli.')
           if(a.op==='login'&&a.expectedMode!=null)ensure((await access(state.db,id)).mode===a.expectedMode,'Bu hesap seçtiğiniz giriş türüne ait değil.')
           // A failed or mismatched invitation rolls back account creation, recovery and session.
           if (admission) admitted = await command(id, admission)

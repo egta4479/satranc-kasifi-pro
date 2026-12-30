@@ -23,8 +23,8 @@ function Captcha({url,action,revision,onToken}){
  if(!url||new URL(url,location.origin).origin!==location.origin)return <p role="status">Güvenlik doğrulama hizmeti henüz hazır değil.</p>
  return <iframe ref={frame} key={revision} title="Güvenlik doğrulaması" src={url+'?action='+action} style={{border:0,width:'100%',height:160}}/>
 }
-export function Entry({invite,onAuth,onGuest,busy,error,setError}){
- const [stage,S]=useState(invite?'form':'choose'),[path,P]=useState(invite?pathByRole[invite.role]:''),[kind,K]=useState(invite?'join':'personal'),[action,A]=useState('register'),[show,V]=useState(false),[code,C]=useState(invite?.code||''),[handle,H]=useState(''),[nickname,N]=useState(''),[school,SC]=useState(''),[confirmed,CF]=useState(false)
+export function Entry({invite,onAuth,onGuest,busy,error,setError,operatorLogin=false}){
+ const [stage,S]=useState(operatorLogin?'form':invite?'form':'choose'),[path,P]=useState(operatorLogin?'admin':invite?pathByRole[invite.role]:''),[kind,K]=useState(!operatorLogin&&invite?'join':'personal'),[action,A]=useState(operatorLogin?'login':'register'),[show,V]=useState(false),[code,C]=useState(invite?.code||''),[handle,H]=useState(''),[nickname,N]=useState(''),[school,SC]=useState(''),[confirmed,CF]=useState(false)
  const [settings,Settings]=useState(null),[email,E]=useState(''),[emailCode,EC]=useState(''),[verification,VC]=useState(''),[captchaRequired,CR]=useState(false),[captchaToken,CT]=useState(''),[captchaRevision,REV]=useState(0),[sending,Sending]=useState(false),[emailStatus,ES]=useState('')
  const heading=useRef(null)
  const renewCaptcha=()=>{CT('');REV(x=>x+1)}
@@ -43,14 +43,15 @@ export function Entry({invite,onAuth,onGuest,busy,error,setError}){
  useEffect(()=>{heading.current?.focus()},[stage,action])
  const begin=(p,k)=>{P(p);K(k);A('register');S('form');setError('');CF(false)}
  const choose=p=>{P(p);S('route');setError('')}
- const login=(p='')=>{S('form');A('login');P(typeof p==='string'?p:'');K('personal');CF(false);setError('')}
+ const login=(p='')=>{S('form');A('login');P(operatorLogin?'admin':typeof p==='string'?p:'');K('personal');CF(false);setError('')}
  const reset=()=>{A('reset');P('');K('personal');setError('')}
- const back=()=>{setError('');if(stage==='form'&&path&&!invite){S('route');return}S('choose');P('');K('personal');A('register');CF(false)}
+ const back=()=>{if(operatorLogin){location.assign('/');return}setError('');if(stage==='form'&&path&&!invite){S('route');return}S('choose');P('');K('personal');A('register');CF(false)}
  async function submit(e){
   e.preventDefault();setError('')
   const f=Object.fromEntries(new FormData(e.currentTarget))
   if(action==='register'&&f.password!==f.repeat){setError('Parolalar aynı olmalıdır.');return}
   const payload={op:action,handle,password:f.password}
+  if(operatorLogin)payload.expectedOperator=true
   if(action==='register'){payload.email=email;payload.verificationId=verification;payload.emailCode=emailCode}
   if(action==='login'&&captchaRequired)payload.captchaToken=captchaToken
   if(action==='register'&&path==='student')payload.showUsername=f.showUsername==='on'
@@ -79,8 +80,8 @@ export function Entry({invite,onAuth,onGuest,busy,error,setError}){
     {path==='admin'?<Choice title="Okul veya kulübümü kaydet" detail="Kurum hesabı ve okulunu birlikte oluştur." icon={School} onClick={()=>begin(path,'create')}/>:<Choice title="Davet koduyla kayıt ol" detail={path==='student'?'Öğretmeninden aldığın kodla sınıfına katıl.':path==='teacher'?'Okul yöneticisinden öğretmen daveti iste.':'Çocuğuna ait veli davetini kullan.'} icon={GraduationCap} tone="blue" onClick={()=>begin(path,'join')}/>}
   </div><p className="entry-note">{path==='student'?'Öğrenci hesabın yalnızca kendi eğitim ve maç alanını açar.':path==='admin'?'Kurum yönetimi ayrı bir hesap gerektirir.':'Öğrenci, veli ve kurum hesapları birbirinden ayrıdır.'}</p>
  </>:<>
-  <h2 ref={heading} tabIndex={-1}>{formTitle}</h2>
-  {path&&<p className="entry-role">{paths.find(x=>x.id===path)?.title}{kind==='join'?' · Davetle katılım':kind==='create'?' · Okul oluşturma':action==='login'?' · Mevcut hesap':' · Bireysel eğitim'}</p>}
+  <h2 ref={heading} tabIndex={-1}>{operatorLogin&&action==='login'?'Platform yöneticisi girişi':formTitle}</h2>
+  {path&&!operatorLogin&&<p className="entry-role">{paths.find(x=>x.id===path)?.title}{kind==='join'?' · Davetle katılım':kind==='create'?' · Okul oluşturma':action==='login'?' · Mevcut hesap':' · Bireysel eğitim'}</p>}
   <form onSubmit={submit} className="entry-form">
    {kind==='join'&&<div className="entry-context"><label>Davet kodu<input value={code} onChange={e=>C(e.target.value)} required maxLength={73} placeholder="Okulundan aldığın kod" autoComplete="off" spellCheck={false}/></label><small>Kod tek kullanımlık ve 7 gün geçerlidir.</small></div>}
    {kind==='create'&&<label>Okul veya kulüp adı<input value={school} onChange={e=>SC(e.target.value)} required minLength={2} maxLength={54}/></label>}
@@ -105,12 +106,12 @@ export function Entry({invite,onAuth,onGuest,busy,error,setError}){
    <button className="primary" type="submit" disabled={busy||sending||(action==='register'&&(!verification||emailCode.length!==6))||(action==='login'&&captchaRequired&&!captchaToken)}>{busy?'İşlem yapılıyor…':formTitle}<ArrowRight/></button>
   </form>
   <div className="entry-bottom">
-   {action!=='reset'&&<button className="link" type="button" disabled={busy} onClick={()=>{if(action==='login'&&kind==='personal'&&path!=='student'){setError('');if(path)S('route');else S('choose')}else{A(action==='login'?'register':'login');setError('')}}}>{action==='login'?'Yeni hesap oluştur':'Zaten hesabım var, giriş yap'}</button>}
+   {!operatorLogin&&action!=='reset'&&<button className="link" type="button" disabled={busy} onClick={()=>{if(action==='login'&&kind==='personal'&&path!=='student'){setError('');if(path)S('route');else S('choose')}else{A(action==='login'?'register':'login');setError('')}}}>{action==='login'?'Yeni hesap oluştur':'Zaten hesabım var, giriş yap'}</button>}
    {action==='login'&&kind==='personal'&&<button className="link" type="button" onClick={reset}>Parolamı unuttum</button>}
    {action==='reset'&&<button className="link" type="button" onClick={login}>Girişe dön</button>}
   </div>
  </>}
- <div className="entry-security"><ShieldCheck/> Yeni hesaplar e-posta doğrulamasıyla açılır. Gerçek ad gerekmez.</div>
+ <div className="entry-security"><ShieldCheck/> {operatorLogin?'Yalnız yetkilendirilmiş platform yöneticisi giriş yapabilir.':'Yeni hesaplar e-posta doğrulamasıyla açılır. Gerçek ad gerekmez.'}</div>
  </section></div>
 }
 export function JoinExisting({invite,accountMode,onJoin,onCancel,busy,error}){

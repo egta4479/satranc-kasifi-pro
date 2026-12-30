@@ -1,6 +1,6 @@
 {
   "name": "satranc-kasifi-pro",
-  "version": "2.5.2",
+  "version": "2.5.3",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -15,6 +15,7 @@
     "pro:build": "npm run okul:build",
     "test:v19": "node scripts/check19-pro.mjs",
     "pro:operator-id": "node platform/operator-id.mjs",
+    "pro:operator-create": "node platform/operator-create.mjs",
     "start": "node platform/server.mjs",
     "config:init": "node platform/create-config.mjs",
     "assets:restore": "node scripts/restore-assets.mjs",
