@@ -70,6 +70,7 @@ jobs:
             export KASIF_LAN_CA="$RUNNER_TEMP/kasif-native-root.crt"
             printf '%s' "$LAN_CA_B64" | base64 --decode > "$KASIF_LAN_CA"
           fi
+          node --test native-android/piece-render.test.mjs
           node native-android/prepare.mjs
           gradle -p native-android testDebugUnitTest assembleDebug
           cp native-android/app/build/outputs/apk/debug/app-debug.apk satranc-kasifi-native-test.apk
