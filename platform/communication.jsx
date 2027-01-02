@@ -57,8 +57,8 @@ function Recorder({send}){
 function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed}){
  const offerer=call.offerer||call.caller,attempt=call.attempt||0,trickle=call.trickleCapable===true&&attempt===0
  const latestAttempt=useRef(attempt);latestAttempt.current=attempt
- const ref=useRef({}),local=useRef(null),remote=useRef(null),alive=useRef(true),attempted=useRef(null)
- const autoJoin=mayAutoJoin(call,consent)
+ const ref=useRef({}),local=useRef(null),remote=useRef(null),alive=useRef(true),attempted=useRef(null),ended=useRef(false)
+ const autoJoin=!ended.current&&mayAutoJoin(call,consent)
  const [status,S]=useState('idle'),[error,E]=useState(''),[mic,M]=useState(true),[camera,C]=useState(true)
  const [diagnostic,J]=useState(null)
  const choices=useRef({mic:true,camera:true}),carry=useRef(null)
@@ -78,12 +78,19 @@ function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed})
  },1000);return()=>{alive.current=false;clearInterval(t);const x=ref.current;close();if(call.reconnectCapable!==true&&(x.ownsMedia||x.pc||x.stream||x.retrying))autoEnd(x.attempt??latestAttempt.current)}},[call.reconnectCapable])
  useEffect(()=>{
   if(!autoJoin||call.reconnectCapable!==true||call.status!=='accepted')return
-  const heartbeat=()=>{if(Date.now()-fresh.current<15000)send('chatHeartbeat',{call:call.id,attempt:latestAttempt.current}).catch(()=>{})}
+  const heartbeat=()=>{if(!ended.current&&Date.now()-fresh.current<15000)send('chatHeartbeat',{call:call.id,attempt:latestAttempt.current}).catch(()=>{})}
   heartbeat();const timer=setInterval(heartbeat,30000);return()=>clearInterval(timer)
  },[autoJoin,call.reconnectCapable,call.status,call.id])
- const end=async()=>{close();try{await send('chatEnd',{call:call.id})}catch(e){E(e.message)}}
+ const end=async()=>{
+  ended.current=true;close();S('idle')
+  for(let i=0;i<8;i++){
+   try{await send('chatEnd',{call:call.id});return}catch(e){if(!alive.current)return;E('Görüşme cihazında kapatıldı. Sunucuya bitirme bilgisi yeniden gönderiliyor.')}
+   await new Promise(resolve=>setTimeout(resolve,Math.min(30000,2000*2**Math.min(i,4))))
+   if(!alive.current)return
+  }
+ }
  async function recover(x,reason,message){
-  if(x.cancel||!alive.current||x.attempt!==latestAttempt.current||x.retrying)return
+  if(ended.current||x.cancel||!alive.current||x.attempt!==latestAttempt.current||x.retrying)return
   const durable=call.reconnectCapable===true&&autoJoin&&(x.ownsMedia||x.stale)
   const retry=durable||((x.ownsMedia||x.stale)&&mayRetryMedia(call,x.attempt))
   close(retry&&Date.now()-fresh.current<15000)
@@ -109,7 +116,7 @@ function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed})
   if(x.ownsMedia)autoEnd(x.attempt)
  }
  async function join(){
-  if(!autoJoin||attempted.current===attempt)return
+  if(ended.current||!autoJoin||attempted.current===attempt)return
   attempted.current=attempt
   S('connecting');E('');const x={attempt};ref.current=x
   try{
