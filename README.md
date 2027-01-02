@@ -2,6 +2,12 @@
 
 Satranç Kaşifi V19 kişisel akademisini, Okul V2'nin geliştirilmiş kurumsal altyapısıyla bir araya getiren bağımsız Türkçe pilot uygulama. Önceki depoları veya kayıtları değiştirmez.
 
+## Sıfırdan üretim kurulumu
+
+Boş bir Ubuntu sunucudan HTTPS, STUN/TURN, yönetici hesabı, SMTP, native Android APK, yedekleme ve güncelleme işlemlerine kadar: [Adım adım sıfırdan kurulum rehberi](docs/SIFIRDAN_KURULUM.md).
+
+Mevcut sunucular için [Deployment Manager teknik rehberi](docs/DEPLOYMENT_MANAGER.md).
+
 ## Tek komutla Docker kurulumu (v2.4.0)
 
 ### Windows, macOS ve Linux: yerel test
