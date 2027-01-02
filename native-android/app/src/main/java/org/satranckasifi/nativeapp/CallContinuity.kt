@@ -99,11 +99,12 @@ internal class CallContinuity(private val context:Context,private val api:Api){
             if(!serviceReady){ending=true;break}
             val attempt=snapshot.optInt("attempt",0)
             var fault:String?=null
+            var wasConnected=false
             // Cancel an old engine immediately on remote hang-up, permission loss, generation
             // change or loss of server verification, also during blocking SDP/ICE operations.
             coroutineScope{
                 val work=launch{
-                    try{negotiate(game,call,attempt)}
+                    try{negotiate(game,call,attempt){wasConnected=true}}
                     catch(e:TimeoutCancellationException){fault="Medya bağlantısı zaman aşımına uğradı."}
                     catch(e:CancellationException){throw e}
                     catch(e:Exception){fault=e.message?:"Medya bağlantısı kesildi."}
@@ -124,7 +125,7 @@ internal class CallContinuity(private val context:Context,private val api:Api){
                 delay(retryDelayMs(failures++))
                 if(!fresh())continue
                 try{
-                    val result=api.play(if(reconnect)"chatReconnect" else "chatRetry","game" to game,"call" to call,"attempt" to attempt,"reason" to "disconnect")
+                    val result=api.play(if(reconnect)"chatReconnect" else "chatRetry","game" to game,"call" to call,"attempt" to attempt,"reason" to "disconnect","wasConnected" to wasConnected)
                     if(result.optInt("attempt",attempt)>attempt){
                         withTimeoutOrNull(12000){while(current(call,attempt)&&!ending)delay(250)}
                     }
@@ -162,7 +163,7 @@ internal class CallContinuity(private val context:Context,private val api:Api){
         }
     }
 
-    private suspend fun negotiate(id:String,callId:String,attempt:Int){
+    private suspend fun negotiate(id:String,callId:String,attempt:Int,onConnected:()->Unit){
         val kind=this.kind
         var activeEngine:NativeRtc?=null
         var mayRetry=false
@@ -170,7 +171,7 @@ internal class CallContinuity(private val context:Context,private val api:Api){
         try{
             var credentials=api.play("chatRTC","game" to id,"call" to callId,"attempt" to attempt)
             mayRetry=mayRetryCall(attempt,latest?.optBoolean("retryCapable")==true,credentials.optString("iceTransportPolicy")=="all")||latest?.optBoolean("reconnectCapable")==true
-            status="Medya sunucusu doğrulanıyor"
+            status=if(latest?.optBoolean("directOnly")==true)"Doğrudan bağlantı kuruluyor…" else "Medya sunucusu doğrulanıyor"
             val verified=try{verifiedTurnCertificates(turnUrls(credentials))}catch(e:CancellationException){throw e}catch(e:Exception){
                 android.util.Log.w("KasifRTC","TURN TLS doğrulama başarısız: "+e.javaClass.simpleName)
                 // Never bypass TLS validation. An explicitly authorized hybrid call may try STUN alone.
@@ -183,6 +184,7 @@ internal class CallContinuity(private val context:Context,private val api:Api){
             val offerer=negotiation?.optString("offerer")?.takeIf{it=="mine"||it=="theirs"}?:negotiation?.optString("caller")
             val makingOffer=offerer=="mine"
             val trickle=attempt==0&&negotiation?.optBoolean("trickleCapable")==true
+            val directOnly=negotiation?.optBoolean("directOnly")==true
             val remoteOffer=if(!makingOffer&&!trickle){
                 status="Rakibin medya teklifi bekleniyor"
                 withTimeout(65000){while(latest?.optString("offer").isNullOrBlank()){check(current(callId,attempt)&&fresh());delay(250)}}
@@ -256,6 +258,7 @@ internal class CallContinuity(private val context:Context,private val api:Api){
             val startup=android.os.SystemClock.elapsedRealtime()
             var disconnectedAt=0L
             var connectedOnce=false
+            var directReadyAt=0L
             phase="connect"
             while(true){
                 if(!current(callId,attempt))return
@@ -269,10 +272,15 @@ internal class CallContinuity(private val context:Context,private val api:Api){
                     catch(e:Exception){if(engine.state=="Görüşme açık")pumping=false else throw e}
                     phase="connect"
                 }
+                if(directOnly&&!connectedOnce&&localPublished&&remoteReady){
+                    val now=android.os.SystemClock.elapsedRealtime()
+                    if(directReadyAt==0L)directReadyAt=now
+                    if(now-directReadyAt>=12000&&engine.state!="Görüşme açık")throw IllegalStateException("Doğrudan bağlantı kurulamadı. TURN deneniyor.")
+                }
                 status=engine.state
                 mediaRoute=if(status=="Görüşme açık")engine.route else "unknown"
                 if(status=="Görüşme açık"){
-                    connectedOnce=true;disconnectedAt=0L;phase="connect"
+                    if(!connectedOnce)onConnected();connectedOnce=true;disconnectedAt=0L;phase="connect"
                     if(tick++%4==0)engine.sampleRoute()
                 }else if(!connectedOnce&&android.os.SystemClock.elapsedRealtime()-startup>35000)throw IllegalStateException("Medya bağlantısı zaman aşımına uğradı.")
                 if(connectedOnce&&status=="DISCONNECTED"){

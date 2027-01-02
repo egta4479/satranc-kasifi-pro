@@ -65,7 +65,7 @@ function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed})
  useEffect(()=>{if(status!=='connected'){J(null);return}let active=true;async function read(){try{const pc=ref.current.pc;if(pc){const stats=summarizeMedia(await pc.getStats());if(active)J(stats)}}catch{}}read();const timer=setInterval(read,2000);return()=>{active=false;clearInterval(timer)}},[status])
  const fail=message=>{if(alive.current){E(message);onFailure(message)}}
  const fresh=useRef(Date.now()),now=useRef(gameNow);if(now.current!==gameNow){now.current=gameNow;fresh.current=Date.now()}
- function close(keepStream=false){const x=ref.current;x.cancel=true;clearTimeout(x.timer);clearTimeout(x.disconnectTimer);x.trickle?.stop();x.pc?.close();if(keepStream&&x.stream){carry.current=x.stream}else if(!keepStream){stopStream(x.stream);stopStream(carry.current);carry.current=null}if(local.current)local.current.srcObject=null;if(remote.current)remote.current.srcObject=null;ref.current={};if(alive.current)S('idle')}
+ function close(keepStream=false){const x=ref.current;x.cancel=true;clearTimeout(x.timer);clearTimeout(x.directTimer);clearTimeout(x.disconnectTimer);x.trickle?.stop();x.pc?.close();if(keepStream&&x.stream){carry.current=x.stream}else if(!keepStream){stopStream(x.stream);stopStream(carry.current);carry.current=null}if(local.current)local.current.srcObject=null;if(remote.current)remote.current.srcObject=null;ref.current={};if(alive.current)S('idle')}
  const autoEnd=(generation)=>send('chatEnd',{call:call.id,attempt:generation,automatic:true}).catch(()=>{})
  // A fresh server snapshot is required to keep camera/mic active. A network
  // outage pauses local capture rather than deleting the two-party consent.
@@ -102,7 +102,7 @@ function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed})
     if(!alive.current||ref.current!==pending||latestAttempt.current!==x.attempt)return
     if(Date.now()-fresh.current>=15000){stopStream(carry.current);carry.current=null;continue}
     try{
-     const result=await send('chatReconnect',{call:call.id,attempt:x.attempt,reason})
+     const result=await send('chatReconnect',{call:call.id,attempt:x.attempt,reason,wasConnected:x.wasConnected===true})
      if(result.attempt>x.attempt)await new Promise(resolve=>setTimeout(resolve,5000))
     }catch{}
    }
@@ -134,9 +134,15 @@ function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed})
    for(const t of stream.getTracks())pc.addTrack(t,stream)
    const signal=(reason,message)=>void recover(x,reason,message)
    x.timer=setTimeout(()=>signal('connect','Medya bağlantısı zaman aşımına uğradı.'),65000)
+   // Wait for both SDP descriptions before starting the short P2P-only
+   // connectivity deadline; slow ringing or device permission prompts do not count.
+   pc.onsignalingstatechange=()=>{
+    if(call.directOnly===true&&!x.cancel&&!x.wasConnected&&!x.directTimer&&pc.signalingState==='stable'&&pc.localDescription&&pc.remoteDescription)
+     x.directTimer=setTimeout(()=>{if(!x.cancel&&!x.wasConnected)signal('connect','Doğrudan bağlantı kurulamadı. TURN deneniyor.')},12000)
+   }
    pc.ontrack=e=>{if(!x.cancel&&remote.current){remote.current.srcObject=e.streams[0]||new MediaStream([e.track]);remote.current.play().catch(()=>{})}}
    pc.onconnectionstatechange=()=>{if(x.cancel)return
-    if(pc.connectionState==='connected'){clearTimeout(x.timer);clearTimeout(x.disconnectTimer);S('connected')}
+    if(pc.connectionState==='connected'){x.wasConnected=true;clearTimeout(x.timer);clearTimeout(x.directTimer);clearTimeout(x.disconnectTimer);S('connected')}
     if(pc.connectionState==='disconnected'){clearTimeout(x.disconnectTimer);x.disconnectTimer=setTimeout(()=>{if(pc.connectionState==='disconnected')signal('disconnect','Medya bağlantısı kesildi.')},12000)}
     if(['failed','closed'].includes(pc.connectionState))signal('connect','Görüşme bağlantısı kurulamadı.')
    }
@@ -192,7 +198,7 @@ function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed})
     <div className={'chat-self'+(!camera?' camera-off':'')}><video ref={local} muted playsInline autoPlay aria-label="Kendi kameram"/>{call.kind==='video'&&<span className="chat-video-name">{camera?'Sen':'Kameran kapalı'}</span>}</div>
    </div>
    {status==='idle'?<p className="chat-connection" role="status">{autoJoin?(error?'Görüşme başlatılamadı.':'Bağlantı hazırlanıyor…'):'Görüşme bu cihazda başlatılmadı veya kabul edilmedi.'}</p>:<>
-    <p className="chat-connection" role="status">{status==='connected'?'Görüşme açık':status==='retrying'||attempt>0?'Yeniden bağlanılıyor…':'Bağlantı kuruluyor…'}</p>
+    <p className="chat-connection" role="status">{status==='connected'?'Görüşme açık':status==='retrying'?'Yeniden bağlanılıyor…':call.directOnly===true?'Doğrudan bağlantı kuruluyor…':attempt>0?'TURN aktarımı deneniyor…':'Bağlantı kuruluyor…'}</p>
     {status==='connected'&&<p className="chat-media-route" role="status">{mediaPathLabel(diagnostic?.path)}</p>}
     {status!=='connecting'&&status!=='retrying'&&<div className="chat-call-controls">
      <button aria-pressed={!mic} onClick={()=>toggle('audio',mic,M)}>{mic?<Mic/>:<MicOff/>}{mic?'Mikrofonu kapat':'Mikrofonu aç'}</button>

@@ -12,6 +12,12 @@ test('Trickle SDP excludes all candidate and end markers; negotiated mode is req
  assert.equal(cleanMediaSDP(full,true,true),false)
  assert.equal(validTrickleCandidate(cand,true),true)
  assert.equal(validTrickleCandidate(cand,false),false)
+ const relay={...cand,candidate:cand.candidate.replace('typ srflx','typ relay')}
+ assert.equal(validTrickleCandidate(cand,true,true),true)
+ assert.equal(validTrickleCandidate(relay,true,true),false)
+ assert.equal(validTrickleCandidate(relay,true,false),true)
+ assert.equal(cleanMediaSDP(full,true,false,true),true)
+ assert.equal(cleanMediaSDP(full.replace('typ srflx','typ relay'),true,false,true),false)
  assert.equal(validTrickleCandidate({...cand,sdpMLineIndex:-1},true),false)
  assert.equal(validTrickleCandidate({...cand,candidate:cand.candidate+'\r\n'},true),false)
 })

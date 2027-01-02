@@ -22,19 +22,19 @@ export function normalizeChatText(value){
  return text.trim()
 }
 const voiceTypes=['audio/webm','audio/ogg','audio/mp4']
-export function cleanMediaSDP(s,hybrid=false,trickle=false){
+export function cleanMediaSDP(s,hybrid=false,trickle=false,directOnly=false){
  if(typeof s!=='string'||!s.length||s.length>26000||!s.startsWith('v=0'))return false
  const candidates=s.split(/\r?\n/).filter(l=>l.startsWith('a=candidate:'))
  if(trickle)return candidates.length===0&&/^m=(audio|video) /m.test(s)&&/^a=ice-ufrag:/m.test(s)&&/^a=ice-pwd:/m.test(s)&&!/^a=end-of-candidates/m.test(s)
- return candidates.length>0&&candidates.every(l=>{const fields=l.trim().split(/\s+/);return fields[6]==='typ'&&(hybrid?['host','srflx','prflx','relay'].includes(fields[7]):fields[7]==='relay')})
+ return candidates.length>0&&candidates.every(l=>{const fields=l.trim().split(/\s+/);return fields[6]==='typ'&&(hybrid?(directOnly?['host','srflx','prflx']:['host','srflx','prflx','relay']).includes(fields[7]):fields[7]==='relay')})
 }
 const MAX_ICE=64,MAX_ICE_BATCH=16
-export function validTrickleCandidate(v,hybrid=false){
+export function validTrickleCandidate(v,hybrid=false,directOnly=false){
  if(!v||typeof v.candidate!=='string'||v.candidate.length>1024||!/^candidate:[^\r\n]+$/.test(v.candidate))return false
  if(!Number.isInteger(v.sdpMLineIndex)||v.sdpMLineIndex<0||v.sdpMLineIndex>15)return false
  if(v.sdpMid!==null&&(typeof v.sdpMid!=='string'||!/^[-a-z0-9_.]{1,64}$/i.test(v.sdpMid)))return false
  const f=v.candidate.trim().split(/ +/)
- return f.length>=8&&/^candidate:[a-z0-9+/]{1,64}$/i.test(f[0])&&/^[12]$/.test(f[1])&&/^(udp|tcp)$/i.test(f[2])&&/^\d{1,10}$/.test(f[3])&&/^[a-z0-9.:%_-]{1,255}$/i.test(f[4])&&/^\d{1,5}$/.test(f[5])&&Number(f[5])>0&&Number(f[5])<=65535&&f[6]==='typ'&&(hybrid?['host','srflx','prflx','relay'].includes(f[7]):f[7]==='relay')
+ return f.length>=8&&/^candidate:[a-z0-9+/]{1,64}$/i.test(f[0])&&/^[12]$/.test(f[1])&&/^(udp|tcp)$/i.test(f[2])&&/^\d{1,10}$/.test(f[3])&&/^[a-z0-9.:%_-]{1,255}$/i.test(f[4])&&/^\d{1,5}$/.test(f[5])&&Number(f[5])>0&&Number(f[5])<=65535&&f[6]==='typ'&&(hybrid?(directOnly?['host','srflx','prflx']:['host','srflx','prflx','relay']).includes(f[7]):f[7]==='relay')
 }
 const stunUrls=()=>[...new Set((process.env.CHAT_STUN_URLS||'').split(',').map(v=>v.trim()).filter(v=>/^stun:(?:[a-z0-9.-]+|\[[a-f0-9:]+\])(?::[0-9]{1,5})?$/i.test(v)))]
 
@@ -238,6 +238,10 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    c.receiverDevice=callDevice(a.device)
    c.mediaMode=r.direct&&c.hybridCapable===true&&a.hybrid===true?'hybrid':'relay'
    c.retryCapable=c.retryCapable===true&&a.retry===true;c.reconnectCapable=c.reconnectCapable===true&&a.reconnect===true&&!!c.callerDevice&&!!c.receiverDevice;c.attempt=0
+   // Both compatible, consenting devices must qualify for direct media.
+   // Durable calls start with STUN only; TURN is allocated only after failure.
+   c.directCapable=c.mediaMode==='hybrid'
+   c.directOnly=c.directCapable&&c.reconnectCapable
    if(c.reconnectCapable){c.callerSeen=now;c.receiverSeen=now}
    c.trickleCapable=c.trickleCapable===true&&a.trickle===true&&c.retryCapable&&c.mediaMode==='hybrid'&&!!c.callerDevice&&!!c.receiverDevice
    c.status='accepted';await stmt('UPDATE chat_calls SET data=?,expires=? WHERE game=?').run(JSON.stringify(c),now+callTTL,row.id);return {ok:true,callId:c.id}
@@ -259,7 +263,13 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    ensure(c.reconnectCapable===true&&owner&&owner===callDevice(a.device)&&['gather','connect','disconnect','signaling'].includes(a.reason)&&Number.isSafeInteger(a.attempt)&&a.attempt>=0&&a.attempt<=(c.attempt||0),'Yeniden bağlantı isteği geçersiz.')
    if(a.attempt<(c.attempt||0))return {ok:true,attempt:c.attempt}
    if(now-Number(c.lastReconnect||0)<4000)return {ok:true,attempt:c.attempt||0,waitMs:4000-(now-Number(c.lastReconnect))}
-   c.attempt=(c.attempt||0)+1;c.mediaMode='relay';c.trickleCapable=false;c.retryReason=a.reason;c.lastReconnect=now
+   // Retry P2P after a working connection drops, or after a failed relay.
+   // Only a failed STUN-only negotiation falls back to TURN.
+   // Older active hybrid calls are eligible; never infer eligibility from an old relay call.
+   const eligible=r.direct&&(c.directCapable===true||c.directCapable===undefined&&c.mediaMode==='hybrid')
+   c.directCapable=eligible
+   const direct=eligible&&(c.directOnly!==true||a.wasConnected===true)
+   c.attempt=(c.attempt||0)+1;c.mediaMode=direct?'hybrid':'relay';c.directOnly=direct;c.trickleCapable=false;c.retryReason=a.reason;c.lastReconnect=now
    delete c.offer;delete c.answer;delete c.iceOffer;delete c.iceAnswer;delete c.iceOfferDone;delete c.iceAnswerDone
    await stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify(c),row.id)
    return {ok:true,attempt:c.attempt}
@@ -268,7 +278,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    ensure(c.retryCapable===true&&['gather','connect','disconnect','signaling'].includes(a.reason)&&a.attempt===0,'Yeniden bağlantı isteği geçersiz.')
    if(c.attempt===1&&c.mediaMode==='relay')return {ok:true,attempt:1}
    ensure(c.mediaMode==='hybrid'&&(c.attempt||0)===0&&r.direct&&config(),'Yeniden bağlantı kullanılamıyor.')
-   c.attempt=1;c.mediaMode='relay';c.trickleCapable=false;c.retryReason=a.reason;delete c.offer;delete c.answer;delete c.iceOffer;delete c.iceAnswer;delete c.iceOfferDone;delete c.iceAnswerDone
+   c.attempt=1;c.mediaMode='relay';c.directOnly=false;c.trickleCapable=false;c.retryReason=a.reason;delete c.offer;delete c.answer;delete c.iceOffer;delete c.iceAnswer;delete c.iceOfferDone;delete c.iceAnswerDone
    await stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify(c),row.id)
    return {ok:true,attempt:1}
   }
@@ -277,7 +287,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    const conf=config();ensure(conf,'Medya sunucusu yapılandırılmamış.')
    const username=Math.floor((current.expires+5*60000)/1000)+':'+current.id+':'+(current.caller==='mine'?'a':'b')
    const hybrid=c.mediaMode==='hybrid'&&r.direct
-   const iceServers=[...(hybrid?[{urls:stunUrls()}]:[]),{urls:conf.urls,username,credential:createHmac('sha1',conf.secret).update(username).digest('base64')}]
+   const iceServers=hybrid&&c.directOnly===true?[{urls:stunUrls()}]:[...(hybrid?[{urls:stunUrls()}]:[]),{urls:conf.urls,username,credential:createHmac('sha1',conf.secret).update(username).digest('base64')}]
    return {iceServers,iceTransportPolicy:hybrid?'all':'relay'}
   }
   if(a.op==='chatICE'){
@@ -285,7 +295,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    const mine=current.offerer==='mine'?'iceOffer':'iceAnswer',peer=mine==='iceOffer'?'iceAnswer':'iceOffer'
    const localSdp=mine==='iceOffer'?'offer':'answer',remoteSdp=peer==='iceOffer'?'offer':'answer'
    const batch=a.candidates??[],after=a.after??0
-   ensure(Array.isArray(batch)&&batch.length<=MAX_ICE_BATCH&&batch.every(v=>validTrickleCandidate(v,true))&&Number.isInteger(after)&&after>=0&&after<=MAX_ICE&&(a.complete===undefined||typeof a.complete==='boolean'),'Geçersiz ICE bağlantı bilgisi.')
+   ensure(Array.isArray(batch)&&batch.length<=MAX_ICE_BATCH&&batch.every(v=>validTrickleCandidate(v,true,c.directOnly===true))&&Number.isInteger(after)&&after>=0&&after<=MAX_ICE&&(a.complete===undefined||typeof a.complete==='boolean'),'Geçersiz ICE bağlantı bilgisi.')
    const list=c[mine]||[],remote=c[peer]||[]
    ensure(after<=remote.length,'ICE aday sırası geçersiz.')
    if(batch.length||a.complete===true){
@@ -300,7 +310,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    return {candidates:remote.slice(after),after:remote.length,remoteComplete:c[peer+'Done']===true,...(a.wantSDP===true?{remoteSDP:c[remoteSdp]||null}:{})}
   }
   if(a.op==='chatSDP'){
-   ensure(cleanMediaSDP(a.sdp,c.mediaMode==='hybrid'&&r.direct,c.trickleCapable===true),c.mediaMode==='hybrid'?'Geçersiz medya adresi.':'Yalnızca TURN aktarma bağlantısı kabul edilir.')
+   ensure(cleanMediaSDP(a.sdp,c.mediaMode==='hybrid'&&r.direct,c.trickleCapable===true,c.directOnly===true),c.mediaMode==='hybrid'?'Geçersiz medya adresi.':'Yalnızca TURN aktarma bağlantısı kabul edilir.')
    if(a.type==='offer'){ensure(current.offerer==='mine'&&!c.offer,'Teklif geçersiz.');c.offer=a.sdp}
    else if(a.type==='answer'){ensure(current.offerer==='theirs'&&c.offer&&!c.answer,'Yanıt geçersiz.');c.answer=a.sdp}
    else throw Error('Görüşme sinyali geçersiz.')

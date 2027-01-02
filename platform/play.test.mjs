@@ -804,7 +804,7 @@ test('Concurrent untimed games preserve invitations, independent boards, chat an
  await ok(a,'resign',{game:timed})
 })
 
-test('Accepted durable calls renew and reconnect repeatedly without ringing or reviving ended calls',{timeout:15000},async t=>{
+test('Durable calls prefer STUN-only, fall back to TURN and retry P2P without ringing or reviving ended calls',{timeout:15000},async t=>{
  const keys=['CHAT_TURN_URLS','CHAT_TURN_SECRET','CHAT_STUN_URLS'],old=keys.map(k=>process.env[k])
  t.after(()=>keys.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]))
  process.env.CHAT_TURN_URLS='turns:relay.example.invalid:5349?transport=tcp'
@@ -822,21 +822,54 @@ test('Accepted durable calls renew and reconnect repeatedly without ringing or r
  const call=(await good(a,'chatCall',{kind:'video',client:'android',hybrid:true,retry:true,reconnect:true})).callId
  await good(b,'chatAccept',{call,client:'web',hybrid:true,retry:true,reconnect:true})
  assert.equal((await view(a)).reconnectCapable,true)
+ assert.equal((await view(a)).directOnly,true)
+ const stunOnly=async (attempt)=>{
+  for(const u of [a,b]){
+   const rtc=await good(u,'chatRTC',{call,attempt})
+   assert.equal(rtc.iceTransportPolicy,'all')
+   assert.deepEqual(rtc.iceServers,[{urls:['stun:stun.example.invalid:3478']}])
+   assert.equal(rtc.iceServers.some(x=>x.credential),false)
+  }
+ }
+ await stunOnly(0)
+ const relaySDP='v=0\r\na=candidate:1 1 udp 100 203.0.113.1 1234 typ relay\r\n'
+ const directSDP=relaySDP.replace('typ relay','typ srflx')
+ assert.equal((await send(b,'chatSDP',{call,attempt:0,type:'offer',sdp:relaySDP})).status,400)
+ await good(b,'chatSDP',{call,attempt:0,type:'offer',sdp:directSDP})
+ const advanceCooldown=async()=>{
+  const row=await state.stmt('SELECT data FROM chat_calls WHERE game=?').get(game)
+  const data=JSON.parse(row.data);data.lastReconnect=Date.now()-5000
+  await state.stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify(data),game)
+ }
  assert.equal((await send(a,'chatHeartbeat',{call,device:passive})).status,400)
  await good(a,'chatHeartbeat',{call,attempt:0});await good(b,'chatHeartbeat',{call,attempt:0})
  assert.equal((await view(a)).callerSeen,undefined)
  assert.equal((await send(a,'chatReconnect',{call,attempt:0,reason:'disconnect',device:passive})).status,400)
- assert.equal((await good(a,'chatReconnect',{call,attempt:0,reason:'disconnect'})).attempt,1)
+ assert.equal((await good(a,'chatReconnect',{call,attempt:0,reason:'disconnect',wasConnected:true})).attempt,1)
  assert.equal((await good(b,'chatReconnect',{call,attempt:0,reason:'connect'})).attempt,1)
  assert.equal((await good(b,'chatReconnect',{call,attempt:1,reason:'connect'})).attempt,1)
- const row=await state.stmt('SELECT data FROM chat_calls WHERE game=?').get(game)
- const data=JSON.parse(row.data);data.lastReconnect=Date.now()-5000
- await state.stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify(data),game)
- assert.equal((await good(b,'chatReconnect',{call,attempt:1,reason:'connect'})).attempt,2)
- const v=await view(a);assert.equal(v.id,call);assert.equal(v.status,'accepted');assert.equal(v.attempt,2);assert.equal(v.mediaMode,'relay')
+ await stunOnly(1)
+ await advanceCooldown()
+ assert.equal((await good(b,'chatReconnect',{call,attempt:1,reason:'connect',wasConnected:false})).attempt,2)
+ const v=await view(a);assert.equal(v.id,call);assert.equal(v.status,'accepted');assert.equal(v.attempt,2);assert.equal(v.mediaMode,'relay');assert.equal(v.directOnly,false)
+ const rtc=await good(a,'chatRTC',{call,attempt:2})
+ assert.equal(rtc.iceTransportPolicy,'relay');assert.ok(rtc.iceServers[0].credential)
+ assert.equal((await send(b,'chatSDP',{call,attempt:2,type:'offer',sdp:directSDP})).status,400)
+ await good(b,'chatSDP',{call,attempt:2,type:'offer',sdp:relaySDP})
+ await advanceCooldown()
+ assert.equal((await good(a,'chatReconnect',{call,attempt:2,reason:'disconnect',wasConnected:true})).attempt,3)
+ await stunOnly(3)
  await good(a,'chatEnd',{call})
  assert.equal(await view(b),null)
- assert.equal((await send(b,'chatReconnect',{call,attempt:2,reason:'connect'})).status,400)
+ assert.equal((await send(b,'chatReconnect',{call,attempt:3,reason:'connect'})).status,400)
+ // Revoked direct permission must never be bypassed by any reconnect hint.
+ await ok(a,'chatPrefs',{channels:{text:true,voice:true,audio:true,video:true},directMedia:false})
+ const locked=(await good(a,'chatCall',{kind:'video',client:'android',hybrid:true,retry:true,reconnect:true})).callId
+ await good(b,'chatAccept',{call:locked,client:'web',hybrid:true,retry:true,reconnect:true})
+ assert.equal((await good(a,'chatRTC',{call:locked,attempt:0})).iceTransportPolicy,'relay')
+ await good(a,'chatReconnect',{call:locked,attempt:0,reason:'disconnect',wasConnected:true})
+ assert.equal((await good(b,'chatRTC',{call:locked,attempt:1})).iceTransportPolicy,'relay')
+ await good(b,'chatEnd',{call:locked})
 })
 
 test('Remember-device student sessions restore identity and expire; privileged sessions remain short',{timeout:15000},async t=>{
