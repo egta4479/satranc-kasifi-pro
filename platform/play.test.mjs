@@ -24,6 +24,8 @@ async function setup(t){
   return {cookie:r.cookie,id,handle}
  }
  const play=(user,op,extra={})=>post('/api/play',{op,...extra},user?.cookie)
+ const legacyLink=async(user,school,kid)=>state.stmt('INSERT INTO members(school,k,data) VALUES(?,?,?)').run(school,user.id,JSON.stringify({uid:user.id,id:crypto.randomUUID(),role:'Veli',name:'Eski veli',kid}))
+ const legacyPolicy=async(user,op,extra)=>{const m=JSON.parse((await state.stmt('SELECT data FROM members WHERE school=? AND k=?').get(extra.school,user.id)).data);if(op==='schoolPolicy')return state.stmt('INSERT INTO play_guardian VALUES(?,?,?,?,?) ON CONFLICT(school,kid,guardian) DO UPDATE SET enabled=excluded.enabled,cross_school=excluded.cross_school').run(extra.school,m.kid,user.id,Number(extra.enabled),Number(extra.cross));const scope='kid:'+m.kid;const old=JSON.parse((await state.stmt('SELECT data FROM chat_policies WHERE school=? AND owner=? AND scope=?').get(extra.school,user.id,scope))?.data||'{}');return state.stmt('INSERT INTO chat_policies VALUES(?,?,?,?) ON CONFLICT(school,owner,scope) DO UPDATE SET data=excluded.data').run(extra.school,user.id,scope,JSON.stringify({...old,...extra.channels,...(extra.directMedia===undefined?{}:{directMedia:extra.directMedia})}))}
  const ok=async(user,op,extra={})=>{const r=await play(user,op,extra);assert.equal(r.status,200,JSON.stringify(r.data));return r.data}
  async function school(owner,students,guardian){
   let s=(await post('/api/school',{op:'create',name:'Test kulübü '+owner.handle,nick:'Yönetici'},owner.cookie)).data
@@ -41,12 +43,11 @@ async function setup(t){
    await act('join',{code,name:'Oyuncu '+i},students[i])
   }
   if(guardian){
-   let d=await act('invite',{role:'Veli',kid:s.kids[0].id})
-   await act('join',{code:d.invites.find(x=>x.role==='Veli').code,name:'Veli'},guardian)
+   await legacyLink(guardian,id,s.kids[0].id)
   }
   return {id,act,students:s.kids}
  }
- return {root,state,post,account,play,ok,school}
+ return {root,state,post,account,play,ok,school,legacyLink,legacyPolicy}
 }
 test('Independent friend matches, websocket refresh, legal moves, private identities, messages, history and block',{timeout:15000},async t=>{
  const {root,state,account,play,ok,school}=await setup(t)
@@ -103,7 +104,7 @@ test('Independent friend matches, websocket refresh, legal moves, private identi
  ws.close()
 })
 test('Rated quick matching, one active game, authoritative clock, leaderboard and guardian/school scope',{timeout:15000},async t=>{
- const {account,school,play,ok,state}=await setup(t)
+ const {account,school,play,ok,state,legacyLink,legacyPolicy}=await setup(t)
  const [owner,a,b,parent,other,teacher]=[await account('owner-two'),await account('student-a'),await account('student-b'),await account('parent-one'),await account('individual'),await account('test-teacher')]
  const cls=await school(owner,[a,b],parent)
  const teacherInvite=await cls.act('invite',{role:'Öğretmen'})
@@ -127,11 +128,11 @@ test('Rated quick matching, one active game, authoritative clock, leaderboard an
  await ok(a,'chatSend',{game:id,kind:'text',text:'İyi maçlar!'})
  assert.equal((await ok(b,'game',{game:id})).game.communication.messages.at(-1).text,'İyi maçlar!')
  const allowed={text:true,voice:true,audio:true,video:true}
- await ok(parent,'chatPolicy',{school:cls.id,channels:{...allowed,text:false,video:false}})
+ await legacyPolicy(parent,'chatPolicy',{school:cls.id,channels:{...allowed,text:false,video:false}})
  assert.equal((await ok(b,'game',{game:id})).game.communication.allowed.media.video,false)
  assert.equal((await ok(b,'game',{game:id})).game.communication.allowed.text,false)
  assert.equal((await play(b,'chatSend',{game:id,kind:'text',text:'Engelli mesaj'})).status,400)
- await ok(parent,'chatPolicy',{school:cls.id,channels:allowed})
+ await legacyPolicy(parent,'chatPolicy',{school:cls.id,channels:allowed})
  await ok(teacher,'chatPolicy',{school:cls.id,group:'2A',channels:{...allowed,text:false,audio:false}})
  assert.equal((await ok(a,'game',{game:id})).game.communication.allowed.media.audio,false)
  assert.equal((await ok(a,'game',{game:id})).game.communication.allowed.text,false)
@@ -160,33 +161,33 @@ test('Rated quick matching, one active game, authoritative clock, leaderboard an
  game=JSON.parse(raw.data);game.since=Date.now()-61000
  await state.stmt('UPDATE play_games SET data=?,deadline=? WHERE id=?').run(JSON.stringify(game),Date.now()-1000,timed)
  const ended=(await ok(a,'game',{game:timed})).game;assert.equal(ended.result,'0-1');assert.equal(ended.reason,'Süre doldu')
- // A linked student's cross-school consent is insufficient without school and guardian permission.
+ // A linked student needs school permission, but no new guardian grant.
  assert.equal((await play(a,'settings',{enabled:true,cross:true,adultConfirmed:false})).status,400)
  await ok(a,'settings',{enabled:true,cross:true,adultConfirmed:true})
  await ok(other,'settings',{enabled:true,cross:true,adultConfirmed:true})
  assert.equal((await ok(a,'lobby')).me.effective.cross,false)
  assert.equal((await play(a,'friendRequest',{code:po.code})).status,400)
  await ok(owner,'schoolPolicy',{school:cls.id,enabled:true,cross:true})
- assert.equal((await ok(a,'lobby')).me.effective.cross,false)
+ assert.equal((await ok(a,'lobby')).me.effective.cross,true)
  assert.equal((await play(other,'schoolPolicy',{school:cls.id,enabled:true,cross:true})).status,400)
- await ok(parent,'schoolPolicy',{school:cls.id,enabled:true,cross:true})
+ await legacyPolicy(parent,'schoolPolicy',{school:cls.id,enabled:true,cross:true})
  assert.equal((await ok(a,'lobby')).me.effective.cross,true)
  await ok(a,'friendRequest',{code:po.code})
  await ok(other,'friendAccept',{person:pa.id})
  await ok(a,'challenge',{person:po.id,control:'blitz'})
  const req=(await ok(other,'lobby')).invites[0]
- await ok(parent,'schoolPolicy',{school:cls.id,enabled:false,cross:false})
+ await legacyPolicy(parent,'schoolPolicy',{school:cls.id,enabled:false,cross:false})
  assert.equal((await play(other,'accept',{id:req.id})).status,400)
  assert.equal((await play(a,'queue',{control:'rapid',rated:false})).status,400)
- await ok(parent,'schoolPolicy',{school:cls.id,enabled:true,cross:false})
+ await legacyPolicy(parent,'schoolPolicy',{school:cls.id,enabled:true,cross:false})
  assert.equal((await ok(a,'lobby')).me.effective.enabled,true)
  assert.equal((await ok(a,'lobby')).me.effective.cross,false)
- await ok(parent,'schoolPolicy',{school:cls.id,enabled:true,cross:true})
+ await legacyPolicy(parent,'schoolPolicy',{school:cls.id,enabled:true,cross:true})
  const crossGame=(await ok(other,'accept',{id:req.id})).game
  assert.equal((await ok(a,'game',{game:crossGame})).game.communication.allowed.text,true)
- await ok(parent,'chatPolicy',{school:cls.id,channels:{text:true,voice:true,audio:true,video:false}})
+ await legacyPolicy(parent,'chatPolicy',{school:cls.id,channels:{text:true,voice:true,audio:true,video:false}})
  assert.equal((await ok(other,'game',{game:crossGame})).game.communication.allowed.media.video,false)
- await ok(parent,'schoolPolicy',{school:cls.id,enabled:true,cross:false})
+ await legacyPolicy(parent,'schoolPolicy',{school:cls.id,enabled:true,cross:false})
  assert.equal((await ok(other,'game',{game:crossGame})).game.communication.allowed.text,false)
 })
 
@@ -195,17 +196,16 @@ test('Chat: default-on, explicit opt-outs, private text/voice, call signaling, r
  process.env.CHAT_TURN_URLS='turn:relay.example.invalid:3478'
  process.env.CHAT_TURN_SECRET='synthetic-only-test-turn-secret-0123456789'
  t.after(()=>{for(const [i,k] of ['CHAT_TURN_URLS','CHAT_TURN_SECRET'].entries())if(original[i]===undefined)delete process.env[k];else process.env[k]=original[i]})
- const {account,school,play,ok,state}=await setup(t)
+ const {account,school,play,ok,state,legacyLink,legacyPolicy}=await setup(t)
  const [owner,a,b,p1,p2,outsider]=[await account('owner-chat'),await account('student-chat-a'),await account('student-chat-b'),await account('parent-chat-a'),await account('parent-chat-b'),await account('chat-outsider')]
  const cls=await school(owner,[a,b],p1)
- const inv=await cls.act('invite',{role:'Veli',kid:cls.students[1].id})
- await cls.act('join',{code:inv.invites.find(i=>i.role==='Veli').code,name:'Veli 2'},p2)
+ await legacyLink(p2,cls.id,cls.students[1].id)
  const teacher=await account('test-teacher')
  const ti=await cls.act('invite',{role:'Öğretmen'})
  await cls.act('join',{code:ti.invites.find(i=>i.role==='Öğretmen').code,name:'Öğretmen'},teacher)
  const channels={text:true,voice:true,audio:true,video:true},none={text:false,voice:false,audio:false,video:false}
  assert.deepEqual((await ok(a,'lobby')).me.channels,channels)
- for(const u of [owner,p1,p2,teacher])assert.deepEqual((await ok(u,'lobby')).rules[0].channels,channels)
+ for(const u of [owner,teacher])assert.deepEqual((await ok(u,'lobby')).rules[0].channels,channels)
  const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me
  await ok(a,'friendRequest',{code:pb.code});await ok(b,'friendAccept',{person:pa.id})
  await ok(a,'challenge',{person:pb.id,control:'free'})
@@ -237,11 +237,11 @@ test('Chat: default-on, explicit opt-outs, private text/voice, call signaling, r
  assert.equal((await send(a,'chatSend',{kind:'emoji',text:'👏'})).status,400)
  assert.equal((await play(a,'chatPolicy',{school:cls.id,channels})).status,400)
  await ok(a,'chatPrefs',{channels});await ok(b,'chatPrefs',{channels})
- await ok(p1,'chatPolicy',{school:cls.id,channels:{...channels,video:false}})
+ await legacyPolicy(p1,'chatPolicy',{school:cls.id,channels:{...channels,video:false}})
  assert.equal((await view(a)).allowed.video,false)
- await ok(p2,'chatPolicy',{school:cls.id,channels})
+ await legacyPolicy(p2,'chatPolicy',{school:cls.id,channels})
  assert.equal((await view(a)).allowed.video,false)
- await ok(p1,'chatPolicy',{school:cls.id,channels})
+ await legacyPolicy(p1,'chatPolicy',{school:cls.id,channels})
  assert.equal((await view(a)).allowed.video,true)
  assert.equal((await send(b,'chatSend',{kind:'text',text:'email test@example.com'})).status,400)
  for(const text of ['test@\nexample.com','www.\nexample.com','123\n4567','Merhaba\u0000','\n\r\n','x'.repeat(241)])assert.equal((await send(b,'chatSend',{kind:'text',text})).status,400)
@@ -286,7 +286,9 @@ test('Chat: default-on, explicit opt-outs, private text/voice, call signaling, r
  assert.equal((await view(b)).call.offer,sdp)
  await good(b,'chatSDP',{call:call.id,type:'answer',sdp})
  assert.equal((await view(a)).call.answer,sdp)
- await ok(p2,'chatPolicy',{school:cls.id,channels:{...channels,video:false,voice:false,text:false}})
+ await legacyPolicy(p2,'chatPolicy',{school:cls.id,channels:{...channels,video:false,voice:false,text:false}})
+ // A legitimate school policy save revalidates existing calls against all stored restrictions.
+ await ok(owner,'chatPolicy',{school:cls.id,channels})
  assert.equal(await state.stmt('SELECT game FROM chat_calls WHERE game=?').get(game),undefined)
  const revoked=await view(a);assert.equal(revoked.call,null);assert.equal(revoked.allowed.voice,false);assert.equal(revoked.allowed.text,false);assert.equal(revoked.messages.some(m=>m.kind==='voice'),false)
  assert.equal((await send(b,'chatVoice',{id:m.id})).status,400)
@@ -610,11 +612,10 @@ test('School hybrid calls default on; school, guardian and teacher denials take 
  process.env.CHAT_TURN_URLS='turns:relay.example.invalid:5349?transport=tcp'
  process.env.CHAT_TURN_SECRET='synthetic-test-secret-only-used-for-signaling'
  process.env.CHAT_STUN_URLS='stun:stun.example.invalid:3478'
- const {account,school,ok}=await setup(t)
+ const {account,school,ok,legacyLink,legacyPolicy}=await setup(t)
  const owner=await account('owner-hybrid'),a=await account('hybrid-school-a'),b=await account('hybrid-school-b'),p1=await account('parent-hybrid-a'),p2=await account('parent-hybrid-b'),teacher=await account('test-teacher')
  const cls=await school(owner,[a,b],p1)
- const inv=await cls.act('invite',{role:'Veli',kid:cls.students[1].id})
- await cls.act('join',{code:inv.invites.find(i=>i.role==='Veli').code,name:'Veli 2'},p2)
+ await legacyLink(p2,cls.id,cls.students[1].id)
  const ti=await cls.act('invite',{role:'Öğretmen'})
  await cls.act('join',{code:ti.invites.find(i=>i.role==='Öğretmen').code,name:'Öğretmen'},teacher)
  const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me
@@ -638,13 +639,13 @@ test('School hybrid calls default on; school, guardian and teacher denials take 
  assert.equal((await view(b)).allowed.direct,false)
  await ok(teacher,'chatPolicy',{school:cls.id,group:'2A',channels,directMedia:true})
  assert.equal((await view(b)).allowed.direct,true)
- await ok(p2,'chatPolicy',{school:cls.id,channels}) // Legacy save must preserve direct permission.
+ await legacyPolicy(p2,'chatPolicy',{school:cls.id,channels}) // Legacy save must preserve direct permission.
  assert.equal((await view(b)).allowed.direct,true)
- await ok(p2,'chatPolicy',{school:cls.id,channels,directMedia:false})
+ await legacyPolicy(p2,'chatPolicy',{school:cls.id,channels,directMedia:false})
  assert.equal((await view(b)).allowed.direct,false)
- await ok(p2,'chatPolicy',{school:cls.id,channels})
+ await legacyPolicy(p2,'chatPolicy',{school:cls.id,channels})
  assert.equal((await view(b)).allowed.direct,false)
- await ok(p2,'chatPolicy',{school:cls.id,channels,directMedia:true})
+ await legacyPolicy(p2,'chatPolicy',{school:cls.id,channels,directMedia:true})
  assert.equal((await view(b)).allowed.direct,true)
  await ok(a,'friendRemove',{person:pb.id})
  assert.equal((await view(b)).allowed.direct,false)

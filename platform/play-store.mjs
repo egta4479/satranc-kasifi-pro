@@ -65,8 +65,7 @@ export async function createPlay(db){
  async function schoolPolicy(school){
   return (await stmt('SELECT enabled,cross_school FROM play_school_policy WHERE school=?').get(school))||{enabled:1,cross_school:0}
  }
- // Every active guardian's restriction is respected. A school player needs a linked guardian's
- // affirmative permission as well as the school administrator's permission to play across schools.
+ // Historical explicit restrictions remain; no guardian account or affirmative grant is required.
  async function scope(uid,p){
   if(await suspended(db,uid))return {enabled:false,cross:false,personalFriends:false,regions:[]}
   const own=json(p),mem=(await memberships(uid)).filter(m=>m.role==='Oyuncu')
@@ -76,11 +75,11 @@ export async function createPlay(db){
    const policy=await schoolPolicy(m.school)
    const staff=await stmt('SELECT k,data FROM members WHERE school=?').all(m.school)
    const guardians=staff.filter(x=>{let u=JSON.parse(x.data);return u.role==='Veli'&&u.kid===m.kid})
-   let guardianCross=guardians.length>0
+   let guardianCross=true
    for(const g of guardians){
     const r=await stmt('SELECT enabled,cross_school FROM play_guardian WHERE school=? AND kid=? AND guardian=?').get(m.school,m.kid,g.k)
     if(r&&!r.enabled)enabled=false
-    if(!r?.cross_school)guardianCross=false
+    if(r&&!r.cross_school)guardianCross=false
    }
    if(!policy.enabled)enabled=false
    if(!policy.cross_school||!guardianCross)cross=false

@@ -227,7 +227,6 @@ export async function store(file, pool) {
           ensure(added.length>0,'En az bir öğrenci ekleyin.')
           for(const k of added){
             run(s,uid,{op:'invite',role:'Oyuncu',kid:k.id},now)
-            if(a.withParent===true||a.withParent==='on')run(s,uid,{op:'invite',role:'Veli',kid:k.id},now)
           }
           detail.count=added.length
           detail.kids=added.map(k=>k.id)

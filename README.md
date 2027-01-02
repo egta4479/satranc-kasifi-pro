@@ -620,3 +620,7 @@ Oyuncu farklı rakiplerle en fazla sekiz süresiz ve derecesiz maç açabilir. A
 ### v2.8.0 / Native Android 0.3.23 — Yönetim Merkezi 3.0
 
 Yeni yönetim merkezi: rol ve kurum ayrıntıları, haftalık analitik ve CSV, ek ders stüdyosu (FEN ve yasal hamle doğrulaması, taslak/yayın/arşiv), web duyuruları, destek talepleri, maç iletişimi acil durum engeli, işlem geçmişi ve aktif görüşmeler için cihazdan bildirilen P2P/TURN rota gözlemleri. Yerleşik akademi, kullanıcı kayıtları ve mevcut izinler korunur. Yeni ek ders, duyuru ve destek ekranları web içindir; APK güncellemesi rota telemetrisi içindir. Gerçek medya, PostgreSQL ve Android cihaz doğrulaması ayrıca gerekir. Web derleme ve 113 Node testi başarılı. Ayrıntılar ve kapsam sınırları: [Yönetim Merkezi 3.0 rehberi](docs/YONETIM_MERKEZI_3.md).
+
+### v2.8.1 / Native Android 0.3.24 — Sade hesap yapısı
+
+Veli kaydı, daveti ve paneli kaldırıldı. Öğrenci, öğretmen, okul yöneticisi ve platform yöneticisi rolleriyle devam edilir. Eski veli hesapları arşivlenir: giriş ve eski oturumlar geçersizdir, kayıtlar silinmez. Yeni veli daveti üretilemez; eski davetler kabul edilmez. Okul/öğretmen ve oyuncu güvenlik tercihleri, engelleme ve bildirme korunur. Önceden açıkça kaydedilmiş veli kısıtlamaları (maç, iletişim ve yayın) güvenlik için korunur; yeni veli onayı gerekmez. Sınıf yayını için okul yöneticisinin açık izni gerekir. E-posta doğrulaması ve yetişkin onayı beyanı değişmedi. Android kullanıcılarının yeni APK'yı kurması gerekir.

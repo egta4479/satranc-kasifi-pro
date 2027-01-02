@@ -17,12 +17,13 @@ export function rootHref({guest=false,view='home',section='',school='',assignmen
 }
 export const assignmentHref=(school,assignment='',returnScope='personal')=>rootHref({view:'school',section:'assignments',school,assignment,returnScope})
 export function shellLinks({logged=false,role='',scope='',school=''}={}){
- const guest=!logged,staff=logged&&role==='staff',parent=logged&&role==='parent'
- const context=parent||staff?'personal':schoolId(scope)|| (scope==='guest'?'guest':'personal')
+ if(logged&&role==='parent')return [{id:'home',name:'Ana Sayfa',href:rootHref()}]
+ const guest=!logged,staff=logged&&role==='staff'
+ const context=staff?'personal':schoolId(scope)|| (scope==='guest'?'guest':'personal')
  const training=guest?'guest':context==='guest'?'personal':context
  const root=(view,section='')=>rootHref({guest,view,section,school:schoolId(scope)||school})
  const entries=[{id:'home',name:'Ana Sayfa',href:root('home')}]
- if(!staff&&!parent){
+ if(!staff){
   entries.push({id:'academy',name:'Eğitimim',href:studyHref(training)},
    {id:'play',name:'Maç Yap',href:root('play')},
    {id:'tournaments',name:'Turnuvalar',href:root('school','tournaments')},
@@ -30,7 +31,7 @@ export function shellLinks({logged=false,role='',scope='',school=''}={}){
    {id:'settings',name:'Ayarlar',href:studyHref(training,'settings')})
  }else{
   if(staff)entries.push({id:'academy',name:'Eğitimim',href:studyHref(training)},{id:'play',name:'Maç Yap',href:root('play')})
-  entries.push({id:'tournaments',name:'Turnuvalar',href:root('school','tournaments')},{id:'school',name:staff?'Okul yönetimi':'Çocuğum',href:root('school')})
+  entries.push({id:'tournaments',name:'Turnuvalar',href:root('school','tournaments')},{id:'school',name:'Okul yönetimi',href:root('school')})
   if(staff)entries.push({id:'progress',name:'Gelişimim',href:studyHref(training,'skills')})
   entries.push({id:'settings',name:'Ayarlar',href:root('home','settings')})
  }

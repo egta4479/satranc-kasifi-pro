@@ -72,15 +72,16 @@ test('Pro accounts, consent boundaries, revisions, school reports, assignment se
   const val=await schoolOp('invite',{role,kid})
   return schoolOp('join',{code:val.invites[0].code,name:role},cookie)
  }
- await join(player,'Oyuncu',a.id);await join(parent,'Veli',a.id);await join(second,'Oyuncu',b.id)
+ await join(player,'Oyuncu',a.id);await join(second,'Oyuncu',b.id)
  assert.equal((await get('/learn/'+school.id+'/coach6.html',player)).status,200)
  assert.equal((await get('/learn/'+school.id+'/coach6.html',parent)).status,302)
  assert.equal((await get('/learn/'+school.id+'/profiles14.js',other)).status,403)
- assert.equal((await save(parent,school.id,0,record([attempt()]))).status,403)
+ assert.equal((await save(parent,school.id,0,record([attempt()]))).status,401)
  assert.equal((await save(other,school.id,0,record([attempt()]))).status,403)
  assert.equal((await save(player,school.id,0,record([attempt('p1'),attempt('p2',false)]))).data.revision,1)
  assert.equal((await save(second,school.id,0,record([attempt('b1')]))).data.revision,1)
- const p=(await report(parent,school.id)).data.students
+ assert.equal((await report(parent,school.id)).status,401)
+ const p=(await report(owner,school.id)).data.students.filter(x=>x.id===a.id)
  assert.equal(p.length,1);assert.equal(p[0].name,'Ada');assert.equal(p[0].summary.accuracy,50)
  assert.deepEqual(p[0].summary.periods.map(x=>x.days),[7,30,90])
  assert.equal(p[0].summary.periods[0].attempts,2)
@@ -106,7 +107,7 @@ test('Pro accounts, consent boundaries, revisions, school reports, assignment se
  const homework=async cookie=>{const r=await get('/api/student/assignments',cookie);return {status:r.status,data:await r.json()}}
  assert.equal((await homework('')).status,401)
  assert.equal((await homework(owner)).status,403)
- assert.equal((await homework(parent)).status,403)
+ assert.equal((await homework(parent)).status,401)
  assert.deepEqual((await homework(other)).data,{schools:[],assignments:[]})
  const before=(await homework(player)).data
  assert.deepEqual(before.schools,[{id:school.id,name:school.name,live:false}])
@@ -117,7 +118,7 @@ test('Pro accounts, consent boundaries, revisions, school reports, assignment se
  assert.equal((await homework(player)).data.assignments[0].completed,true)
  assert.equal((await homework(second)).data.assignments[0].completed,false)
  await schoolOp('erase',{kid:a.id})
- assert.equal((await report(parent,school.id)).status,403)
+ assert.equal((await report(parent,school.id)).status,401)
  assert.deepEqual((await homework(player)).data,{schools:[],assignments:[]})
  assert.equal((await state.stmt('SELECT * FROM pro_learning WHERE school=? AND kid=?').all(school.id,a.id)).length,0)
  assert.equal((await report(player,'personal')).data.summary.attempts,1)

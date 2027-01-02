@@ -65,7 +65,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
   const matches = (req) => req.headers.origin === (origin || 'http://127.0.0.1:' + server.address().port)
   const session = (req) => digest(req.headers.cookie?.match(/(?:^|; *)okul=([a-f0-9]{64})(?:;|$)/)?.[1] || '')
   const user = async (token) =>
-    (await stmt('SELECT s.account FROM sessions s WHERE s.token=? AND s.until>? AND NOT EXISTS (SELECT 1 FROM platform_account_holds h WHERE h.account=s.account)').get(token, Date.now()))?.account
+    (await stmt(`SELECT s.account FROM sessions s WHERE s.token=? AND s.until>? AND NOT EXISTS (SELECT 1 FROM platform_account_holds h WHERE h.account=s.account) AND NOT EXISTS (SELECT 1 FROM account_modes m WHERE m.account=s.account AND m.mode='parent')`).get(token, Date.now()))?.account
   const redis = redisUrl ? new Redis(redisUrl, { maxRetriesPerRequest: 1 }) : null
   const sub = redis?.duplicate()
   if (sub) {
@@ -396,6 +396,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
               if (a.op === 'rotate') ensure(uid === id)
             }
           }
+          if((await access(state.db,id)).mode==='parent')throw new ProError('Eski veli hesapları artık kullanılmıyor. Yeni öğrenci hesabı açabilir veya platform yöneticisiyle görüşebilirsiniz.',403)
           if(await suspended(state.db,id))throw new ProError('Bu hesap geçici olarak kullanıma kapatılmıştır. Platform yöneticisiyle görüşün.',403)
           if(a.expectedOperator===true)ensure(['login','reset'].includes(a.op)&&isOperator(id)&&(await access(state.db,id)).mode==='staff','Platform yöneticisi yetkisi gerekli.')
           if(a.op==='login'&&a.expectedMode!=null)ensure((await access(state.db,id)).mode===a.expectedMode,'Bu hesap seçtiğiniz giriş türüne ait değil.')

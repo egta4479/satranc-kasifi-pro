@@ -76,7 +76,7 @@ class KasifModel(private val context:Context) : ViewModel() {
             try{
                 val response=api.request("/api/session")
                 val role=response.optString("mode")
-                if(response.optBoolean("logged")&&role in listOf("student","staff","parent")){
+                if(response.optBoolean("logged")&&role in listOf("student","staff")){
                     mode=role;handle=response.optString("handle");logged=true
                 }else api.forget()
             }catch(e:CancellationException){throw e}
@@ -305,7 +305,7 @@ private fun Login(m:KasifModel) {
     }
     KasifPanel{
     SectionTitle(if(register)"Hesap oluştur" else "Hesabına giriş yap")
-    FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("student" to "Öğrenci","staff" to "Personel","parent" to "Veli").forEach{ (id,label)-> FilterChip(selected=mode==id,enabled=!m.busy,onClick={mode=id;admissionType=if(id=="student")"personal" else "join";role=if(id=="student")"Oyuncu" else if(id=="staff")"Öğretmen" else "Veli"},label={Text(label)}) } }
+    FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("student" to "Öğrenci","staff" to "Personel").forEach{ (id,label)-> FilterChip(selected=mode==id,enabled=!m.busy,onClick={mode=id;admissionType=if(id=="student")"personal" else "join";role=if(id=="student")"Oyuncu" else "Öğretmen"},label={Text(label)}) } }
     if(register){
         if(mode=="staff") FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {FilterChip(selected=admissionType=="join",onClick={admissionType="join"},label={Text("Öğretmen daveti")});FilterChip(selected=admissionType=="create",onClick={admissionType="create"},label={Text("Okul kur")})}
         if(mode=="student") FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {FilterChip(selected=admissionType=="personal",onClick={admissionType="personal"},label={Text("Bireysel")});FilterChip(selected=admissionType=="join",onClick={admissionType="join"},label={Text("Okul daveti")})}
@@ -319,7 +319,7 @@ private fun Login(m:KasifModel) {
     if(register) Text("Kullanıcı adı 4–32 karakter, parola en az 12 karakter. Kişisel bilgilerini kullanıcı adına yazma. Güvenli kullanıcı adın maçlarda görünebilir.")
     if(register){
         OutlinedTextField(email,{email=it;if(verification.isNotBlank())resetVerification()},label={Text("E-posta adresi")},singleLine=true,modifier=Modifier.fillMaxWidth(),keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Email))
-        Text("Veli e-postası kullanılabilir. Adres diğer oyunculara gösterilmez.",style=MaterialTheme.typography.bodySmall)
+        Text("E-posta adresi diğer oyunculara gösterilmez.",style=MaterialTheme.typography.bodySmall)
         if(verification.isBlank()){
             key(captchaRevision){AuthCaptcha(authSettings?.optString("captchaUrl").orEmpty(),"register"){captchaToken=it}}
             TextButton(onClick={renewCaptcha()},enabled=!m.busy){Text("Doğrulamayı yenile")}

@@ -32,7 +32,7 @@ export async function createClassMedia(db,sfu=createClassSfu()){
  }
  async function permitted(school,kid){
   const {admins,parents}=await principals(school,kid)
-  return admins.length>0&&(!kid||parents.length>0)&&(await Promise.all([...admins.map(x=>consent(school,x)),...(kid?parents.map(x=>consent(school,x,'kid:'+kid)):[])])).every(Boolean)
+  return admins.length>0&&(await Promise.all(admins.map(x=>consent(school,x)))).every(Boolean)&&!(await Promise.all(parents.map(x=>stmt('SELECT enabled FROM class_media_policy WHERE school=? AND account=? AND subject=?').get(school,x,'kid:'+kid)))).some(v=>v&&Number(v.enabled)===0)
  }
  const configured=()=>process.env.COMMUNICATION_PAUSED!=='1'&&!!(sfu||turn())
  const transport=async room=>await stmt('SELECT room FROM class_media_sfu WHERE room=?').get(room.id)?'sfu':'mesh'
@@ -75,8 +75,8 @@ export async function createClassMedia(db,sfu=createClassSfu()){
   return tx(async()=>{
    const m=await member(a.school,uid);ensure(m,'Bu okulda yetkiniz yok.')
    if(a.op==='policy'||a.op==='setPolicy'){
-    ensure(['Yönetici','Veli'].includes(m.role),'Yayın izni okul yöneticisi veya veli tarafından verilir.')
-    const subject=m.role==='Veli'?'kid:'+m.kid:'school'
+    ensure(m.role==='Yönetici','Yayın izni okul yöneticisi tarafından verilir.')
+    const subject='school'
     if(a.op==='setPolicy'){ensure(typeof a.enabled==='boolean');await stmt('INSERT INTO class_media_policy VALUES(?,?,?,?) ON CONFLICT(school,account,subject) DO UPDATE SET enabled=excluded.enabled').run(a.school,uid,subject,Number(a.enabled))}
     return {enabled:await consent(a.school,uid,subject)}
    }
@@ -117,7 +117,7 @@ export async function createClassMedia(db,sfu=createClassSfu()){
    if(a.op==='stop'){ensure(owner);await remove(room.id);return {ok:true}}
    if(a.op==='leave'){const v=await stmt('SELECT id FROM class_media_viewer WHERE room=? AND account=?').get(room.id,uid);if(v)await dismiss(room.id,v.id,mode);return {ok:true}}
    if(a.op==='join'){
-    ensure(!staff&&await student(room,uid),'Veli ve okul izni gerekli.')
+    ensure(!staff&&await student(room,uid),'Okul yayın izni gerekli.')
     const n=await stmt('SELECT COUNT(*) AS n FROM class_media_viewer WHERE room=?').get(room.id)
     const old=await stmt('SELECT id FROM class_media_viewer WHERE room=? AND account=?').get(room.id,uid);ensure(old||Number(n.n)<maxViewers,'Canlı yayın izleyici sınırı doldu.')
     if(old)await dismiss(room.id,old.id,mode)

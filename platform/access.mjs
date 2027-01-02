@@ -39,5 +39,6 @@ export async function setupAccess(db){
  // Pin every preexisting account before service startup, including accounts with no current school.
  await db.tx(async()=>{
   for(const {id} of await db.stmt('SELECT id FROM accounts WHERE id NOT IN (SELECT account FROM account_modes)').all())await access(db,id)
+  await db.stmt("DELETE FROM sessions WHERE account IN (SELECT account FROM account_modes WHERE mode='parent')").run()
  })
 }

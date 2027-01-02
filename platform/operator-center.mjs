@@ -115,7 +115,7 @@ export async function centerAction(db,uid,a){
  if(a.op==='announcementList')return {rows:(await stmt('SELECT * FROM platform_announcements ORDER BY stamp DESC,id LIMIT 100').all()).map(r=>({...r,expires:Number(r.expires),stamp:Number(r.stamp)}))}
  if(a.op==='announcementPublish'){
   const title=text(a.title,3,100),body=text(a.body,3,800)
-  require(title&&body&&['all','student','staff','parent'].includes(a.audience)&&integer(a.days,1,30),'Başlık, mesaj, hedef kitle ve 1–30 gün gerekli.')
+  require(title&&body&&['all','student','staff'].includes(a.audience)&&integer(a.days,1,30),'Başlık, mesaj, hedef kitle ve 1–30 gün gerekli.')
   return tx(async()=>{const id=randomUUID();await stmt('INSERT INTO platform_announcements VALUES(?,?,?,?,?,?)').run(id,title,body,a.audience,now+a.days*DAY,now);await log(db,uid,a.op,id);return {ok:true,id}})
  }
  if(a.op==='announcementEnd'){
@@ -138,7 +138,7 @@ const supportCategories=['account','lesson','game','media','safety','other']
 const supportView=r=>({...r,stamp:Number(r.stamp),resolved:r.resolved?Number(r.resolved):null})
 export async function supportAction(db,uid,mode,a){
  const {stmt,tx}=db
- require(['student','staff','parent'].includes(mode),'Hesap türü gerekli.',403)
+ require(['student','staff'].includes(mode),'Hesap türü gerekli.',403)
  if(a.op==='list')return {rows:(await stmt('SELECT id,category,body,status,stamp,resolved FROM platform_support WHERE account=? ORDER BY stamp DESC LIMIT 25').all(uid)).map(supportView)}
  require(a.op==='create'&&supportCategories.includes(a.category),'Geçerli destek konusu seçin.')
  // Students use preset topics rather than sending personal data in a free-text channel.

@@ -9,7 +9,7 @@ const password='synthetic-role-isolation-test!'
 const create={kind:'create',name:'Yönetici Takma Adı',schoolName:'Rol Test Okulu',adultConfirmed:true}
 const personal={kind:'personal',adultConfirmed:true}
 const join=(role,code)=>({kind:'join',role,code,name:'Takma Ad',adultConfirmed:true})
-test('Server pins student, guardian and institutional roles; one-step teacher enrollment + license rollback',{timeout:25000},async t=>{
+test('Server pins student and institutional roles; one-step teacher enrollment + license rollback',{timeout:25000},async t=>{
  const {server,state}=await launch({authTest:true})
  if(!server.listening)await once(server,'listening')
  t.after(()=>server.close())
@@ -44,19 +44,26 @@ test('Server pins student, guardian and institutional roles; one-step teacher en
  assert.equal(teacher.data.mode,'staff');assert.equal(teacher.data.canCreate,false);assert.equal(teacher.data.school.role,'Öğretmen')
  assert.equal((await post('/api/school',{op:'create',name:'Başka Okul',nick:'Test'},teacher.cookie)).status,400)
  await act('invite',{role:'Öğretmen'},teacher,400)
- // Teacher can create a class, add all students, and get student/parent invite links atomically.
+ // Teacher can create a class, add all students, and get student invite links (legacy withParent is ignored) atomically.
  const enrolled=await act('enroll',{newGroup:true,group:'2A',name:'Mavi At\nBeyaz Kale',withParent:true},teacher)
  assert.equal(enrolled.enrollment.kids.length,2)
- assert.equal(enrolled.enrollment.invites.length,4)
+ assert.equal(enrolled.enrollment.invites.length,2)
  assert.equal(enrolled.members.length,0)
  const kid=enrolled.enrollment.kids[0].id
  const studentCode=enrolled.enrollment.invites.find(i=>i.kid===kid&&i.role==='Oyuncu').code
- const parentCode=enrolled.enrollment.invites.find(i=>i.kid===kid&&i.role==='Veli').code
+ const parentCode=school+'.'+crypto.randomUUID()
+ await state.stmt('INSERT INTO invites(school,k,data) VALUES(?,?,?)').run(school,parentCode,JSON.stringify({code:parentCode,role:'Veli',kid,until:Date.now()+60000}))
  assert.equal((await auth('auth-teacher',join('Oyuncu',studentCode),'login')).status,400)
  assert.equal((await post('/api/school',{op:'join',code:parentCode,name:'Sahte Veli'},learner.cookie)).status,400)
  assert.equal((await post('/api/school',{op:'join',code:studentCode,name:'Mavi At'},learner.cookie)).status,200)
- const parent=await auth('auth-parent',join('Veli',parentCode));assert.equal(parent.data.mode,'parent')
- assert.equal((await post('/api/school',{op:'create',name:'Veli Okulu',nick:'Veli'},parent.cookie)).status,400)
+ assert.equal((await auth('auth-parent',join('Veli',parentCode))).status,400)
+ assert.equal(await state.stmt('SELECT id FROM accounts WHERE handle=?').get('auth-parent'),undefined)
+ const parent=await auth('legacy-parent',personal)
+ const parentId=(await state.stmt('SELECT id FROM accounts WHERE handle=?').get('legacy-parent')).id
+ await state.stmt('UPDATE account_modes SET mode=? WHERE account=?').run('parent',parentId)
+ assert.equal((await auth('legacy-parent',undefined,'login')).status,403)
+ assert.equal((await post('/api/school',{op:'list'},parent.cookie)).status,401)
+ assert.ok(await state.stmt('SELECT id FROM accounts WHERE id=?').get(parentId))
  s=(await post('/api/school',{op:'read',school},owner.cookie)).data
  const learnerView=await act('read',{},learner)
  assert.equal(learnerView.me.role,'Oyuncu');assert.equal(learnerView.members.length,0);assert.equal(learnerView.invites.length,0);assert.equal(learnerView.audit.length,0);assert.equal(learnerView.license,null);assert.equal(learnerView.kids.length,1);assert.equal(learnerView.groups.length,0)

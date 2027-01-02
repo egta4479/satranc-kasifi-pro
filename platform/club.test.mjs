@@ -79,18 +79,18 @@ test('Farklı masalar aynı sürümle güncellenebilir, eski ve kapanmış sonu�
   )
   assert.equal(ratings(c.s.events)[0].games, 3)
 })
-test('Veli, ödev, kişisel kayıt silme ve okul sınırları', async () => {
+test('Eski veli daveti engellenir; ödev, kişisel kayıt silme ve okul sınırları', async () => {
   let c = await setup(),
     kid = c.s.kids[0].id
   await c.attach('Oyuncu', 'a', kid)
-  await c.attach('Veli', 'parent', kid)
+  await assert.rejects(c.attach('Veli', 'parent', kid))
   await assert.rejects(async () => await c.send('read', {}, 'anon'))
   await assert.rejects(async () => await c.send('group', { name: 'test' }, 'parent'))
   let assignment = (await c.send('assign', { task: 'film-0', due: '2030-02-01' })).assignments[0].id
   await assert.rejects(async () => await c.send('answer', { assignment, moves: ['c4d6'] }, 'parent'))
   await c.send('answer', { assignment, moves: ['a1a2'] }, 'a')
   await c.send('answer', { assignment, moves: ['c4d6', 'd6b7'] }, 'a')
-  let p = await c.send('read', {}, 'parent')
+  let p = await c.send('read', {}, 'a')
   assert.equal(p.attempts[0].tries, 2)
   assert.ok(p.attempts[0].ok)
   assert.equal(p.assignments[0].ids.length, 1)

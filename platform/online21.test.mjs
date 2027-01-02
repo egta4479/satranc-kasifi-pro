@@ -16,7 +16,7 @@ async function school(db,owner,students,parents=[]){
   await fixtureAccount(db,uid,'student')
   const code=(await act('invite',{role:'Oyuncu',kid:s.kids[i].id})).invites[0].code
   await act('join',{code,name:'Oyuncu '+i},uid)
-  if(parents[i]){await fixtureAccount(db,parents[i],'parent');const p=(await act('invite',{role:'Veli',kid:s.kids[i].id})).invites[0].code;await act('join',{code:p,name:'Veli '+i},parents[i])}
+  if(parents[i]){await fixtureAccount(db,parents[i],'parent');await db.stmt('INSERT INTO members(school,k,data) VALUES(?,?,?)').run(s.id,parents[i],JSON.stringify({uid:parents[i],id:crypto.randomUUID(),role:'Veli',name:'Eski veli',kid:s.kids[i].id}))}
  }
  return {get s(){return s},act}
 }
@@ -51,7 +51,7 @@ test('Online school league guest uses only own tournament board; account members
  await g.act('revoke',{id:g.s.members.find(m=>m.kid===g.s.kids[0].id&&m.role==='Oyuncu').id})
  assert.equal((await db.guestLeagues('g1')).length,0)
 })
-test('Class broadcast requires separate school/guardian consent; one-way relay signaling, scope and revocation',async t=>{
+test('Class broadcast requires school consent and honors historical denials; one-way relay signaling, scope and revocation',async t=>{
  const db=await store(':memory:');t.after(()=>db.db.close())
  const old=[process.env.CHAT_TURN_URLS,process.env.CHAT_TURN_SECRET]
  process.env.CHAT_TURN_URLS='turns:turn.example.test:5349?transport=tcp';process.env.CHAT_TURN_SECRET='synthetic-'.repeat(8)
@@ -63,11 +63,11 @@ test('Class broadcast requires separate school/guardian consent; one-way relay s
  await assert.rejects(call('teacher','start',{kind:'video'}))
  await call('teacher','setPolicy',{enabled:true})
  const room=(await call('teacher','start',{kind:'video'})).id
- await assert.rejects(call('child','join',{room}))
  await assert.rejects(call('child','setPolicy',{enabled:true}))
- await call('guardian','setPolicy',{enabled:true})
+ await assert.rejects(call('guardian','setPolicy',{enabled:true}))
  const viewer=(await call('child','join',{room})).id
- await assert.rejects(call('other','join',{room}))
+ assert.ok((await call('other','join',{room})).id)
+ await call('other','leave',{room})
  assert.equal((await call('child','rtc',{room,viewer})).iceTransportPolicy,'relay')
  const sdp=direction=>'v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na='+direction+'\r\na=candidate:1 1 UDP 1 203.0.113.9 49160 typ relay\r\n'
  assert.equal(classroomSDP(sdp('sendrecv'),true),false)
@@ -77,7 +77,7 @@ test('Class broadcast requires separate school/guardian consent; one-way relay s
  await assert.rejects(call('child','answer',{room,viewer,sdp:sdp('sendonly')}))
  await call('child','answer',{room,viewer,sdp:sdp('recvonly')})
  assert.equal((await call('teacher','status')).room.viewers[0].answer,sdp('recvonly'))
- await call('guardian','setPolicy',{enabled:false})
+ await db.stmt('INSERT INTO class_media_policy VALUES(?,?,?,?)').run(s.s.id,'guardian','kid:'+s.s.kids[0].id,0)
  assert.equal((await call('child','status')).room,null)
  assert.equal((await call('teacher','status')).room.viewers.length,0)
  await assert.rejects(call('child','rtc',{room,viewer}))
@@ -123,7 +123,6 @@ test('Central classroom permits more than six consented students; revocation rem
  assert.equal(teacher.video.canPublish,true);assert.equal(teacher.video.canSubscribe,false);assert.equal(teacher.video.canPublishData,false)
  const ids=[]
  for(let i=0;i<8;i++){
-  await call(parents[i],'setPolicy',{enabled:true})
   const {id}=await call(children[i],'join',{room});ids.push(id)
   const student=claims(await call(children[i],'sfuToken',{room,viewer:id}))
   assert.equal(student.video.canPublish,false);assert.equal(student.video.canSubscribe,true);assert.equal(student.video.canPublishData,false)
@@ -133,7 +132,7 @@ test('Central classroom permits more than six consented students; revocation rem
  await assert.rejects(call(children[0],'sfuToken',{room,viewer:ids[1]}))
  await assert.rejects(call(children[0],'rtc',{room,viewer:ids[0]}))
  assert.equal((await call('sfu-teacher','status')).room.viewers.length,8)
- await call(parents[0],'setPolicy',{enabled:false})
+ await db.stmt('INSERT INTO class_media_policy VALUES(?,?,?,?)').run(s.s.id,parents[0],'kid:'+s.s.kids[0].id,0)
  await media.sweep(now)
  assert.ok(removed.includes(ids[0]))
  await assert.rejects(call(children[0],'sfuToken',{room,viewer:ids[0]}))

@@ -3,11 +3,10 @@ import {ArrowLeft,ArrowRight,GraduationCap,Presentation,Users,School,ShieldCheck
 export const paths=[
  {id:'student',title:'Öğrenciyim',detail:'Satranç öğren ve turnuvalara katıl.',icon:GraduationCap,tone:'mint'},
  {id:'teacher',title:'Öğretmenim',detail:'Sınıflarını ve turnuvalarını yönet.',icon:Presentation,tone:'blue'},
- {id:'parent',title:'Veliyim',detail:'Çocuğunun gelişimini takip et.',icon:Users,tone:'violet'},
  {id:'admin',title:'Okul yöneticisiyim',detail:'Okulunu veya kulübünü oluştur.',icon:School,tone:'amber'},
 ]
-export const roleByPath={student:'Oyuncu',teacher:'Öğretmen',parent:'Veli'}
-export const pathByRole={Oyuncu:'student',Öğretmen:'teacher',Veli:'parent'}
+export const roleByPath={student:'Oyuncu',teacher:'Öğretmen'}
+export const pathByRole={Oyuncu:'student',Öğretmen:'teacher'}
 function Choice({title,detail,icon:Icon,tone='mint',onClick}){
  return <button type="button" className="entry-choice" onClick={onClick}><span className={'pro-icon '+tone}><Icon/></span><span><strong>{title}</strong><small>{detail}</small></span><ArrowRight className="entry-arrow"/></button>
 }
@@ -55,7 +54,7 @@ export function Entry({invite,onAuth,onGuest,busy,error,setError,operatorLogin=f
   if(action==='register'){payload.email=email;payload.verificationId=verification;payload.emailCode=emailCode}
   if(action==='login'&&captchaRequired)payload.captchaToken=captchaToken
   if(action==='register'&&path==='student')payload.showUsername=f.showUsername==='on'
-  if(action==='login'&&path)payload.expectedMode=path==='student'?'student':path==='parent'?'parent':'staff'
+  if(action==='login'&&path)payload.expectedMode=path==='student'?'student':'staff'
   if(action==='reset')payload.code=f.recovery
   else if(kind==='join')payload.admission={kind,role:roleByPath[path],name:nickname,code,adultConfirmed:confirmed}
   else if(kind==='create')payload.admission={kind,name:nickname,schoolName:school,adultConfirmed:confirmed}
@@ -73,12 +72,12 @@ export function Entry({invite,onAuth,onGuest,busy,error,setError,operatorLogin=f
   <div className="entry-choices">{paths.map(x=><Choice key={x.id} {...x} onClick={()=>choose(x.id)}/>)}</div>
   <div className="entry-bottom"><button className="primary" type="button" onClick={login}>Mevcut hesabımla giriş yap <ArrowRight/></button><button className="link" type="button" onClick={onGuest}>Üye olmadan dersleri dene</button></div>
  </>:stage==='route'?<>
-  <h2 ref={heading} tabIndex={-1}>{path==='student'?'Satranç yolculuğun':path==='teacher'?'Öğretmen girişi':path==='parent'?'Veli girişi':'Okul yöneticisi girişi'}</h2>
+  <h2 ref={heading} tabIndex={-1}>{path==='student'?'Satranç yolculuğun':path==='teacher'?'Öğretmen girişi':'Okul yöneticisi girişi'}</h2>
   <div className="entry-choices">
     <Choice title="Mevcut hesabımla giriş yap" detail="Kullanıcı adın ve parolanla devam et." icon={KeyRound} onClick={()=>login(path)}/>
     {path==='student'&&<Choice title="Bireysel öğrenci hesabı aç" detail="Okul kodu gerekmeden satranç öğren." icon={BookOpen} onClick={()=>begin(path,'personal')}/>}
-    {path==='admin'?<Choice title="Okul veya kulübümü kaydet" detail="Kurum hesabı ve okulunu birlikte oluştur." icon={School} onClick={()=>begin(path,'create')}/>:<Choice title="Davet koduyla kayıt ol" detail={path==='student'?'Öğretmeninden aldığın kodla sınıfına katıl.':path==='teacher'?'Okul yöneticisinden öğretmen daveti iste.':'Çocuğuna ait veli davetini kullan.'} icon={GraduationCap} tone="blue" onClick={()=>begin(path,'join')}/>}
-  </div><p className="entry-note">{path==='student'?'Öğrenci hesabın yalnızca kendi eğitim ve maç alanını açar.':path==='admin'?'Kurum yönetimi ayrı bir hesap gerektirir.':'Öğrenci, veli ve kurum hesapları birbirinden ayrıdır.'}</p>
+    {path==='admin'?<Choice title="Okul veya kulübümü kaydet" detail="Kurum hesabı ve okulunu birlikte oluştur." icon={School} onClick={()=>begin(path,'create')}/>:<Choice title="Davet koduyla kayıt ol" detail={path==='student'?'Öğretmeninden aldığın kodla sınıfına katıl.':'Okul yöneticisinden öğretmen daveti iste.'} icon={GraduationCap} tone="blue" onClick={()=>begin(path,'join')}/>}
+  </div><p className="entry-note">{path==='student'?'Öğrenci hesabın yalnızca kendi eğitim ve maç alanını açar.':path==='admin'?'Kurum yönetimi ayrı bir hesap gerektirir.':'Öğrenci ve kurum hesapları birbirinden ayrıdır.'}</p>
  </>:<>
   <h2 ref={heading} tabIndex={-1}>{operatorLogin&&action==='login'?'Platform yöneticisi girişi':formTitle}</h2>
   {path&&!operatorLogin&&<p className="entry-role">{paths.find(x=>x.id===path)?.title}{kind==='join'?' · Davetle katılım':kind==='create'?' · Okul oluşturma':action==='login'?' · Mevcut hesap':' · Bireysel eğitim'}</p>}
@@ -94,7 +93,7 @@ export function Entry({invite,onAuth,onGuest,busy,error,setError,operatorLogin=f
    {(action==='register'||kind!=='personal')&&<label className="entry-consent"><input type="checkbox" checked={confirmed} onChange={e=>CF(e.target.checked)} required/><span>{kind==='create'?'Yetişkinim ve bu okul veya kulüp adına işlem yapmaya yetkiliyim.':'Yetişkinim veya bu işlemi velimle birlikte yapıyorum.'}<small>Çocuk hesapları için veli gözetimi gerekir.</small></span></label>}
    {action==='register'&&<section className="entry-context">
     <label>E-posta adresi<input type="email" value={email} onChange={e=>{E(e.target.value);if(verification)resetVerification()}} required autoComplete="email" maxLength={254}/></label>
-    <small>Veli e-postası da kullanılabilir. E-posta adresi diğer oyunculara gösterilmez.</small>
+    <small>E-posta adresi diğer oyunculara gösterilmez.</small>
     {!verification&&<><Captcha url={settings?.captchaUrl} action="register" revision={captchaRevision} onToken={CT}/><button type="button" onClick={renewCaptcha} disabled={sending||busy}>Doğrulamayı yenile</button></>}
     {verification&&<><label>6 haneli doğrulama kodu<input value={emailCode} onChange={e=>EC(e.target.value.replace(/\D/g,'').slice(0,6))} required pattern="[0-9]{6}" inputMode="numeric" autoComplete="one-time-code"/></label><button type="button" onClick={resetVerification} disabled={busy||sending}>Yeni kod iste</button></>}
     {!verification&&<button type="button" disabled={sending||busy||!captchaToken||!email||!/^[a-zA-Z0-9._-]{4,32}$/.test(handle.trim())||!settings?.registrationAvailable} onClick={sendCode}>{sending?'Gönderiliyor…':'E-posta doğrulama kodu gönder'}</button>}
@@ -115,10 +114,10 @@ export function Entry({invite,onAuth,onGuest,busy,error,setError,operatorLogin=f
  </section></div>
 }
 export function JoinExisting({invite,accountMode,onJoin,onCancel,busy,error}){
- const fixed=accountMode==='staff'?'Öğretmen':accountMode==='parent'?'Veli':'Oyuncu'
+ const fixed=accountMode==='staff'?'Öğretmen':'Oyuncu'
  const [code,C]=useState(invite?.role===fixed?invite.code:'')
  const incompatible=invite&&invite.role!==fixed
- return <div className="entry-join-overlay"><section className="entry-join"><h2>Okuluna katıl</h2><p>{fixed==='Oyuncu'?'Öğrenci davet kodunla sınıfına katıl.':fixed==='Veli'?'Veli davetini kullanarak çocuğunu bağla.':'Kurum davetinle okuluna katıl.'}</p>{incompatible&&<p role="alert">Bu davet mevcut hesabının türüne uygun değil. Doğru davetle devam et veya çıkış yapıp ayrı hesap kullan.</p>}<form onSubmit={e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.currentTarget));onJoin({op:'join',code:code.trim().toLowerCase(),name:f.name,expectedRole:fixed})}}><label>Davet kodu<input value={code} onChange={e=>C(e.target.value)} maxLength={73} required autoComplete="off" spellCheck={false}/></label><label>Görünen takma ad<input required name="name" minLength={2} maxLength={54}/></label><label className="entry-consent"><input type="checkbox" required/><span>Yetişkinim veya velimle birlikte katılıyorum.</span></label>{error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>{busy?'Katılıyor…':'Okuluma katıl'}</button><button type="button" onClick={onCancel}>Vazgeç</button></form></section></div>
+ return <div className="entry-join-overlay"><section className="entry-join"><h2>Okuluna katıl</h2><p>{fixed==='Oyuncu'?'Öğrenci davet kodunla sınıfına katıl.':'Kurum davetinle okuluna katıl.'}</p>{incompatible&&<p role="alert">Bu davet mevcut hesabının türüne uygun değil. Doğru davetle devam et veya çıkış yapıp ayrı hesap kullan.</p>}<form onSubmit={e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.currentTarget));onJoin({op:'join',code:code.trim().toLowerCase(),name:f.name,expectedRole:fixed})}}><label>Davet kodu<input value={code} onChange={e=>C(e.target.value)} maxLength={73} required autoComplete="off" spellCheck={false}/></label><label>Görünen takma ad<input required name="name" minLength={2} maxLength={54}/></label><label className="entry-consent"><input type="checkbox" required/><span>Yetişkinim veya velimle birlikte katılıyorum.</span></label>{error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>{busy?'Katılıyor…':'Okuluma katıl'}</button><button type="button" onClick={onCancel}>Vazgeç</button></form></section></div>
 }
 export function CreateSchoolExisting({onCreate,onCancel,busy,error}){
  return <div className="entry-join-overlay"><section className="entry-join"><h2>Yeni okul oluştur</h2><form onSubmit={e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.currentTarget));onCreate({op:'create',name:f.name,nick:f.nick})}}><label>Okul veya kulüp adı<input name="name" required minLength={2} maxLength={54}/></label><label>Yönetici takma adı<input name="nick" required minLength={2} maxLength={54}/></label>{error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>Okulu oluştur</button><button type="button" onClick={onCancel}>Vazgeç</button></form></section></div>

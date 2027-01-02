@@ -153,7 +153,7 @@ internal fun SchoolPanel(m:KasifModel){
         Text("Sınıf ve öğrenciler",style=MaterialTheme.typography.titleLarge)
         OutlinedTextField(group,{group=it},label={Text("Sınıf adı")})
         OutlinedTextField(name,{name=it},label={Text("Öğrenci adı / her satıra bir öğrenci")})
-        Button(enabled=!m.busy&&name.isNotBlank()&&group.isNotBlank(),onClick={act("enroll","name" to name,"group" to group,"newGroup" to !s.strings("groups").contains(group),"withParent" to true)}){Text("Öğrenci ve veli daveti oluştur")}
+        Button(enabled=!m.busy&&name.isNotBlank()&&group.isNotBlank(),onClick={act("enroll","name" to name,"group" to group,"newGroup" to !s.strings("groups").contains(group))}){Text("Öğrenci daveti oluştur")}
         s.objects("invites").forEach{v->Info(v.optString("role")+" daveti",v.optString("code"))}
         Text("Ödev hazırla",style=MaterialTheme.typography.titleLarge)
         OutlinedTextField(task,{task=it},label={Text("Ders kimliği (örn. film-0)")})

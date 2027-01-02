@@ -120,7 +120,7 @@ internal fun PlayLobby(m:KasifModel){
             }
             else->{
                 if(me==null||lobby==null){Text("Oyun merkezi yükleniyor…");OutlinedButton(enabled=!m.busy,onClick={m.action{m.refreshOnline(preferLobby=true)}}){Text("Yenile")};return@Column}
-                if(!enabled)Info("Oyun izni kapalı","Güvenlik ayarlarını ya da okul/veli izinlerini kontrol et.")
+                if(!enabled)Info("Oyun izni kapalı","Güvenlik ayarlarını ya da okul izinlerini kontrol et.")
                 Surface(color=KasifForest,shape=MaterialTheme.shapes.extraLarge,modifier=Modifier.fillMaxWidth()){
                     Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                         IconTile(2,accent=KasifGold,tint=KasifForest)

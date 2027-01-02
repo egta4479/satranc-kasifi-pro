@@ -792,7 +792,7 @@ function profiles14(){
  add(V,add(card('Ekran ayarları'),field('Ana ekran',mode),go('Günlük eğitime dön','home',true)),link('Platforma dön',window.proTraining.scope==='guest'?'/?guest=1':'/'))
 }
 function proAccountArea(page){
- const info={vault:['Hesap kaydı','İlerlemen hesabına otomatik kaydedilir. Aile profillerinin yönetimi okul ve veli panelindedir.'],sync:['Cihazlar','Aynı hesapla farklı cihazlarda giriş yap. Çakışma olursa çalışman silinmeden uyarı gösterilir.'],studio:['Türkçe anlatım','Hazır Türkçe ders kayıtları kullanılabilir. Kişisel ses kaydı bu sürümde kapalıdır.'],offline:['Bağlantı ve kayıt','Açık eğitim oturumundaki değişiklikler bağlantı geri geldiğinde eşitlenir. Hesap verileri ve canlı maçlar internet veya yerel sunucu bağlantısı gerektirir.']}
+ const info={vault:['Hesap kaydı','İlerlemen hesabına otomatik kaydedilir. Okul çalışmalarını öğretmenin takip edebilir.'],sync:['Cihazlar','Aynı hesapla farklı cihazlarda giriş yap. Çakışma olursa çalışman silinmeden uyarı gösterilir.'],studio:['Türkçe anlatım','Hazır Türkçe ders kayıtları kullanılabilir. Kişisel ses kaydı bu sürümde kapalıdır.'],offline:['Bağlantı ve kayıt','Açık eğitim oturumundaki değişiklikler bağlantı geri geldiğinde eşitlenir. Hesap verileri ve canlı maçlar internet veya yerel sunucu bağlantısı gerektirir.']}
  const [title,desc]=info[page]
  intro(title,desc)
  const box=add(card('Çalışma verileri'),btn('Çalışma yedeğini indir',()=>window.proTraining.download()))
@@ -1017,7 +1017,7 @@ function skills10(){
  }
  add(details,skills);V.append(details)
  const more=$('details','card');more.append($('summary','','Kişisel çalışma araçlarım'))
- add(more,txt('Kendi çalışmalarını daha ayrıntılı incele. Okul raporları öğretmen ve bağlı veli panelindedir.','muted'),row(go('Haftalık plan','week'),go('Yıllık program','year'),go('Maç analizi','transfer'),go('Oyun tarzım','insights'),go('Düşünme günlüğü','tracking'),go('Öğrenme ölçümü','measure'),go('Gelişim eğrisi','trends'),go('Antrenörle karşılaştır','validate'),go('Turnuva günlüğü','tournament'),go('Ders inceleme','audit'),link('Maç analiz tahtası','analysis.html','btn')))
+ add(more,txt('Kendi çalışmalarını daha ayrıntılı incele. Okul raporları yetkili öğretmen panelindedir.','muted'),row(go('Haftalık plan','week'),go('Yıllık program','year'),go('Maç analizi','transfer'),go('Oyun tarzım','insights'),go('Düşünme günlüğü','tracking'),go('Öğrenme ölçümü','measure'),go('Gelişim eğrisi','trends'),go('Antrenörle karşılaştır','validate'),go('Turnuva günlüğü','tournament'),go('Ders inceleme','audit'),link('Maç analiz tahtası','analysis.html','btn')))
  V.append(more)
 }
 function year10(){

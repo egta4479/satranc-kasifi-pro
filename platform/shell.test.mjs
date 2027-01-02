@@ -16,7 +16,7 @@ test('Shared shell navigation is role-safe and preserves academy scope',()=>{
  assert.equal(new URL(student.find(x=>x.id==='tournaments').href,'http://localhost').searchParams.get('school'),school)
  const parent=shellLinks({logged:true,role:'parent'})
  assert.ok(!parent.some(x=>['academy','play','progress'].includes(x.id)))
- assert.ok(parent.some(x=>x.name==='Çocuğum'))
+ assert.deepEqual(parent.map(x=>x.id),['home'])
  assert.ok(shellLinks({logged:true,role:'staff'}).some(x=>x.name==='Okul yönetimi'))
  const guest=shellLinks({logged:false,role:'staff'})
  assert.deepEqual(guest.map(x=>x.id),student.map(x=>x.id))
