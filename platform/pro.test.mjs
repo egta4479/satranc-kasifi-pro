@@ -106,7 +106,7 @@ test('Pro accounts, consent boundaries, revisions, school reports, assignment se
  assert.equal(school.attempts.length,0)
  const homework=async cookie=>{const r=await get('/api/student/assignments',cookie);return {status:r.status,data:await r.json()}}
  assert.equal((await homework('')).status,401)
- assert.equal((await homework(owner)).status,403)
+ assert.equal((await homework(owner)).status,200)
  assert.equal((await homework(parent)).status,401)
  assert.deepEqual((await homework(other)).data,{schools:[],assignments:[]})
  const before=(await homework(player)).data

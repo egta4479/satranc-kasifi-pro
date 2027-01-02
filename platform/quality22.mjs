@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto'
 import {library} from './tasks.mjs'
-import {access} from './access.mjs'
+import {access,isPlayerMode} from './access.mjs'
 import {isOperator} from './operator.mjs'
 import {ensure} from './store.mjs'
 const digest=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex')
@@ -17,12 +17,12 @@ export async function createQuality(db){
  const operator=async uid=>isOperator(uid)&&(await access(db,uid)).mode==='staff'
  async function admin(uid,school){
   const m=await stmt('SELECT data FROM members WHERE school=? AND k=?').get(school,uid)
-  return m&&JSON.parse(m.data).role==='Yönetici'&&(await access(db,uid)).mode==='staff'
+  return m&&JSON.parse(m.data).role==='Yönetici'&&isPlayerMode((await access(db,uid)).mode)
  }
  async function command(uid,a,now=Date.now()){
   if(['pilotList','pilotSave'].includes(a.op)){
    const m=await stmt('SELECT data FROM members WHERE school=? AND k=?').get(a.school,uid)
-   ensure(m&&['Yönetici','Öğretmen'].includes(JSON.parse(m.data).role)&&(await access(db,uid)).mode==='staff','Okul personeli yetkisi gerekli.')
+   ensure(m&&['Yönetici','Öğretmen'].includes(JSON.parse(m.data).role)&&isPlayerMode((await access(db,uid)).mode),'Okul personeli yetkisi gerekli.')
    const school=await stmt('SELECT groups_json FROM schools WHERE id=?').get(a.school)
    const groups=JSON.parse(school.groups_json)
    if(a.op==='pilotList')return {rows:(await stmt('SELECT grp,phase,cohort_n,correct,stamp FROM pilot_measurements WHERE school=?').all(a.school)).filter(x=>groups.includes(x.grp)).map(x=>({...x,stamp:Number(x.stamp)}))}

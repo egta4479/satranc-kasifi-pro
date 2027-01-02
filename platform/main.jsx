@@ -46,7 +46,7 @@ function Root() {
       loadPieceTheme()
       C(data.recovery||'');L(!!data.logged);U(!!data.operator);AM(data.mode||null);CC(!!data.canCreate);G(false);I(null);J(false);CR(false)
       if(data.school)openSchool(data.school.id)
-      else {Sec('');M(data.logged&&data.operator&&data.mode==='staff'&&mode==='admin'?'admin':'home')}
+      else {Sec('');M(data.logged&&data.operator&&mode==='admin'?'admin':'home')}
     return data
     }catch(e){F(e.message);return {error:e.message}}finally{B(false)}
   }
@@ -68,12 +68,12 @@ function Root() {
   if(logged===null)return <center>Oturum kontrol ediliyor…</center>
   if(code)return <main className="recovery"><section><h1>Hesabın hazır!</h1><p>Parolanı unutursan bu tek kullanımlık kurtarma koduna ihtiyacın olacak. Kod yalnızca bir kez gösterilir. Varsa velinle güvenli bir yerde sakla.</p><code>{code}</code><button type="button" onClick={()=>navigator.clipboard?.writeText(code)}>Kodu kopyala</button><button className="primary" onClick={()=>C('')}>Kaydettim, devam et</button></section></main>
   const startJoin=()=>{F('');J(true)}
-  const startCreate=()=>{if(canCreate&&accountMode==='staff'){F('');CR(true)}}
-  if(logged&&creating&&canCreate&&accountMode==='staff')return <CreateSchoolExisting onCreate={joinSchool} onCancel={()=>{CR(false);F('')}} busy={busy} error={err}/>
+  const startCreate=()=>{if(canCreate){F('');CR(true)}}
+  if(logged&&creating&&canCreate)return <CreateSchoolExisting onCreate={joinSchool} onCancel={()=>{CR(false);F('')}} busy={busy} error={err}/>
   if(logged&&join)return <JoinExisting accountMode={accountMode} invite={invite} onJoin={joinSchool} onCancel={()=>{J(false);I(null);F('')}} busy={busy} error={err}/>
-  const active=mode==='home'?(section==='settings'?'settings':'home'):mode==='school'?(section==='tournaments'?'tournaments':section==='assignments'&&accountMode==='student'?'academy':'school'):mode
+  const active=mode==='home'?(section==='settings'?'settings':'home'):mode==='school'?(section==='tournaments'?'tournaments':section==='assignments'?'academy':'school'):mode
   const navigate=(next)=>{Sec('');M(next);history.replaceState(null,'',rootHref({guest:!logged,view:next}))}
-  const frame=content=><div className="kasif-app-frame"><kasif-navigation logged={String(logged)} account-mode={accountMode||''} active={active} school={selectedSchool} scope={mode==='school'&&accountMode==='student'?(section==='assignments'?params.get('return')||'personal':selectedSchool):''}/>{content}</div>
+  const frame=content=><div className="kasif-app-frame"><kasif-navigation logged={String(logged)} account-mode={accountMode||''} active={active} school={selectedSchool} scope={mode==='school'&&section==='assignments'?params.get('return')||'personal':'personal'}/>{content}</div>
   if(mode==='admin'&&(logged||guest))return logged&&operator&&accountMode==='staff'?<PlatformAdmin exit={exitApp}/>:<main className="pro-content"><h1>Yetki gerekli</h1><p>Bu alan yalnız platform yöneticisine açıktır.</p><a href="/">Ana sayfaya dön</a></main>
   if((logged||guest)&&mode==='home')return frame(<ProHome logged={logged} accountMode={accountMode} canCreate={canCreate} operator={operator} openSchool={openSchool} openPlay={()=>navigate('play')} joinSchool={startJoin} createSchool={startCreate} exit={exitApp} initialSettings={section==='settings'}/>)
   if((logged||guest)&&mode==='play')return frame(<PlayCenter logged={logged} accountMode={accountMode} home={()=>navigate('home')} exit={exitApp}/>)

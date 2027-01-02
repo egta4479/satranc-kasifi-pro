@@ -5,7 +5,7 @@ import { create, run, view, done } from '../lib/school.mjs'
 import { flag } from '../lib/clock.mjs'
 import { tasks } from './tasks.mjs'
 import {setupOperatorControls} from './operator-controls.mjs'
-import {access,roleAllowed,setupAccess} from './access.mjs'
+import {access,roleAllowed,setupAccess,migrateCommunities,isPlayerMode} from './access.mjs'
 export function ensure(ok, message = 'Bu işlem için yetkiniz yok.') {
   if (!ok) throw new Error(message)
 }
@@ -60,6 +60,7 @@ export async function store(file, pool) {
     )
   await db.exec('CREATE INDEX IF NOT EXISTS memberships ON members(k)')
   await setupAccess(db)
+  await migrateCommunities(db)
   await setupOperatorControls(db)
   async function load(id) {
     const row = await stmt('SELECT * FROM schools WHERE id=?' + lock).get(id)
@@ -155,10 +156,10 @@ export async function store(file, pool) {
   async function guestValid(entry){
     if(!entry)return false
     const member=JSON.parse((await stmt('SELECT data FROM members WHERE school=? AND k=?').get(entry.school,entry.account))?.data||'null')
-    return member?.role==='Oyuncu'&&member.kid===entry.kid&&(await access(db,entry.account)).mode==='student'&&!!(await stmt('SELECT k FROM kids WHERE school=? AND k=?').get(entry.school,entry.kid))
+    return member?.role==='Oyuncu'&&member.kid===entry.kid&&isPlayerMode((await access(db,entry.account)).mode)&&!!(await stmt('SELECT k FROM kids WHERE school=? AND k=?').get(entry.school,entry.kid))
   }
   async function guestLeagues(uid){
-    ensure((await access(db,uid)).mode==='student')
+    ensure(isPlayerMode((await access(db,uid)).mode))
     const rows=await stmt('SELECT * FROM guest_league WHERE account=?').all(uid),out=[]
     for(const entry of rows){
       if(!await guestValid(entry))continue
@@ -181,9 +182,9 @@ export async function store(file, pool) {
     }
     return tx(async () => {
       const account=await access(db,uid)
-      ensure(account.mode,'Geçerli hesap gerekli.')
+      ensure(isPlayerMode(account.mode),'Geçerli oyuncu hesabı gerekli.')
       if (a.op === 'create') {
-        ensure(account.canCreate,'Bu hesap okul oluşturamaz. Kurum yöneticisi hesabı gerekir.')
+        ensure(account.canCreate,'Bu hesap topluluk oluşturamaz.')
         const s = create(a.name, uid, a.nick)
         await save(s, null, s.members[0].id, 'create')
         return present(s, uid)
@@ -285,7 +286,7 @@ export async function store(file, pool) {
         }
         case 'transfer': {
           const target = s.members.find((x) => x.id === a.member && x.role === 'Öğretmen')
-          ensure(admin && target && roleAllowed((await access(db,target.uid)).mode,'Yönetici'),'Yalnızca yetkili kurum hesabına yönetim devredilebilir.')
+          ensure(admin && target && roleAllowed((await access(db,target.uid)).mode,'Yönetici'),'Yönetim yalnız yetkili topluluk yöneticisine devredilebilir.')
           me.role = 'Öğretmen'
           target.role = 'Yönetici'
           s.invites = []
@@ -367,7 +368,7 @@ export async function store(file, pool) {
             const player=randomUUID()
             if(cup.online){
               const member=s.members.find(m=>m.role==='Oyuncu'&&m.kid===x.id)
-              ensure(member&&(await access(db,member.uid)).mode==='student','Misafir oyuncuların bağlı öğrenci hesabı olmalıdır.')
+              ensure(member&&isPlayerMode((await access(db,member.uid)).mode),'Misafir oyuncuların bağlı öğrenci hesabı olmalıdır.')
               ensure(!other.members.some(m=>m.role==='Oyuncu'&&m.uid===member.uid&&cup.players.some(p=>p.id===m.kid)),'Aynı hesap iki takımda oynayamaz.')
               await stmt('INSERT INTO guest_league(host,event,player,school,kid,account) VALUES(?,?,?,?,?,?)').run(other.id,cup.id,player,s.id,x.id,member.uid)
             }
@@ -384,7 +385,7 @@ export async function store(file, pool) {
           if (a.op === 'join') {
             const v = s.invites.find((x) => x.code === a.code)
             ensure(
-              v && roleAllowed(account.mode,v.role) && (v.role !== 'Oyuncu' || !s.members.some((x) => x.role === 'Oyuncu' && x.kid === v.kid)),
+              account.accountType==='player' && v && roleAllowed(account.mode,v.role) && (v.role !== 'Oyuncu' || !s.members.some((x) => x.role === 'Oyuncu' && x.kid === v.kid)),
               'Bu davet hesap türünüze ait değil, geçersiz veya oyuncu zaten bağlı.',
             )
           }
@@ -401,13 +402,13 @@ export async function store(file, pool) {
             for(const p of e.players){
               const local=s.members.find(m=>m.role==='Oyuncu'&&m.kid===p.id)
               const remote=await stmt('SELECT * FROM guest_league WHERE host=? AND event=? AND player=?').get(s.id,e.id,p.id)
-              ensure(local&&(await access(db,local.uid)).mode==='student'||await guestValid(remote),'Her oyuncuyu ayrı ve geçerli bir öğrenci hesabına bağlayın.')
+              ensure(local&&isPlayerMode((await access(db,local.uid)).mode)||await guestValid(remote),'Her oyuncuyu ayrı ve geçerli bir öğrenci hesabına bağlayın.')
             }
           }
           run(s, uid, a, now)
       }
       if (['result', 'start', 'finish', 'move', 'resign'].includes(a.op) && e && done(e)) e.closed = now
-      if (['kid', 'event','enroll'].includes(a.op)) {
+      if (['kid', 'event','enroll'].includes(a.op)||(a.op==='join'&&s.kids.length>before.kids.size)) {
         const license = await stmt('SELECT * FROM licenses WHERE school=?').get(id)
         if (license) {
           ensure(
@@ -437,7 +438,7 @@ export async function store(file, pool) {
           (await stmt('SELECT data FROM ' + table + ' WHERE school=? AND k=?').get(id, k))?.data || 'null',
         )
       let me = await read('members', uid)
-      ensure(root&&(await access(db,uid)).mode==='student')
+      ensure(root&&isPlayerMode((await access(db,uid)).mode))
       const e = await read('events', a.event)
       if(!me||me.role!=='Oyuncu'||!e?.players.some(p=>p.id===me.kid)){
         const entry=await stmt('SELECT * FROM guest_league WHERE host=? AND event=? AND account=?').get(id,a.event,uid)
@@ -513,6 +514,7 @@ export async function store(file, pool) {
         await save(s, before, member.id, 'revoke')
       }
       await stmt('DELETE FROM recovery WHERE account=?').run(uid)
+      await stmt('DELETE FROM community_membership_archive WHERE account=?').run(uid)
       await stmt('DELETE FROM accounts WHERE id=?').run(uid)
     })
   }

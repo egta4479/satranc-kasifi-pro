@@ -1,7 +1,7 @@
 import {communicationPaused} from './operator-center.mjs'
 import {randomUUID,createHmac} from 'node:crypto'
 import {ensure} from './store.mjs'
-import {access} from './access.mjs'
+import {access,isPlayerMode} from './access.mjs'
 import {isOperator} from './operator.mjs'
 export const channels=['text','voice','audio','video']
 const off=()=>Object.fromEntries(channels.map(k=>[k,false]))
@@ -59,7 +59,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
  async function policy(school,owner,key){return parse((await stmt('SELECT data FROM chat_policies WHERE school=? AND owner=? AND scope=?').get(school,owner,key))?.data)}
  async function prefs(uid){return defaultChatChannels(parse((await stmt('SELECT data FROM play_profiles WHERE account=?').get(uid))?.data).chat)}
  async function rights(uid,p,now){
-  if(await communicationPaused(db)||(await access(db,uid)).mode!=='student')return off()
+  if(await communicationPaused(db)||!isPlayerMode((await access(db,uid)).mode))return off()
   if(Number((await stmt('SELECT until FROM chat_platform_holds WHERE account=?').get(uid))?.until)>now)return off()
   const ms=(await memberships(uid)).filter(x=>x.role==='Oyuncu')
   const own=await prefs(uid)
@@ -70,14 +70,14 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
    if(Number((await stmt('SELECT until FROM chat_holds WHERE school=? AND account=?').get(m.school,uid))?.until)>now)return off()
    const people=await stmt('SELECT k,data FROM members WHERE school=?').all(m.school)
    const admins=[],parents=[]
-   for(const x of people){const r=parse(x.data);if(r.role==='Yönetici'&&(await access(db,x.k)).mode==='staff')admins.push(x.k)
+   for(const x of people){const r=parse(x.data);if(r.role==='Yönetici'&&isPlayerMode((await access(db,x.k)).mode))admins.push(x.k)
     if(r.role==='Veli'&&r.kid===m.kid&&(await access(db,x.k)).mode==='parent')parents.push(x.k)}
    if(!admins.length)return off()
    const approvals=await Promise.all([...admins.map(u=>policy(m.school,u,'school')),...parents.map(u=>policy(m.school,u,'kid:'+m.kid))])
    own.directMedia=own.directMedia&&approvals.every(v=>v.directMedia!==false)
    const kid=parse((await stmt('SELECT data FROM kids WHERE school=? AND k=?').get(m.school,m.kid))?.data)
    const teachers=people.filter(x=>parse(x.data).role==='Öğretmen')
-   for(const t of teachers){if((await access(db,t.k)).mode==='staff'){const v=await policy(m.school,t.k,'class:'+kid.group);if(Object.keys(v).length)approvals.push(v);if(v.directMedia===false)own.directMedia=false}}
+   for(const t of teachers){if(isPlayerMode((await access(db,t.k)).mode)){const v=await policy(m.school,t.k,'class:'+kid.group);if(Object.keys(v).length)approvals.push(v);if(v.directMedia===false)own.directMedia=false}}
    for(const k of channels)own[k]=own[k]&&approvals.every(a=>defaultChatChannels(a)[k])
   }
   return own

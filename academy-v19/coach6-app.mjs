@@ -125,7 +125,7 @@ function studentHomework(summaryOnly=false,focus=false){
  const heading=h('Ödevlerim',2),status=txt('Ödevlerin yükleniyor…','muted')
  status.setAttribute('role','status')
  add(box,heading,status)
- if(globalThis.window?.proTraining?.mode!=='student'||window.proTraining.guest)return null
+ if(!['student','staff'].includes(globalThis.window?.proTraining?.mode)||window.proTraining.guest)return null
  const request=async()=>{
   try{
    const r=await fetch('/api/student/assignments',{credentials:'same-origin',cache:'no-store'})
@@ -207,7 +207,7 @@ function learningHome(param=''){
  add(hero,content,badge)
  const overview=$('section','learning-overview')
  add(overview,add($('div','learning-summary'),h('Öğrenme yolum',2),txt(completed+' / '+stages.length+' aşama tamamlandı'),meter),go('Aşamaları gör','roadmap'))
- add(V,hero,globalThis.window?.proTraining?.mode==='student'?studentHomework(false,param==='odevler'):null,overview,add($('section','learning-other'),add($('div'),h('Serbest çalışmak ister misin?',3),txt('Ders arama, bulmacalar, macera ve diğer antrenmanlar.')),go('Ders kütüphanesini aç','library')),settings)
+ add(V,hero,['student','staff'].includes(globalThis.window?.proTraining?.mode)?studentHomework(false,param==='odevler'):null,overview,add($('section','learning-other'),add($('div'),h('Serbest çalışmak ister misin?',3),txt('Ders arama, bulmacalar, macera ve diğer antrenmanlar.')),go('Ders kütüphanesini aç','library')),settings)
 }
 function roadmapNext(model=roadmapModel(),compact=false){
  const {stage,index,next,completed,stages}=model
@@ -1006,7 +1006,7 @@ function skills10(){
   add(card('Tekrarlarım',due().length+' çalışma seni bekliyor'),go('Tekrar yap','progress')),
   add(card('Rozetlerim','Kazandığın ödülleri gör.'),go('Rozetlerime bak','badges')))
  V.append(grid)
- if(globalThis.window?.proTraining?.mode==='student'){const homework=studentHomework(true);if(homework)V.append(homework)}
+ if(['student','staff'].includes(globalThis.window?.proTraining?.mode)){const homework=studentHomework(true);if(homework)V.append(homework)}
  const details=$('details','card');details.append($('summary','','Beceri haritam'))
  add(details,txt('Her konumun son denemesi sayılır. Üç farklı konumdan önce başarı oranı gösterilmez. Plan ve usta çalışmalarında yalnızca katılım sayılır.','muted'))
  const skills=$('div','grid10')

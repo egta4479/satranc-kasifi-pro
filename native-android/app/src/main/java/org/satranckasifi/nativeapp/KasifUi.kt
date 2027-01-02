@@ -42,6 +42,7 @@ internal fun KasifIcon(index:Int,color:Color,modifier:Modifier=Modifier.size(23.
             2->{path(5 to 21,19 to 21,19 to 18,16 to 16,18 to 13,17 to 8,11 to 4,10 to 8,5 to 12,8 to 14,12 to 12,10 to 17,5 to 18,5 to 21)}
             3->{path(6 to 4,18 to 4,18 to 10,15 to 14,9 to 14,6 to 10,6 to 4);path(6 to 6,3 to 6,3 to 10,7 to 12);path(18 to 6,21 to 6,21 to 10,17 to 12);line(12f,14f,12f,20f);line(8f,20f,16f,20f)}
             4->{line(4f,20f,20f,20f);line(7f,16f,7f,12f);line(12f,16f,12f,8f);line(17f,16f,17f,4f)}
+            6->{drawCircle(color,3*u,Offset(12*u,7*u),style=Stroke(stroke));drawCircle(color,2*u,Offset(5*u,10*u),style=Stroke(stroke));drawCircle(color,2*u,Offset(19*u,10*u),style=Stroke(stroke));path(6 to 20,6 to 15,9 to 12,15 to 12,18 to 15,18 to 20);path(2 to 19,2 to 15,5 to 13);path(22 to 19,22 to 15,19 to 13)}
             else->{drawCircle(color,8*u,Offset(12*u,12*u),style=Stroke(stroke));drawCircle(color,3*u,Offset(12*u,12*u),style=Stroke(stroke));for(i in 0..7){val a=i*Math.PI/4;line((12+8*kotlin.math.cos(a)).toFloat(),(12+8*kotlin.math.sin(a)).toFloat(),(12+10*kotlin.math.cos(a)).toFloat(),(12+10*kotlin.math.sin(a)).toFloat())}}
         }
     }
@@ -61,14 +62,14 @@ internal fun KasifBrand(){
 
 @Composable
 internal fun KasifNavigation(menu:List<String>,tab:Int,onSelect:(Int)->Unit){
-    val icons=if(menu.size==6)listOf(0,1,2,3,4,5) else listOf(0,1,5)
-    val short=if(menu.size==6)listOf("Ana sayfa","Eğitimim","Maç yap","Turnuva","Gelişim","Ayarlar") else menu
+    val icons=menu.indices.toList()
+    val short=listOf("Ana sayfa","Eğitimim","Maç yap","Turnuva","Gelişim","Ayarlar","Topluluk")
     Surface(shadowElevation=5.dp,color=MaterialTheme.colorScheme.surface){
         Column(Modifier.fillMaxWidth().navigationBarsPadding()){
             HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=5.dp)){
                 val scale=LocalDensity.current.fontScale
-                val perRow=if(menu.size==6&&(maxWidth<330.dp||maxWidth.value/scale<315f))3 else menu.size
+                val perRow=if(maxWidth.value/scale<540f)4 else menu.size
                 Column{
                     menu.indices.chunked(perRow).forEach{row->
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){

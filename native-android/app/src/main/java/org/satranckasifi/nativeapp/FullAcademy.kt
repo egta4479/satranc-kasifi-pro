@@ -96,7 +96,7 @@ internal fun FullAcademy(m:KasifModel,session:AcademySession,modifier:Modifier=M
                             if(academyDocument(url,origin))return false
                             if(request.isForMainFrame&&sameAcademyOrigin(url,origin)&&request.url.path=="/"){
                                 flush()
-                                val tab=when(request.url.getQueryParameter("view")){"play"->2;"school"->3;else->0}
+                                val tab=when(request.url.getQueryParameter("view")){"play"->2;"school"->if(request.url.getQueryParameter("section")=="tournaments")3 else 6;else->0}
                                 navigate(tab)
                             }else if(request.isForMainFrame){fault="Bu bağlantı eğitim alanının dışında."}
                             return true

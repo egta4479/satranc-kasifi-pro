@@ -18,23 +18,18 @@ export function rootHref({guest=false,view='home',section='',school='',assignmen
 export const assignmentHref=(school,assignment='',returnScope='personal')=>rootHref({view:'school',section:'assignments',school,assignment,returnScope})
 export function shellLinks({logged=false,role='',scope='',school=''}={}){
  if(logged&&role==='parent')return [{id:'home',name:'Ana Sayfa',href:rootHref()}]
- const guest=!logged,staff=logged&&role==='staff'
- const context=staff?'personal':schoolId(scope)|| (scope==='guest'?'guest':'personal')
+ const guest=!logged
+ const context=schoolId(scope)|| (scope==='guest'?'guest':'personal')
  const training=guest?'guest':context==='guest'?'personal':context
  const root=(view,section='')=>rootHref({guest,view,section,school:schoolId(scope)||school})
- const entries=[{id:'home',name:'Ana Sayfa',href:root('home')}]
- if(!staff){
-  entries.push({id:'academy',name:'Eğitimim',href:studyHref(training)},
-   {id:'play',name:'Maç Yap',href:root('play')},
-   {id:'tournaments',name:'Turnuvalar',href:root('school','tournaments')},
-   {id:'progress',name:'Gelişimim',href:studyHref(training,'skills')},
-   {id:'settings',name:'Ayarlar',href:studyHref(training,'settings')})
- }else{
-  if(staff)entries.push({id:'academy',name:'Eğitimim',href:studyHref(training)},{id:'play',name:'Maç Yap',href:root('play')})
-  entries.push({id:'tournaments',name:'Turnuvalar',href:root('school','tournaments')},{id:'school',name:'Okul yönetimi',href:root('school')})
-  if(staff)entries.push({id:'progress',name:'Gelişimim',href:studyHref(training,'skills')})
-  entries.push({id:'settings',name:'Ayarlar',href:root('home','settings')})
- }
+ const entries=[{id:'home',name:'Ana Sayfa',href:root('home')},
+  {id:'academy',name:'Eğitimim',href:studyHref(training)},
+  {id:'play',name:'Maç Yap',href:root('play')},
+  {id:'tournaments',name:'Turnuvalar',href:root('school','tournaments')},
+  ...(logged?[{id:'school',name:'Topluluklar',href:root('school')}]:[]),
+  {id:'progress',name:'Gelişimim',href:studyHref(training,'skills')},
+  {id:'settings',name:'Ayarlar',href:studyHref(training,'settings')}]
+
  return entries
 }
 export const academyLinks=[

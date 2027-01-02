@@ -7,7 +7,7 @@ import {OperatorPanel} from './pro-home.jsx'
 import './admin.css'
 const tabs=[['overview','Genel bakış',LayoutDashboard],['accounts','Kullanıcılar',Users],['schools','Okullar ve kulüpler',School],['games','Maçlar ve görüşmeler',Swords],['safety','Güvenlik bildirimleri',ShieldCheck],['licenses','Abonelik ve lisans',CreditCard],['content','Eğitim içerikleri',BookOpen],['announcements','Duyurular',Megaphone],['analytics','Analitik ve raporlar',BarChart3],['support','Destek merkezi',Headset],['settings','Platform ayarları',Settings],['system','Sistem durumu',Settings],['audit','İşlem geçmişi',ClipboardList]]
 const groups=[['Platform',['overview','analytics']],['Kurum ve eğitim',['accounts','schools','content','licenses']],['Oyun ve güvenlik',['games','safety','support','announcements']],['Sistem',['system','settings','audit']]]
-const roles={student:'Öğrenci',staff:'Personel',parent:'Eski veli (arşiv)'}
+const roles={student:'Oyuncu',staff:'Oyuncu (eski kurum hesabı)',parent:'Eski veli (arşiv)'}
 const fmt=n=>Number(n).toLocaleString('tr-TR')
 const actionLabels={suspend:'Hesabı askıya al',restore:'Hesabı etkinleştir',revokeSessions:'Oturumları sonlandır'}
 const reasonLabels={safety:'Çocuk güvenliği',abuse:'Kural ihlali',security:'Hesap güvenliği',support:'Destek / idari işlem'}

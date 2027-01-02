@@ -2,7 +2,7 @@ import {randomUUID} from 'node:crypto'
 import {Chess} from '../lib/chess.mjs'
 import {library,tasks} from './tasks.mjs'
 import {libraryLeaves} from '../academy-v19/library-index.mjs'
-import {access} from './access.mjs'
+import {access,isPlayerMode} from './access.mjs'
 import {ProError} from './progress-pro.mjs'
 import {stockfishMove} from './native-stockfish.mjs'
 import {chapters} from '../academy-v19/insight11.mjs'
@@ -53,7 +53,7 @@ export async function createNativeStudy(db,progress,schoolCommand){
  await db.exec('CREATE TABLE IF NOT EXISTS native_assignment(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,attempt TEXT NOT NULL,school TEXT NOT NULL,assignment TEXT NOT NULL)')
  await db.exec('CREATE TABLE IF NOT EXISTS native_boss(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,attempt TEXT NOT NULL,island INTEGER NOT NULL,moves TEXT NOT NULL,done INTEGER NOT NULL)')
  return async (uid,a)=>{
-  require((await access(db,uid)).mode==='student','Bu bölüm öğrenci hesaplarına aittir.',403)
+  require(isPlayerMode((await access(db,uid)).mode),'Bu bölüm öğrenci hesaplarına aittir.',403)
   if(a.op==='adventure'){
    const q=questData(await progress.read(uid,'personal'))
    return {islands:chapters.map((c,i)=>({index:i,name:c[0],topic:c[1],character:c[2],icon:c[3],sea:seas[Math.floor(i/6)],hint:c[7],unlocked:unlocked(q,i),done:q['boss'+i]===true,missions:[c[4],c[5]].map(id=>({id:'p-'+id,done:q[id]===true}))}))}

@@ -4,7 +4,7 @@ import {initial,update} from '../lib/ratings.mjs'
 import {remaining} from '../lib/clock.mjs'
 import {ensure} from './store.mjs'
 import {suspended} from './operator-controls.mjs'
-import {access,roleAllowed} from './access.mjs'
+import {access,roleAllowed,isPlayerMode} from './access.mjs'
 
 import {createCommunication,channels,defaultChatChannels} from './communication.mjs'
 import {controls,messages} from '../lib/play-rules.mjs'
@@ -49,7 +49,7 @@ export async function createPlay(db){
   if(data.showUsername===undefined){
    const username=(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle
    data.privateAlias=p.alias
-   data.showUsername=(await access(db,uid)).mode==='student'&&safeUsername(username)
+   data.showUsername=isPlayerMode((await access(db,uid)).mode)&&safeUsername(username)
    if(data.showUsername)p.alias=username
    p.data=JSON.stringify(data)
    await stmt('UPDATE play_profiles SET alias=?,data=? WHERE account=?').run(p.alias,p.data,uid)
@@ -70,7 +70,7 @@ export async function createPlay(db){
   if(await suspended(db,uid))return {enabled:false,cross:false,personalFriends:false,regions:[]}
   const own=json(p),mem=(await memberships(uid)).filter(m=>m.role==='Oyuncu')
   let enabled=own.enabled,cross=own.cross,regions=[]
-  const student=(await access(db,uid)).mode==='student'
+  const student=isPlayerMode((await access(db,uid)).mode)
   for(const m of mem){
    const policy=await schoolPolicy(m.school)
    const staff=await stmt('SELECT k,data FROM members WHERE school=?').all(m.school)
@@ -208,7 +208,7 @@ export async function createPlay(db){
    history.push({id:r.id,result:g.result,reason:g.reason,control:g.control,rated:g.rated,closed:g.closed,side:r.white===uid?'w':'b',opponent:publicProfile(await profile(await opponent(r,uid),now),now).alias})
   }
   const queued=await stmt('SELECT control,rated,until FROM play_queue WHERE account=? AND until>?').get(uid,now)
-  return {me:{...publicProfile(p,now),username:(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle,showUsername:json(p).showUsername===true,canShowUsername:(await access(db,uid)).mode==='student',code:p.code,enabled:json(p).enabled,cross:json(p).cross,personalFriends:json(p).personalFriends===true,channels:defaultChatChannels(json(p).chat),directMedia:json(p).directMedia!==false,effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current[0]||null,activeGames:current,maxFreeGames:MAX_FREE_GAMES,history}
+  return {me:{...publicProfile(p,now),username:(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle,showUsername:json(p).showUsername===true,canShowUsername:isPlayerMode((await access(db,uid)).mode),code:p.code,enabled:json(p).enabled,cross:json(p).cross,personalFriends:json(p).personalFriends===true,channels:defaultChatChannels(json(p).chat),directMedia:json(p).directMedia!==false,effective:sc},rules:await rules(uid,mem),friends,invites,queue:queued||null,active:current[0]||null,activeGames:current,maxFreeGames:MAX_FREE_GAMES,history}
  }
  async function leaderboard(uid,p,kind,now){
   ensure(['class','school','global'].includes(kind),'Geçersiz sıralama türü.')
@@ -247,7 +247,7 @@ export async function createPlay(db){
      result={ok:true};break
     }
     case 'playerName':{
-     ensure((await access(db,uid)).mode==='student'&&typeof a.show==='boolean','Oyuncu adı tercihi geçersiz.')
+     ensure(isPlayerMode((await access(db,uid)).mode)&&typeof a.show==='boolean','Oyuncu adı tercihi geçersiz.')
      const username=(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle
      // Only the authenticated player can authorize their own login name as the public alias.
      // Keep the old alias for reversible opt-out; never expose account IDs or friend codes.

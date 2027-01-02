@@ -2,7 +2,7 @@
 import {randomUUID,createHmac} from 'node:crypto'
 import {ensure} from './store.mjs'
 import {createClassSfu,SFU_VIEWERS} from './class-sfu.mjs'
-import {access,roleAllowed} from './access.mjs'
+import {access,roleAllowed,isPlayerMode} from './access.mjs'
 const read=x=>x?JSON.parse(x):null
 export const MEDIA_TTL=30*60000,LEAVE=12000,MAX_VIEWERS=6
 const turn=()=>{if(process.env.COMMUNICATION_PAUSED==='1')return null;const urls=(process.env.CHAT_TURN_URLS||'').split(',').map(x=>x.trim()).filter(x=>/^turns?:[^\s]+$/.test(x));const secret=process.env.CHAT_TURN_SECRET||'';return urls.length&&secret.length>=32?{urls,secret}:null}
@@ -27,7 +27,7 @@ export async function createClassMedia(db,sfu=createClassSfu()){
  async function consent(school,uid,subject='school'){return Number((await stmt('SELECT enabled FROM class_media_policy WHERE school=? AND account=? AND subject=?').get(school,uid,subject))?.enabled)===1}
  async function principals(school,kid){
   const list=await stmt('SELECT k,data FROM members WHERE school=?').all(school),admins=[],parents=[]
-  for(const {k,data} of list){const r=read(data);if(r.role==='Yönetici'&&(await access(db,k)).mode==='staff')admins.push(k);else if(r.role==='Veli'&&r.kid===kid&&(await access(db,k)).mode==='parent')parents.push(k)}
+  for(const {k,data} of list){const r=read(data);if(r.role==='Yönetici'&&isPlayerMode((await access(db,k)).mode))admins.push(k);else if(r.role==='Veli'&&r.kid===kid&&(await access(db,k)).mode==='parent')parents.push(k)}
   return {admins,parents}
  }
  async function permitted(school,kid){

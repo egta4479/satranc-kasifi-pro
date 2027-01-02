@@ -95,7 +95,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
   function show(m) {
     F('')
     if(features&&logged&&m==='kid')m='enroll'
-    if(features&&logged&&m==='create'){if(canCreate&&accountMode==='staff')createSchool?.();return}
+    if(features&&logged&&m==='create'){if(canCreate)createSchool?.();return}
     if(features&&logged&&m==='join'){joinSchool?.();return}
     M(m)
     if(m==='kid'||m==='enroll'){KD('');NG(!s?.groups.length)}
@@ -271,9 +271,9 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
       clearInterval(t)
     }
   }, [s, test, e, modal, busy])
-  if(!s)return loaded?<main className="entry-join-overlay" style={{marginLeft:0}}><section className="entry-join"><h2>Okulum</h2>{err?<p role="alert">{err}</p>:<p>{accountMode==='student'?'Henüz bir okula bağlı değilsin. Davet kodunla katıl.':'Henüz bağlı bir kurum hesabı bulunmuyor.'}</p>}<button className="primary" onClick={joinSchool}>Davet koduyla katıl</button>{accountMode==='staff'&&canCreate&&<button onClick={createSchool}>Okul oluştur</button>}<button onClick={home}>Ana sayfaya dön</button></section></main>:<center>Satranç kulübü açılıyor…</center>
-  let admin = s.me.role === 'Yönetici'&&(!logged||accountMode==='staff'||!features),
-    staff = admin || s.me.role === 'Öğretmen'&&(!logged||accountMode==='staff'||!features),
+  if(!s)return loaded?<main className="entry-join-overlay" style={{marginLeft:0}}><section className="entry-join"><h2>Topluluğum</h2>{err?<p role="alert">{err}</p>:<p>{'Henüz bir topluluğa katılmadın. Davet koduyla katıl veya topluluk oluştur.'}</p>}<button className="primary" onClick={joinSchool}>Davet koduyla katıl</button>{canCreate&&<button onClick={createSchool}>Topluluk oluştur</button>}<button onClick={home}>Ana sayfaya dön</button></section></main>:<center>Satranç kulübü açılıyor…</center>
+  let admin = s.me.role === 'Yönetici',
+    staff = admin || s.me.role === 'Öğretmen',
     name = (id) => e?.players.find((x) => x.id === id)?.name || 'Bay',
     kid = (id) => s.kids.find((x) => x.id === id)?.name,
     active = s.events.filter((x) => phase(x) === 1),
@@ -338,7 +338,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
       className="primary"
       onClick={() => show(s.kids.length >= 2 ? 'event' : s.groups.length ? 'kid' : 'group')}
     >
-      <Plus /> {s.kids.length >= 2 ? 'Turnuva oluştur' : s.groups.length ? 'Öğrenci ekle' : 'Sınıf oluştur'}
+      <Plus /> {s.kids.length >= 2 ? 'Turnuva oluştur' : s.groups.length ? 'Oyuncu ekle' : 'Sınıf oluştur'}
     </button>
   )
   const groups = (
@@ -365,7 +365,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
     </button>
   ))
   const actions = [
-    ['Öğrenci ekle ve davet oluştur', GraduationCap, 'kid'],
+    ['Oyuncu ekle ve davet oluştur', GraduationCap, 'kid'],
     ['Sınıf oluştur', School, 'group'],
     ...(staff ? [['Üye davet et', KeyRound, 'invite']] : []),
   ]
@@ -514,7 +514,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
                     {addEvent}
                     {test && (
                       <button onClick={() => show('schools')}>
-                        Okul oluştur <ArrowRight />
+                        Topluluk oluştur <ArrowRight />
                       </button>
                     )}
                   </div>
@@ -525,7 +525,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
                 <a href={trainingURL(s.id,'learn:odevler')}><BookOpen/> Ödevlerim<small>Öğretmeninin verdiği görevler.</small></a>
                 <button onClick={()=>go(1)}><Trophy/> Turnuvalarım<small>Maçlarını ve puanlarını gör.</small></button>{play&&<button onClick={play}><Users/> Arkadaşlarımla oyna<small>Serbest maç merkezi</small></button>}
               </div>}
-              {staff&&!test&&(!s.kids.length||!s.linked?.some(x=>x.role==='Oyuncu'))&&<section className="school-setup"><h2>Okulunu hazırla</h2><p>{!s.groups.length?'İlk sınıfını oluştur.':!s.kids.length?'Sınıfına öğrenci ekle.':'Öğrenci davetlerini paylaş; hesapları kayıt sırasında sınıfa bağlanır.'}</p><button className="primary" onClick={()=>show(!s.kids.length?'kid':'batchInvite')}>{!s.kids.length?'Öğrenci ekle ve davet oluştur':'Sınıfa toplu davet oluştur'}</button></section>}
+              {staff&&!test&&(!s.kids.length||!s.linked?.some(x=>x.role==='Oyuncu'))&&<section className="school-setup"><h2>Topluluğunu hazırla</h2><p>{!s.groups.length?'İlk grubunu oluştur.':!s.kids.length?'Grubuna oyuncu ekle.':'Oyuncu davetlerini paylaş; hesapları kayıt sırasında sınıfa bağlanır.'}</p><button className="primary" onClick={()=>show(!s.kids.length?'kid':'batchInvite')}>{!s.kids.length?'Oyuncu ekle ve davet oluştur':'Gruba toplu davet oluştur'}</button></section>}
               {staff && (
                 <div className="stats">
                   {[
@@ -575,7 +575,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
               )}
             </>
           )}
-          {page===1&&!e&&logged&&accountMode==='student'&&features?.GuestLeague&&<features.GuestLeague/>}
+          {page===1&&!e&&logged&&features?.GuestLeague&&<features.GuestLeague/>}
           {page === 1 && !e && (
             <section>
               <div className="line">
@@ -782,19 +782,19 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
                 <h2>Öğrenciler</h2>
                 {groups}
                 <button className="primary" onClick={()=>show('kid')}>
-                  {features&&logged?'Öğrenci ekle ve davet oluştur':'Öğrenci ekle'}
+                  {features&&logged?'Oyuncu ekle ve davet oluştur':'Oyuncu ekle'}
                 </button>
               </div>
               {enrollment&&<section className="enrollment-result"><div className="line"><h2>{enrollment.kids.length} öğrenci eklendi</h2><button onClick={()=>EN(null)}>Kapat</button></div><p>Davet bağlantısını öğrenciye veya velisine özel olarak gönder. Hesabını açınca otomatik sınıfına katılır.</p>{s.invites.some(i=>enrollment.kids.some(k=>k.id===i.kid))?<><button onClick={()=>exportInvitations(s.invites.filter(i=>enrollment.kids.some(k=>k.id===i.kid)),enrollment.kids)}><Download/> Davet listesini indir</button>{s.invites.filter(i=>enrollment.kids.some(k=>k.id===i.kid)).map(i=><InviteCard key={i.code} invite={i} name={enrollment.kids.find(k=>k.id===i.kid)?.name} test={test} onCancel={()=>act({op:'revoke',code:i.code})}/>)}</>:<p>Bu öğrenciler için bekleyen davet kalmadı.</p>}</section>}
-              {!roster.length&&<p>Öğrenci ekleyip davetini göndererek başla.</p>}
+              {!roster.length&&<p>Oyuncu ekleyip davetini göndererek başla.</p>}
               {roster.map((x) => (
                 <div className="row" key={x.id}>
                   <span className="avatar">{x.name[0]}</span>
                   <b className="grow">{x.name}</b>
                   {x.group}
                   <small>{s.linked?.some(m=>m.kid===x.id&&m.role==='Oyuncu')?'Hesap bağlı':s.invites.some(i=>i.kid===x.id&&i.role==='Oyuncu')?'Davet hazır':'Davet gerekiyor'}</small>
-                  <button onClick={()=>{SK(x.id);show('moveKid')}}>Sınıf değiştir</button>
-                  {!s.linked?.some(m=>m.kid===x.id&&m.role==='Oyuncu')&&<button onClick={()=>{if(s.invites.some(i=>i.kid===x.id&&i.role==='Oyuncu'))go(4);else act({op:'invite',role:'Oyuncu',kid:x.id})}}>{s.invites.some(i=>i.kid===x.id&&i.role==='Oyuncu')?'Daveti göster':'Öğrenci daveti oluştur'}</button>}
+                  <button onClick={()=>{SK(x.id);show('moveKid')}}>Grup değiştir</button>
+                  {!s.linked?.some(m=>m.kid===x.id&&m.role==='Oyuncu')&&<button onClick={()=>{if(s.invites.some(i=>i.kid===x.id&&i.role==='Oyuncu'))go(4);else act({op:'invite',role:'Oyuncu',kid:x.id})}}>{s.invites.some(i=>i.kid===x.id&&i.role==='Oyuncu')?'Daveti göster':'Oyuncu daveti oluştur'}</button>}
                 </div>
               ))}
             </section>
@@ -803,7 +803,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
             <>
               <section>
                 <div className="line">
-                  <h2>{admin?'Okul üyeleri':'Öğrenci davetleri'}</h2>
+                  <h2>{admin?'Topluluk üyeleri':'Oyuncu davetleri'}</h2>
                   <button className="primary" onClick={() => show('invite')}>
                     Üye davet et
                   </button>
@@ -811,7 +811,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
                 {s.members.map((x) => (
                   <div className="row" key={x.id}>
                     <b className="grow">{x.name}</b>
-                    {x.role} {kid(x.kid)}
+                    {x.role==='Oyuncu'?'Oyuncu':'Topluluk yöneticisi'} {kid(x.kid)}
                     {x.id !== s.me.id && (
                       <button
                         onClick={() => confirm('Üyelik kaldırılsın mı?') && act({ op: 'revoke', id: x.id })}
@@ -823,11 +823,11 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
                 ))}
               </section>
               <section>
-                <div className="line"><h2>Bekleyen davetler</h2><button disabled={!s.kids.length} onClick={()=>show('batchInvite')}>Sınıfa toplu davet</button>{!test&&<button disabled={!s.invites.length} onClick={()=>exportInvitations(s.invites,s.kids)}><Download/> Excel CSV</button>}</div>
+                <div className="line"><h2>Bekleyen davetler</h2><button onClick={()=>act({op:'quickInvite',group:s.groups.includes(group)?group:s.groups[0]||'Genel'})}>Hızlı oyuncu daveti</button><button disabled={!s.kids.length} onClick={()=>show('batchInvite')}>Gruba toplu davet</button>{!test&&<button disabled={!s.invites.length} onClick={()=>exportInvitations(s.invites,s.kids)}><Download/> Excel CSV</button>}</div>
                 <p>
                   {test
                     ? 'Deneme kodları başka hesaplarda çalışmaz.'
-                    : 'Davet bağlantısını veya QR kodunu öğrenciye ya da velisine özel olarak gönderin. Hesap açarken doğrudan okula katılabilir.'}{' '}
+                    : 'Davet bağlantısını veya QR kodunu davet ettiğiniz kişiye özel olarak gönderin. Mevcut hesabıyla katılabilir.'}{' '}
                   Kodlar tek kullanımlıktır ve 7 gün geçerlidir.
                 </p>
                 {!s.invites.length&&<p>Bekleyen davet yok.</p>}
@@ -842,15 +842,15 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
           <h2>
             {
               {
-                schools: 'Okullarım',
-                create: 'Okul oluştur',
+                schools: 'Topluluklarım',
+                create: 'Topluluk oluştur',
                 join: 'Kodla katıl',
-                kid: 'Öğrenci ekle',
-                enroll:'Öğrenci ekle ve davet oluştur',
+                kid: 'Oyuncu ekle',
+                enroll:'Oyuncu ekle ve davet oluştur',
                 group: 'Sınıf oluştur',
                 invite: 'Üye davet et',
-                batchInvite: 'Sınıfa toplu davet',
-                moveKid: 'Sınıf değiştir',
+                batchInvite: 'Gruba toplu davet',
+                moveKid: 'Grup değiştir',
                 event: 'Turnuva oluştur',
               }[modal]
             }
@@ -870,7 +870,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
             ))}
             {logged ? (
               <div className="line">
-                {accountMode==='staff'&&canCreate&&<button className="primary" onClick={()=>show('create')}>Okul oluştur</button>}
+                {canCreate&&<button className="primary" onClick={()=>show('create')}>Topluluk oluştur</button>}
                 <button onClick={() => show('join')}>Kodla katıl</button>
               </div>
             ) : features ? (
@@ -879,7 +879,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
               </button>
             ) : (
               <a className="primary" href={auth} target="_top">
-                Okul oluşturmak veya katılmak için ChatGPT ile giriş yap
+                Topluluk oluşturmak veya katılmak için ChatGPT ile giriş yap
               </a>
             )}
           </>
@@ -935,7 +935,7 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
                 <label>
                   Yetki
                   <select name="role" value={role} onChange={(v) => R(v.target.value)}>
-                    {admin&&<option>Öğretmen</option>}
+                    {admin&&<option value="Öğretmen">Topluluk yöneticisi</option>}
                     <option>Oyuncu</option>
                   </select>
                 </label>
@@ -953,9 +953,9 @@ export default function Panel({ logged, auth, features, exit, home, play, accoun
                 )}
                 <small>
                   {role === 'Öğretmen'
-                    ? 'Öğretmen tüm sınıfları ve turnuvaları yönetebilir.'
-                    : 'Öğrenci ayrı bir hesap kullanır; küçük çocuklarda kayıt veli gözetiminde yapılır.'}{' '}
-                  Her hesap aynı okulda tek rol alabilir.
+                    ? 'Yetkilendirilmiş yönetici grupları ve turnuvaları yönetebilir.'
+                    : 'Oyuncu mevcut hesabıyla katılır; küçük çocuklarda yetişkin gözetimi gerekir.'}{' '}
+                  Yetki yalnızca bu toplulukta geçerlidir.
                 </small>
               </>
             )}

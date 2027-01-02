@@ -77,7 +77,7 @@ class KasifModel(private val context:Context) : ViewModel() {
                 val response=api.request("/api/session")
                 val role=response.optString("mode")
                 if(response.optBoolean("logged")&&role in listOf("student","staff")){
-                    mode=role;handle=response.optString("handle");logged=true
+                    mode="student";handle=response.optString("handle");logged=true
                 }else api.forget()
             }catch(e:CancellationException){throw e}
             catch(e:Exception){error="Oturum doğrulanamadı. Bağlantını kontrol edip yeniden dene."}
@@ -180,7 +180,7 @@ class MainActivity : ComponentActivity() {
         setContent { MaterialTheme(colorScheme=colors,typography=kasifTypography,shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(20.dp),extraLarge=RoundedCornerShape(28.dp))) { KasifApp(model) } }
     }
 }
-private val tabs=listOf("Ana Sayfa","Eğitimim","Maç Yap","Turnuvalar","Gelişimim","Ayarlar")
+private val tabs=listOf("Ana Sayfa","Eğitimim","Maç Yap","Turnuvalar","Gelişimim","Ayarlar","Topluluklar")
 @Composable
 fun KasifApp(m: KasifModel) {
     CompositionLocalProvider(LocalPieceTheme provides if(m.logged)m.pieceTheme else CLASSIC_THEME){ KasifAppContent(m) }
@@ -208,7 +208,7 @@ private fun KasifAppContent(m:KasifModel){
             }catch(e:CancellationException){throw e}catch(_:Exception){/* keep the last known theme */}
         }
     }
-    val menu=if(m.mode=="student")tabs else listOf("Okullarım","İzinler","Ayarlar")
+    val menu=tabs
     val academySession=remember(m.logged,m.handle){AcademySession()}
     DisposableEffect(academySession){onDispose{academySession.close()}}
     LaunchedEffect(m.fullAcademy){if(!m.fullAcademy){delay(1000);academySession.close()}}
@@ -238,13 +238,14 @@ private fun KasifAppContent(m:KasifModel){
                         Button(onClick={m.recovery=""}) { Text("Kaydettim") }
                     }
                 }
-                if(m.mode!="student") when(tab){0->SchoolPanel(m);1->Permissions(m);2->Settings(m)} else when(tab){
+                when(tab){
                     0 -> Home(m){tab=it}
                     1 -> Study(m)
                     2 -> Unit
                     3 -> Tournaments(m)
                     4 -> Progress(m){tab=1}
                     5 -> Settings(m)
+                    6 -> SchoolPanel(m)
                 }
             }
         }
@@ -275,13 +276,7 @@ internal fun Info(title:String,desc:String) { OutlinedCard(Modifier.fillMaxWidth
 private fun Login(m:KasifModel) {
     var handle by remember { mutableStateOf("") }; var pass by remember { mutableStateOf("") }
     var register by remember { mutableStateOf(false) }; var showPassword by remember { mutableStateOf(false) }
-    var mode by remember {mutableStateOf("student")}
     var consent by remember {mutableStateOf(false)}
-    var role by remember {mutableStateOf("Oyuncu")}
-    var code by remember {mutableStateOf("")}
-    var nick by remember {mutableStateOf("")}
-    var schoolName by remember {mutableStateOf("")}
-    var admissionType by remember {mutableStateOf("personal")}
     var email by remember {mutableStateOf("")}
     var emailCode by remember {mutableStateOf("")}
     var verification by remember {mutableStateOf("")}
@@ -292,7 +287,7 @@ private fun Login(m:KasifModel) {
     fun renewCaptcha(){captchaToken="";captchaRevision++}
     fun resetVerification(){verification="";emailCode="";renewCaptcha()}
     LaunchedEffect(Unit){authSettings=runCatching{m.api.request("/api/auth/settings")}.getOrNull()}
-    LaunchedEffect(register,mode,admissionType){resetVerification();captchaRequired=false}
+    LaunchedEffect(register){resetVerification();captchaRequired=false}
 
     Box(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(KasifForest)){
         Row(Modifier.padding(20.dp),verticalAlignment=Alignment.CenterVertically){
@@ -305,14 +300,9 @@ private fun Login(m:KasifModel) {
     }
     KasifPanel{
     SectionTitle(if(register)"Hesap oluştur" else "Hesabına giriş yap")
-    FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) { listOf("student" to "Öğrenci","staff" to "Personel").forEach{ (id,label)-> FilterChip(selected=mode==id,enabled=!m.busy,onClick={mode=id;admissionType=if(id=="student")"personal" else "join";role=if(id=="student")"Oyuncu" else "Öğretmen"},label={Text(label)}) } }
     if(register){
-        if(mode=="staff") FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {FilterChip(selected=admissionType=="join",onClick={admissionType="join"},label={Text("Öğretmen daveti")});FilterChip(selected=admissionType=="create",onClick={admissionType="create"},label={Text("Okul kur")})}
-        if(mode=="student") FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp)) {FilterChip(selected=admissionType=="personal",onClick={admissionType="personal"},label={Text("Bireysel")});FilterChip(selected=admissionType=="join",onClick={admissionType="join"},label={Text("Okul daveti")})}
-        if(admissionType!="personal") OutlinedTextField(nick,{nick=it},label={Text("Takma ad")},modifier=Modifier.fillMaxWidth())
-        if(admissionType=="join") OutlinedTextField(code,{code=it},label={Text("Davet kodu")},modifier=Modifier.fillMaxWidth())
-        if(admissionType=="create") OutlinedTextField(schoolName,{schoolName=it},label={Text("Okul adı")},modifier=Modifier.fillMaxWidth())
-        Row(verticalAlignment=Alignment.CenterVertically){Checkbox(consent,{consent=it});Text("Yetişkin onayı var / yetkiliyim")}
+        Text("Tek oyuncu hesabıyla eğitim, maç ve topluluklar kullanılabilir.")
+        Row(verticalAlignment=Alignment.CenterVertically){Checkbox(consent,{consent=it});Text("Yetişkinim veya yetişkin gözetiminde kayıt oluyorum")}
     }
     OutlinedTextField(handle,{handle=it;if(verification.isNotBlank())resetVerification()},label={Text("Kullanıcı adı")},singleLine=true,modifier=Modifier.fillMaxWidth())
     OutlinedTextField(pass,{pass=it},label={Text("Parola")},singleLine=true,visualTransformation=if(showPassword)androidx.compose.ui.text.input.VisualTransformation.None else PasswordVisualTransformation(),trailingIcon={TextButton(onClick={showPassword=!showPassword}){Text(if(showPassword)"Gizle" else "Göster")}},modifier=Modifier.fillMaxWidth())
@@ -346,8 +336,8 @@ private fun Login(m:KasifModel) {
     Button(enabled=!m.busy&&handle.isNotBlank()&&pass.length>=(if(register)12 else 1)&&(!register||(consent&&verification.isNotBlank()&&emailCode.length==6))&&(register||!captchaRequired||captchaToken.isNotBlank()),onClick={
 
         m.action {
-            val body=json("op" to if(register)"register" else "login","handle" to handle.trim(),"password" to pass,"expectedMode" to mode,"rememberDevice" to true)
-            if(register) body.put("admission",json("kind" to admissionType,"adultConfirmed" to consent,"name" to nick,"code" to code,"role" to role,"schoolName" to schoolName))
+            val body=json("op" to if(register)"register" else "login","handle" to handle.trim(),"password" to pass,"rememberDevice" to true)
+            if(register) body.put("admission",json("kind" to "personal","adultConfirmed" to consent))
             if(register){
                 body.put("email",email.trim());body.put("verificationId",verification);body.put("emailCode",emailCode)
             }else if(captchaRequired)body.put("captchaToken",captchaToken)
@@ -355,8 +345,8 @@ private fun Login(m:KasifModel) {
                 if(!register){if(e.code=="CAPTCHA_REQUIRED")captchaRequired=true;renewCaptcha()}
                 throw e
             }
-            if(r.optString("mode")!=mode){m.api.request("/api/auth",json("op" to "logout"));m.api.forget();error("Hesap türü uyuşmuyor.")}
-            m.mode=mode
+            if(!r.optBoolean("logged")||r.optString("mode") !in listOf("student","staff")){m.api.forget();error("Geçerli oyuncu hesabı gerekli.")}
+            m.mode="student"
             m.pieceTheme=CLASSIC_THEME
             m.handle=handle.trim();m.recovery=r.optString("recovery");pass="";m.logged=true
         }
@@ -375,7 +365,7 @@ private fun Home(m:KasifModel,go:(Int)->Unit) {
     SectionTitle("Keşfet")
     BoxWithConstraints(Modifier.fillMaxWidth()){
         val single=maxWidth<330.dp||androidx.compose.ui.platform.LocalDensity.current.fontScale>1.3f
-        val entries=listOf(Triple("Eğitimim","Dersler ve bulmacalar",1),Triple("Maç yap","Arkadaş veya bilgisayar",2),Triple("Turnuvalar","Okul müsabakaları",3),Triple("Gelişimim","İlerleme ve ödevler",4))
+        val entries=listOf(Triple("Eğitimim","Dersler ve bulmacalar",1),Triple("Maç yap","Arkadaş veya bilgisayar",2),Triple("Turnuvalar","Topluluk müsabakaları",3),Triple("Gelişimim","İlerleme ve ödevler",4))
         Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
             if(single)entries.forEach{(title,desc,i)->FeatureRow(title,desc,i,{go(i)})}
             else entries.chunked(2).forEach{row->
@@ -385,6 +375,7 @@ private fun Home(m:KasifModel,go:(Int)->Unit) {
             }
         }
     }
+    FeatureRow("Topluluklarım","Topluluk oluştur, davetle katıl veya yönet.",6,{go(6)})
     m.onlineLobby?.optJSONObject("me")?.let{me->
         SectionTitle("Oyun profilin")
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -611,7 +602,7 @@ private fun Settings(m:KasifModel) {
     Headline("Ayarlar","Hesabın ve bağlantın")
     Info("Hesap",m.handle)
     PieceThemePicker(m)
-    if(m.mode=="student") { StudentJoin(m); CallNotificationSettings(m); ReminderSettings() }
+    CallNotificationSettings(m); ReminderSettings()
     Permissions(m)
     Info("Sunucu",BuildConfig.SERVER_ORIGIN)
     Info("Android uygulaması",BuildConfig.VERSION_NAME+" · Kotlin / Jetpack Compose")

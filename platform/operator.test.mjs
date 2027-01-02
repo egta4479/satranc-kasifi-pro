@@ -31,7 +31,8 @@ test('Platform admin routes expose bounded directories and aggregate statistics 
   for(const account of [teacher,student])assert.equal((await admin({op},account.cookie)).status,403)
   assert.equal((await admin({op},parent.cookie)).status,401)
  }
- const school=await post('/api/school',{op:'create',name:'Test Satranç Okulu',nick:'Yönetici'},owner.cookie)
+ assert.equal((await post('/api/school',{op:'create',name:'Yasak Topluluk',nick:'Yönetici'},owner.cookie)).status,400)
+ const school=await post('/api/school',{op:'create',name:'Test Satranç Okulu',nick:'Yönetici'},teacher.cookie)
  assert.equal(school.status,200,JSON.stringify(school.data))
  const overview=(await admin({op:'overview'})).data
  assert.equal(overview.counts.accounts,4);assert.equal(overview.counts.schools,1)

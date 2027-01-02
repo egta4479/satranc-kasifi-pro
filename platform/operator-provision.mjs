@@ -15,6 +15,7 @@ export async function provisionOperator(db,rawHandle){
   // Compatible institutional account family, but no school, membership or school-create rights.
   // Platform access is granted only by the separately configured PRO_ADMIN_ACCOUNT_ID.
   await pinMode(db,id,'staff',false)
+  await db.stmt('INSERT INTO dedicated_operators(account) VALUES(?)').run(id)
   await db.stmt('INSERT INTO recovery(account,proof) VALUES(?,?)').run(id,createHash('sha256').update(recovery).digest('hex'))
  })
  return {id,handle,password,recovery}

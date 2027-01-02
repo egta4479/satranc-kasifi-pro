@@ -19,7 +19,7 @@ test('Console-only operator provisioning creates distinct account without member
  const a=await provisionOperator(state.db,'egemen.admin')
  const b=await provisionOperator(state.db,'another.admin')
  assert.equal(a.password.length,32);assert.notEqual(a.password,b.password)
- assert.deepEqual(await access(state.db,a.id),{mode:'staff',canCreate:false})
+ assert.deepEqual(await access(state.db,a.id),{mode:'staff',canCreate:false,accountType:'operator'})
  assert.equal(Number((await state.stmt('SELECT COUNT(*) AS n FROM schools').get()).n),0)
  assert.equal(Number((await state.stmt('SELECT COUNT(*) AS n FROM members').get()).n),0)
  assert.equal(await state.stmt('SELECT account FROM auth_verified_email WHERE account=?').get(a.id),undefined)

@@ -128,15 +128,20 @@ internal fun SchoolPanel(m:KasifModel){
     var event by remember {mutableStateOf("")}
     var invite by remember {mutableStateOf("")}
     var studentIds by remember {mutableStateOf(setOf<String>())}
+    var communityName by remember {mutableStateOf("")}
+    var communityNick by remember {mutableStateOf("")}
     fun open(id:String)=m.action{current=m.school("read","school" to id);report=m.api.request("/api/pro/report",json("scope" to id));studentIds=emptySet()}
     fun list()=m.action{schools=m.school("list").objects("list")}
     LaunchedEffect(Unit){list()}
     val s=current
     if(s==null){
-        Headline("Okullarım","Yetkili olduğun okulları yönet.")
-        schools.forEach{ item->Card(onClick={open(item.optString("id"))},modifier=Modifier.fillMaxWidth()){Text(item.optString("name")+" · "+item.optString("role"),Modifier.padding(16.dp))}}
+        Headline("Topluluklarım","Tek hesabınla kulüplere katıl veya kendi topluluğunu yönet.")
+        OutlinedTextField(communityName,{communityName=it},label={Text("Yeni topluluk adı")},modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(communityNick,{communityNick=it},label={Text("Toplulukta görünen takma ad")},modifier=Modifier.fillMaxWidth())
+        Button(enabled=!m.busy&&communityName.trim().length>=2&&communityNick.trim().length>=2,onClick={m.action{current=m.school("create","name" to communityName.trim(),"nick" to communityNick.trim());report=null;communityName="";communityNick=""}}){Text("Topluluk oluştur")}
+        schools.forEach{ item->Card(onClick={open(item.optString("id"))},modifier=Modifier.fillMaxWidth()){Text(item.optString("name")+" · "+(if(item.optString("role")=="Oyuncu")"Oyuncu" else "Topluluk yöneticisi"),Modifier.padding(16.dp))}}
         OutlinedTextField(invite,{invite=it},label={Text("Davet kodu")});OutlinedTextField(name,{name=it},label={Text("Takma ad")})
-        Button(enabled=!m.busy&&invite.isNotBlank()&&name.isNotBlank(),onClick={m.action{m.school("join","code" to invite.trim(),"name" to name);schools=m.school("list").objects("list")}}){Text("Davetle okula katıl")}
+        Button(enabled=!m.busy&&invite.isNotBlank()&&name.isNotBlank(),onClick={m.action{m.school("join","code" to invite.trim(),"name" to name);schools=m.school("list").objects("list")}}){Text("Davetle topluluğa katıl")}
         return
     }
     val id=s.optString("id")
@@ -146,15 +151,17 @@ internal fun SchoolPanel(m:KasifModel){
         current=m.school(op,"school" to id,"rev" to s.optInt("rev"),*args)
         report=m.api.request("/api/pro/report",json("scope" to id))
     }
-    TextButton(onClick={current=null;report=null;list()}){Text("← Okullar")}
-    Headline(s.optString("name"),role)
+    TextButton(onClick={current=null;report=null;list()}){Text("← Topluluklar")}
+    Headline(s.optString("name"),if(staff)"Topluluk yöneticisi" else "Oyuncu")
     report?.objects("students")?.forEach{r->val summary=r.optJSONObject("summary")?:JSONObject();Info(r.optString("name"),"Çalışma: "+summary.optInt("attempts")+" · Doğru: "+summary.optInt("correct"))}
     if(staff){
-        Text("Sınıf ve öğrenciler",style=MaterialTheme.typography.titleLarge)
-        OutlinedTextField(group,{group=it},label={Text("Sınıf adı")})
-        OutlinedTextField(name,{name=it},label={Text("Öğrenci adı / her satıra bir öğrenci")})
-        Button(enabled=!m.busy&&name.isNotBlank()&&group.isNotBlank(),onClick={act("enroll","name" to name,"group" to group,"newGroup" to !s.strings("groups").contains(group))}){Text("Öğrenci daveti oluştur")}
-        s.objects("invites").forEach{v->Info(v.optString("role")+" daveti",v.optString("code"))}
+        Text("Gruplar ve oyuncular",style=MaterialTheme.typography.titleLarge)
+        Button(enabled=!m.busy,onClick={act("quickInvite","group" to (s.strings("groups").firstOrNull()?:"Genel"))}){Text("Hızlı oyuncu daveti")}
+        if(role=="Yönetici")OutlinedButton(enabled=!m.busy,onClick={act("invite","role" to "Öğretmen")}){Text("Topluluk yöneticisi daveti")}
+        OutlinedTextField(group,{group=it},label={Text("Grup adı")})
+        OutlinedTextField(name,{name=it},label={Text("Oyuncu adı / her satıra bir oyuncu")})
+        Button(enabled=!m.busy&&name.isNotBlank()&&group.isNotBlank(),onClick={act("enroll","name" to name,"group" to group,"newGroup" to !s.strings("groups").contains(group))}){Text("Oyuncu daveti oluştur")}
+        s.objects("invites").forEach{v->androidx.compose.foundation.text.selection.SelectionContainer{Info(if(v.optString("role")=="Oyuncu")"Oyuncu daveti" else "Topluluk yöneticisi daveti",v.optString("code"))}}
         Text("Ödev hazırla",style=MaterialTheme.typography.titleLarge)
         OutlinedTextField(task,{task=it},label={Text("Ders kimliği (örn. film-0)")})
         OutlinedTextField(due,{due=it},label={Text("Teslim tarihi YYYY-AA-GG")})
@@ -247,7 +254,7 @@ internal fun Tournaments(m:KasifModel){
         else board=m.api.study("tournament","school" to p.first,"event" to p.second)
     }
     LaunchedEffect(selected){while(true){if(!m.busy)m.action{refresh()};delay(5000)}}
-    Headline("Turnuvalar","Okulunun turnuvaları ve canlı masalar")
+    Headline("Turnuvalar","Topluluk turnuvaları ve canlı masalar")
     val g=board;val p=selected
     if(p!=null){
         TextButton(onClick={selected=null;board=null}){Text("← Turnuvalar")}
@@ -261,7 +268,7 @@ internal fun Tournaments(m:KasifModel){
         }
     }else schools.forEach{s->Text(s.optString("name"),style=MaterialTheme.typography.titleLarge);s.objects("events").forEach{e->
         Info(e.optString("name"),"Tur "+(e.optJSONArray("rounds")?.length()?:0)+" / "+e.optInt("limit"))
-        if(e.optBoolean("online")&&(e.optJSONArray("rounds")?.length()?:0)>0)Button(enabled=!m.busy,onClick={selected=s.optString("id") to e.optString("id")}){Text("Masamı aç")}
+        if(s.optJSONObject("me")?.optString("role")=="Oyuncu"&&e.optBoolean("online")&&(e.optJSONArray("rounds")?.length()?:0)>0)Button(enabled=!m.busy,onClick={selected=s.optString("id") to e.optString("id")}){Text("Masamı aç")}
     }}
 }
 

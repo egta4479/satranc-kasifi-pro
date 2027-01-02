@@ -61,7 +61,7 @@ test('native student study: authenticated catalog, legal moves, no duplicate com
  assert.notEqual((await study({op:'start',id:resumed.id,resume:false})).data.attempt,resumed.attempt)
  const id=(await state.stmt('SELECT id FROM accounts WHERE handle=?').get('native-student-b')).id
  await fixtureMode(state,id,'staff')
- assert.equal((await study({op:'catalog'},b)).status,403)
+ assert.equal((await study({op:'catalog'},b)).status,200)
  assert.equal((await study({op:'recommend'})).status,200)
  const map=await study({op:'adventure'})
  assert.equal(map.data.islands.length,36)

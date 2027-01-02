@@ -8,7 +8,7 @@ import {shellLinks,academyLinks,academyActive,isProgress,studyHref,rootHref,assi
 const school='2d6a9deb-6397-4666-b64a-ec1c3c5e8d01'
 test('Shared shell navigation is role-safe and preserves academy scope',()=>{
  const student=shellLinks({logged:true,role:'student',scope:school})
- assert.deepEqual(student.map(x=>x.name),['Ana Sayfa','Eğitimim','Maç Yap','Turnuvalar','Gelişimim','Ayarlar'])
+ assert.deepEqual(student.map(x=>x.name),['Ana Sayfa','Eğitimim','Maç Yap','Turnuvalar','Topluluklar','Gelişimim','Ayarlar'])
  assert.equal(student.find(x=>x.id==='academy').href,studyHref(school))
  assert.equal(student.find(x=>x.id==='progress').href,studyHref(school,'skills'))
  assert.equal(student.find(x=>x.id==='settings').href,studyHref(school,'settings'))
@@ -17,9 +17,9 @@ test('Shared shell navigation is role-safe and preserves academy scope',()=>{
  const parent=shellLinks({logged:true,role:'parent'})
  assert.ok(!parent.some(x=>['academy','play','progress'].includes(x.id)))
  assert.deepEqual(parent.map(x=>x.id),['home'])
- assert.ok(shellLinks({logged:true,role:'staff'}).some(x=>x.name==='Okul yönetimi'))
+ assert.ok(shellLinks({logged:true,role:'staff'}).some(x=>x.name==='Topluluklar'))
  const guest=shellLinks({logged:false,role:'staff'})
- assert.deepEqual(guest.map(x=>x.id),student.map(x=>x.id))
+ assert.deepEqual(guest.map(x=>x.id),student.filter(x=>x.id!=='school').map(x=>x.id))
  assert.equal(guest.find(x=>x.id==='academy').href,studyHref('guest'))
  assert.equal(guest.find(x=>x.id==='home').href,'/?guest=1')
  assert.equal(rootHref({view:'school',school:'../../secret'}),'/?view=school')

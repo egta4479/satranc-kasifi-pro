@@ -127,7 +127,7 @@ export async function centerAction(db,uid,a){
 }
 export async function publishedCenter(db,mode){
  const rows=await db.stmt("SELECT * FROM platform_announcements WHERE expires>? AND (audience='all' OR audience=?) ORDER BY stamp DESC LIMIT 5").all(Date.now(),mode)
- const lessons=mode==='student'?(await db.stmt("SELECT * FROM platform_lessons WHERE status='published' ORDER BY stamp DESC,id LIMIT 100").all()).map(lessonView):[]
+ const lessons=['student','staff'].includes(mode)?(await db.stmt("SELECT * FROM platform_lessons WHERE status='published' ORDER BY stamp DESC,id LIMIT 100").all()).map(lessonView):[]
  return {announcements:rows.map(({title,body,expires})=>({title,body,expires:Number(expires)})),lessons}
 }
 

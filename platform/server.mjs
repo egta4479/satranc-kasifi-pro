@@ -14,7 +14,7 @@ import {suspended} from './operator-controls.mjs'
 import {isOperator,operatorAction} from './operator.mjs'
 import {normalizeAdmission} from '../lib/onboarding.mjs'
 import {createPlay} from './play-store.mjs'
-import {access,pinMode,modeForRegistration} from './access.mjs'
+import {access,pinMode,modeForRegistration,isPlayerMode} from './access.mjs'
 import {validTheme,licensedFile} from './piece-theme-model.mjs'
 import {tasks} from './tasks.mjs'
 import {createNativeStudy} from './native-study.mjs'
@@ -198,7 +198,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         // A student-facing projection, not the full school roster or answer keys.
         if(path==='/api/student/assignments'){
           if(!uid)return reply({error:'Önce giriş yapın.'},401)
-          if((await access(state.db,uid)).mode!=='student')return reply({error:'Bu bölüm öğrenci hesabına aittir.'},403)
+          if(!isPlayerMode((await access(state.db,uid)).mode))return reply({error:'Bu bölüm oyuncu hesabına aittir.'},403)
           await limit('student-assignments:'+uid,120)
           const {list}=await command(uid,{op:'list'})
           const schools=[],assignments=[]
@@ -396,24 +396,24 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
               if (a.op === 'rotate') ensure(uid === id)
             }
           }
-          if((await access(state.db,id)).mode==='parent')throw new ProError('Eski veli hesapları artık kullanılmıyor. Yeni öğrenci hesabı açabilir veya platform yöneticisiyle görüşebilirsiniz.',403)
+          if((await access(state.db,id)).mode==='parent')throw new ProError('Eski veli hesapları artık kullanılmıyor. Yeni oyuncu hesabı açabilir veya platform yöneticisiyle görüşebilirsiniz.',403)
           if(await suspended(state.db,id))throw new ProError('Bu hesap geçici olarak kullanıma kapatılmıştır. Platform yöneticisiyle görüşün.',403)
           if(a.expectedOperator===true)ensure(['login','reset'].includes(a.op)&&isOperator(id)&&(await access(state.db,id)).mode==='staff','Platform yöneticisi yetkisi gerekli.')
           if(a.op==='login'&&a.expectedMode!=null)ensure((await access(state.db,id)).mode===a.expectedMode,'Bu hesap seçtiğiniz giriş türüne ait değil.')
           // A failed or mismatched invitation rolls back account creation, recovery and session.
           if (admission) admitted = await command(id, admission)
-          if(a.op==='register'&&a.showUsername===false&&(await access(state.db,id)).mode==='student')await play.command(id,{op:'playerName',show:false})
+          if(a.op==='register'&&a.showUsername===false&&isPlayerMode((await access(state.db,id)).mode))await play.command(id,{op:'playerName',show:false})
           if (a.op !== 'login')
             await stmt(
               'INSERT INTO recovery VALUES(?,?) ON CONFLICT(account) DO UPDATE SET proof=excluded.proof',
             ).run(id, digest(recovery))
           await stmt('DELETE FROM sessions WHERE token=? OR until<=?').run(token, Date.now())
-          const age=a.rememberDevice===true&&(await access(state.db,id)).mode==='student'?2592000:43200
+          const age=a.rememberDevice===true&&!isOperator(id)&&(await access(state.db,id)).mode==='student'?2592000:43200
           await stmt('INSERT INTO sessions VALUES(?,?,?)').run(digest(raw), id, Date.now() + age*1000)
         })
         if(a.op==='login'&&!authTest)await authSecurity.succeeded(name)
         if (a.op === 'reset') for (const ws of sockets.clients) if (ws.uid === id) ws.close(4001)
-        cookie(raw, a.rememberDevice===true&&(await access(state.db,id)).mode==='student'?2592000:43200)
+        cookie(raw, a.rememberDevice===true&&!isOperator(id)&&(await access(state.db,id)).mode==='student'?2592000:43200)
         if (admitted) notify(admitted.id)
         const rights=await access(state.db,id)
         return reply({ logged:true,...rights,operator:rights.mode==='staff'&&isOperator(id), recovery:a.op==='login'?undefined:recovery,
@@ -465,7 +465,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
       }
       if (path !== '/api/school') return reply({}, 404)
       await limit(uid, 500)
-      if (['create', 'join', 'team', 'invite'].includes(a.op)) await limit('access:' + uid, 25)
+      if (['create', 'join', 'team', 'invite','quickInvite'].includes(a.op)) await limit('access:' + uid, 25)
       const data = await command(uid, a)
       reply(data)
       if (!['list', 'read'].includes(a.op)) {

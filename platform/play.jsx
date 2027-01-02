@@ -125,7 +125,7 @@ function ActiveGames({lobby,openGame,busy,selected=null}){
  return <section className="play-active-games"><h2>Devam eden maçlar ({games.length})</h2><div className="play-active-list">{games.map(g=><button key={g.id} disabled={busy||selected===g.id} className={selected===g.id?'chosen':''} onClick={()=>openGame(g.id)}><b>{(g.side==='w'?g.black:g.white)?.alias}</b><small>{labels[g.control]} · {ownTurn(g)?'Sıra sende':'Rakibinin sırası'}</small></button>)}</div></section>
 }
 export function PlayCenter({logged,home,exit,accountMode}){
- const [tab,T]=useState(['parent','staff'].includes(accountMode)?'safety':'online'),[lobby,L]=useState(null),[game,G]=useState(null),[error,E]=useState(''),[busy,B]=useState(false),[connected,C]=useState(false),[notice,N]=useState('')
+ const [tab,T]=useState('online'),[lobby,L]=useState(null),[game,G]=useState(null),[error,E]=useState(''),[busy,B]=useState(false),[connected,C]=useState(false),[notice,N]=useState('')
  const selected=useRef(null),inflight=useRef(false),acting=useRef(false),live=useRef(true),generation=useRef(0),activeId=useRef(null)
  const refresh=useCallback(async()=>{
   if(!logged||!live.current||inflight.current||acting.current)return
