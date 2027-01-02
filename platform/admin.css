@@ -40,3 +40,34 @@
 .kasif-admin .ad-section-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .kasif-admin .ad-section-header h2{margin:0}
 .kasif-admin .ad-metric strong{overflow-wrap:anywhere}
+/* Admin 3: compact navigation, accessible details and data visualization. */
+.kasif-admin .ad-sidebar{gap:14px;overflow:auto}
+.kasif-admin .ad-sidebar nav{gap:3px}
+.kasif-admin .ad-sidebar nav button{padding:10px 12px;min-height:44px}
+.kasif-admin .ad-main{padding:32px clamp(18px,3vw,42px)}
+.kasif-admin .ad-detail,.kasif-admin .ad-editor{background:#f5faf8;border:1px solid #cde0d9;border-radius:14px;padding:20px;margin:16px 0;min-width:0}
+.kasif-admin .ad-detail h2,.kasif-admin .ad-editor h3{margin:0 0 12px}
+.kasif-admin .ad-editor{display:grid;gap:12px;max-width:880px}
+.kasif-admin .ad-editor label{display:grid;gap:6px;font-weight:650}
+.kasif-admin .ad-editor input,.kasif-admin .ad-editor textarea,.kasif-admin .ad-editor select{width:100%;min-height:44px;font:inherit}
+.kasif-admin .ad-editor textarea{resize:vertical}
+.kasif-admin .ad-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px;margin:16px 0}
+.kasif-admin .ad-kpis>div{background:#edf5f1;border:1px solid #dce9e2;border-radius:12px;padding:16px;display:grid;gap:6px}
+.kasif-admin .ad-kpis strong{font-size:28px;font-variant-numeric:tabular-nums}
+.kasif-admin .ad-kpis span{color:#405d55;font-size:14px}
+.kasif-admin .ad-chart-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.kasif-admin .ad-bars{display:grid;grid-template-columns:repeat(7,minmax(25px,1fr));gap:clamp(4px,2vw,20px);padding:10px 0 4px}
+.kasif-admin .ad-bar{display:grid;gap:6px;text-align:center;min-width:0;font-variant-numeric:tabular-nums;font-size:13px}
+.kasif-admin .ad-bar-track{height:130px;background:#e6efeb;border-radius:7px;display:flex;align-items:flex-end;overflow:hidden}
+.kasif-admin .ad-bar-track>div{background:#16745e;width:100%;border-radius:6px 6px 0 0}
+.kasif-admin .ad-error{color:#8a1f1f;background:#fff1ef;border:1px solid #e8b4ad;padding:12px;border-radius:8px}
+.kasif-admin .ad-detail .board{max-width:480px}
+.kasif-admin .ad-analytics .ad-section-header p{margin:6px 0 0}
+@media(max-width:820px){.kasif-admin .ad-main{padding:16px}.kasif-admin .ad-detail,.kasif-admin .ad-editor{padding:12px}.kasif-admin .ad-sidebar{overflow:visible}.kasif-admin .ad-bar-track{height:100px}}
+.kasif-admin .ad-nav-group{display:grid;gap:2px;margin:0 0 8px}
+.kasif-admin .ad-nav-label{display:block;padding:6px 12px;color:#c0d9d1;font-size:12px;font-weight:650}
+.kasif-admin .ad-sidebar button[aria-current=page]{box-shadow:inset 3px 0 #f0c978;background:#2c655c}
+.kasif-admin .ad-metric{box-shadow:0 2px 6px rgba(21,62,57,.035)}
+.kasif-admin .ad-metric strong{font-size:clamp(24px,2.4vw,32px)}
+.kasif-admin .ad-header>button{background:#fff;border:1px solid #ccdcd6;border-radius:9px;padding:8px 14px;color:#154d42}
+@media(max-width:820px){.kasif-admin .ad-sidebar nav{display:flex;align-items:flex-start;gap:12px}.kasif-admin .ad-nav-group{flex-shrink:0;display:flex;align-items:center;gap:4px;margin:0}.kasif-admin .ad-nav-label{display:none}}

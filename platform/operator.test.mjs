@@ -26,7 +26,7 @@ test('Platform admin routes expose bounded directories and aggregate statistics 
  const owner=await register('admin-owner','staff'),teacher=await register('admin-teacher','staff'),student=await register('admin-student','student'),parent=await register('admin-parent','parent')
  process.env.PRO_ADMIN_ACCOUNT_ID=owner.id
  const admin=(a,cookie=owner.cookie)=>post('/api/pro/admin',a,cookie)
- for(const op of ['overview','accounts','schools','live','audit','system','accountControl']){
+ for(const op of ['overview','accounts','schools','live','audit','system','accountControl','analytics','accountDetail','schoolDetail','schoolRename','lessonList','lessonSave','lessonPublish','lessonArchive','announcementList','announcementPublish','announcementEnd','centerAudit','centerSettings','communicationSet','supportList','supportResolve']){
   assert.equal((await admin({op},'')).status,401)
   for(const account of [teacher,student,parent])assert.equal((await admin({op},account.cookie)).status,403)
  }
@@ -45,6 +45,50 @@ test('Platform admin routes expose bounded directories and aggregate statistics 
  assert.equal((await admin({op:'accounts',mode:'operator'})).status,400)
  const schools=(await admin({op:'schools',query:'Test'})).data
  assert.equal(schools.total,1);assert.equal(schools.rows[0].members,1)
+ const detail=(await admin({op:'schoolDetail',school:schools.rows[0].id})).data
+ assert.equal(detail.name,'Test Satranç Okulu')
+ assert.equal(detail.roles['Yönetici'],1)
+ assert.equal((await admin({op:'schoolRename',school:detail.id,name:'Yeni Okul',revision:detail.revision})).status,200)
+ assert.equal((await admin({op:'schoolRename',school:detail.id,name:'Eski Sürüm',revision:detail.revision})).status,409)
+ assert.equal((await admin({op:'schoolDetail',school:detail.id})).data.name,'Yeni Okul')
+ const personal=(await admin({op:'accountDetail',handle:student.handle})).data
+ assert.equal(personal.activeGames,0);assert.equal(personal.sessions.length,1)
+ assert.doesNotMatch(JSON.stringify(personal),/digest|password|token|private-message/)
+ const analytics=(await admin({op:'analytics'})).data
+ assert.equal(analytics.days.length,7);assert.equal(analytics.roles.student,1)
+ const lesson={title:'Merkez kontrolü',fen:'start',level:'Temel',line:['e2e4','e7e5'],steps:['Başlangıç','Beyaz merkezi tutar','Siyah yanıt verir']}
+ assert.equal((await admin({op:'lessonSave',...lesson,line:['e2e5'],steps:['Başlangıç','Hatalı']})).status,400)
+ const draft=await admin({op:'lessonSave',...lesson});assert.equal(draft.status,200,JSON.stringify(draft.data))
+ const lessonId=draft.data.id
+ const center=cookie=>post('/api/pro/center',{},cookie)
+ assert.equal((await center('')).status,401)
+ assert.equal((await center(student.cookie)).data.lessons.length,0)
+ assert.equal((await admin({op:'lessonPublish',id:lessonId,revision:1})).status,200)
+ assert.equal((await center(student.cookie)).data.lessons[0].title,lesson.title)
+ assert.equal((await center(parent.cookie)).data.lessons.length,0)
+ assert.equal((await admin({op:'lessonSave',id:lessonId,revision:2,...lesson})).status,400)
+ assert.equal((await admin({op:'lessonArchive',id:lessonId,revision:1})).status,409)
+ assert.equal((await admin({op:'lessonArchive',id:lessonId,revision:2})).status,200)
+ assert.equal((await center(student.cookie)).data.lessons.length,0)
+ const announcement=await admin({op:'announcementPublish',title:'Ders duyurusu',body:'Yeni içerikleri inceleyin.',audience:'student',days:7})
+ assert.equal(announcement.status,200)
+ assert.equal((await center(student.cookie)).data.announcements.length,1)
+ assert.equal((await center(parent.cookie)).data.announcements.length,0)
+ assert.equal((await admin({op:'announcementEnd',id:announcement.data.id})).status,200)
+ assert.equal((await center(student.cookie)).data.announcements.length,0)
+ assert.equal((await admin({op:'centerAudit'})).data.total,6)
+ const ticket=await post('/api/pro/support',{op:'create',category:'media',body:'Private student text'},student.cookie)
+ assert.equal(ticket.status,200)
+ assert.equal((await post('/api/pro/support',{op:'list'},parent.cookie)).data.rows.length,0)
+ const support=(await admin({op:'supportList'})).data
+ assert.equal(support.total,1);assert.equal(support.rows[0].body,'')
+ assert.equal((await admin({op:'supportResolve',id:ticket.data.id,status:'resolved'})).status,200)
+ assert.equal((await post('/api/pro/support',{op:'list'},student.cookie)).data.rows[0].status,'resolved')
+ assert.equal((await admin({op:'communicationSet',paused:true})).status,200)
+ assert.equal((await admin({op:'centerSettings'})).data.paused,true)
+ assert.equal((await admin({op:'overview'})).data.config.communicationPaused,true)
+ assert.equal((await admin({op:'communicationSet',paused:false})).status,200)
+ assert.equal((await admin({op:'centerSettings'})).data.databasePaused,false)
  const control=(action,handle=student.handle,reason='safety')=>admin({op:'accountControl',action,handle,reason})
  assert.equal((await control('suspend',owner.handle)).status,403)
  assert.equal((await control('suspend',student.handle,'invalid')).status,400)
@@ -69,6 +113,14 @@ test('Platform admin routes expose bounded directories and aggregate statistics 
   await state.stmt('INSERT INTO chat_calls VALUES(?,?,?)').run(id,JSON.stringify({status:'accepted',mediaMode:'hybrid',offer:'private-sdp'}),Date.now()+60000)
   const live=await operatorAction(state.db,owner.id,{op:'live'})
   assert.equal(live.total,1);assert.equal(live.counts.hybrid,1);assert.equal(live.rows[0].call,'hybrid')
+  assert.deepEqual(live.telemetry,{direct:0,relay:0,unknown:1})
+  const route={path:'direct',stamp:Date.now(),attempt:0}
+  await state.stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify({status:'accepted',mediaMode:'hybrid',callerRoute:route,receiverRoute:route,offer:'private-sdp'}),id)
+  assert.deepEqual((await operatorAction(state.db,owner.id,{op:'live'})).telemetry,{direct:1,relay:0,unknown:0})
+  await state.stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify({status:'accepted',mediaMode:'hybrid',callerRoute:route,receiverRoute:{...route,path:'relay'}}),id)
+  assert.deepEqual((await operatorAction(state.db,owner.id,{op:'live'})).telemetry,{direct:0,relay:1,unknown:0})
+  await state.stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify({status:'accepted',mediaMode:'hybrid',attempt:1,callerRoute:route,receiverRoute:route}),id)
+  assert.deepEqual((await operatorAction(state.db,owner.id,{op:'live'})).telemetry,{direct:0,relay:0,unknown:1})
   assert.equal(live.rows[0].ply,1);assert.doesNotMatch(JSON.stringify(live),/private-sdp|private-message/)
   await state.stmt('DELETE FROM play_games WHERE id=?').run(id)
  })

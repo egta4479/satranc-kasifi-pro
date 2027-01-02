@@ -615,3 +615,8 @@ Android klavyesinde Enter ile oluşturulan satır sonları artık sunucuda geçe
 ### v2.7.0 / Android 0.3.19 — Eşzamanlı süresiz maçlar
 
 Oyuncu farklı rakiplerle en fazla sekiz süresiz ve derecesiz maç açabilir. Aynı rakiple ikinci açık maç veya süreli maçla eşzamanlı başka çevrimiçi maç açılamaz. Davetler ve hamleler sunucuda işlem kilidiyle denetlenir; her tahta ve sohbet kendi maç kimliğiyle çalışır. Oyun merkezinde maç listesi ve hamle sırası gösterilir. Android Maçlar düğmesi tahta sonucunu değiştirmeden listeye döner. Arama ve mesaj bildirimleri diğer aktif maçları da izler; bildirim ilgili maça yönlendirir. Aynı anda yalnız bir sesli/görüntülü görüşmeye izin verilir. Eski tek maç API alanı korunmuştur; tüm maçları görebilmek için yeni web sürümü ve Android APK gerekir.
+
+
+### v2.8.0 / Native Android 0.3.23 — Yönetim Merkezi 3.0
+
+Yeni yönetim merkezi: rol ve kurum ayrıntıları, haftalık analitik ve CSV, ek ders stüdyosu (FEN ve yasal hamle doğrulaması, taslak/yayın/arşiv), web duyuruları, destek talepleri, maç iletişimi acil durum engeli, işlem geçmişi ve aktif görüşmeler için cihazdan bildirilen P2P/TURN rota gözlemleri. Yerleşik akademi, kullanıcı kayıtları ve mevcut izinler korunur. Yeni ek ders, duyuru ve destek ekranları web içindir; APK güncellemesi rota telemetrisi içindir. Gerçek medya, PostgreSQL ve Android cihaz doğrulaması ayrıca gerekir. Web derleme ve 113 Node testi başarılı. Ayrıntılar ve kapsam sınırları: [Yönetim Merkezi 3.0 rehberi](docs/YONETIM_MERKEZI_3.md).

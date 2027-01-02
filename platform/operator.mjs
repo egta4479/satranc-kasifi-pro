@@ -1,3 +1,4 @@
+import {centerAction,communicationPaused} from './operator-center.mjs'
 import {statfs} from 'node:fs/promises'
 import {accountControl} from './operator-controls.mjs'
 import {issue} from './license.mjs'
@@ -30,7 +31,7 @@ export async function operatorAction(db,uid,a){
   counts.callRecords=await count('SELECT COUNT(*) AS n FROM chat_calls WHERE expires>?',now)
   counts.newReports=await count("SELECT COUNT(*) AS n FROM chat_reports r LEFT JOIN chat_review v ON v.id=r.id WHERE r.school IS NULL AND (v.status IS NULL OR v.status='new')")
   counts.pendingSubscriptions=await count("SELECT COUNT(*) AS n FROM subscription_requests WHERE status='pending'")
-  const config={smtp:!!(process.env.AUTH_SMTP_HOST&&process.env.AUTH_SMTP_USER&&process.env.AUTH_SMTP_PASSWORD),stun:!!process.env.CHAT_STUN_URLS,turn:!!(process.env.CHAT_TURN_URLS&&process.env.CHAT_TURN_SECRET),communicationPaused:process.env.COMMUNICATION_PAUSED==='1'}
+  const config={smtp:!!(process.env.AUTH_SMTP_HOST&&process.env.AUTH_SMTP_USER&&process.env.AUTH_SMTP_PASSWORD),stun:!!process.env.CHAT_STUN_URLS,turn:!!(process.env.CHAT_TURN_URLS&&process.env.CHAT_TURN_SECRET),communicationPaused:await communicationPaused(db)}
   const schools=a.summaryOnly===true?[]:await stmt('SELECT s.id,s.name,l.plan,l.expires,l.seats FROM schools s LEFT JOIN licenses l ON l.school=s.id ORDER BY s.name LIMIT 200').all()
   return {counts,schools,config,licenseConfigured:typeof process.env.LICENSE_KEY==='string'&&process.env.LICENSE_KEY.length>=32}
  }
@@ -68,7 +69,16 @@ export async function operatorAction(db,uid,a){
   const status=db.postgres?"data::jsonb->>'status'":"json_extract(data,'$.status')",mode=db.postgres?"data::jsonb->>'mediaMode'":"json_extract(data,'$.mediaMode')"
   const calls=await stmt('SELECT '+status+' AS status,'+mode+' AS mode,COUNT(*) AS n FROM chat_calls WHERE expires>? GROUP BY 1,2').all(now)
   for(const c of calls){if(c.status==='ringing')counts.ringing+=Number(c.n);else if(c.status==='accepted')counts[['hybrid','relay'].includes(c.mode)?c.mode:'unknown']+=Number(c.n)}
-  return {page,total,counts,rows:games.map(r=>{const g=JSON.parse(r.data),c=r.call?JSON.parse(r.call):null;return {id:r.id,white:r.white,black:r.black,control:g.control,rated:!!g.rated,ply:g.moves?.length||0,started:Number(g.started)||null,call:c?.status==='ringing'?'ringing':c?.status==='accepted'&&['hybrid','relay'].includes(c.mediaMode)?c.mediaMode:null}})}
+  const telemetry={direct:0,relay:0,unknown:0}
+  // Classify accepted active calls once, without returning signaling fields.
+  const reports=await stmt('SELECT data FROM chat_calls WHERE expires>? AND '+status+"='accepted'").all(now)
+  for(const row of reports){
+   const c=JSON.parse(row.data),fresh=[c.callerRoute,c.receiverRoute].filter(r=>r&&r.attempt===(c.attempt||0)&&now-Number(r.stamp)<=75000)
+   if(fresh.some(r=>r.path==='relay'))telemetry.relay++
+   else if(fresh.length===2&&fresh.every(r=>r.path==='direct'))telemetry.direct++
+   else telemetry.unknown++
+  }
+  return {page,total,counts,telemetry,rows:games.map(r=>{const g=JSON.parse(r.data),c=r.call?JSON.parse(r.call):null;return {id:r.id,white:r.white,black:r.black,control:g.control,rated:!!g.rated,ply:g.moves?.length||0,started:Number(g.started)||null,call:c?.status==='ringing'?'ringing':c?.status==='accepted'&&['hybrid','relay'].includes(c.mediaMode)?c.mediaMode:null}})}
  }
  if(a.op==='system'){
   const memory=process.memoryUsage(),cpu=process.cpuUsage(),uptime=process.uptime()
@@ -83,5 +93,6 @@ export async function operatorAction(db,uid,a){
   if(!process.env.LICENSE_KEY||process.env.LICENSE_KEY.length<32)throw new ProError('Sunucuda lisans anahtarı yapılandırılmamış.')
   return {code:issue(a.school,seats,a.expires,a.plan)}
  }
+ const center=await centerAction(db,uid,a);if(center!==null)return center
  throw new ProError('Geçersiz işlem.')
 }

@@ -78,7 +78,7 @@ function Grid({ c, select, selected, highlight = '', reverse = false }) {
     </div><MoveAnnouncement move={c.history({verbose:true}).at(-1)} count={c.history().length}/><details><summary>Tahta erişilebilirliği</summary><BoardAppearance/></details></>
   )
 }
-function Lesson({ task: t, assignment, act, practice }) {
+export function Lesson({ task: t, assignment, act, practice }) {
   const [step, P] = useState(0),
     [pick, S] = useState(''),
     [message, M] = useState(''),

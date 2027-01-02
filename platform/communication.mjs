@@ -1,3 +1,4 @@
+import {communicationPaused} from './operator-center.mjs'
 import {randomUUID,createHmac} from 'node:crypto'
 import {ensure} from './store.mjs'
 import {access} from './access.mjs'
@@ -58,7 +59,7 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
  async function policy(school,owner,key){return parse((await stmt('SELECT data FROM chat_policies WHERE school=? AND owner=? AND scope=?').get(school,owner,key))?.data)}
  async function prefs(uid){return defaultChatChannels(parse((await stmt('SELECT data FROM play_profiles WHERE account=?').get(uid))?.data).chat)}
  async function rights(uid,p,now){
-  if(process.env.COMMUNICATION_PAUSED==='1'||(await access(db,uid)).mode!=='student')return off()
+  if(await communicationPaused(db)||(await access(db,uid)).mode!=='student')return off()
   if(Number((await stmt('SELECT until FROM chat_platform_holds WHERE account=?').get(uid))?.until)>now)return off()
   const ms=(await memberships(uid)).filter(x=>x.role==='Oyuncu')
   const own=await prefs(uid)
@@ -102,8 +103,8 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   if(!c)return null
   const v=parse(c.data)
   if(Number(c.expires)<=now||!r[v.kind]||(v.mediaMode==='hybrid'&&!r.direct)){await stmt('DELETE FROM chat_calls WHERE game=?').run(row.id);return null}
-  const {callerDevice,receiverDevice,iceOffer,iceAnswer,iceOfferDone,iceAnswerDone,callerSeen,receiverSeen,lastReconnect,...visible}=v
-  return {...visible,...(internal?{callerDevice,receiverDevice,iceOffer,iceAnswer,iceOfferDone,iceAnswerDone,callerSeen,receiverSeen,lastReconnect}:{}),caller:v.caller===uid?'mine':'theirs',offerer:(v.offerer||v.caller)===uid?'mine':'theirs',expires:Number(c.expires)}
+  const {callerDevice,receiverDevice,iceOffer,iceAnswer,iceOfferDone,iceAnswerDone,callerSeen,receiverSeen,lastReconnect,callerRoute,receiverRoute,...visible}=v
+  return {...visible,...(internal?{callerDevice,receiverDevice,iceOffer,iceAnswer,iceOfferDone,iceAnswerDone,callerSeen,receiverSeen,lastReconnect,callerRoute,receiverRoute}:{}),caller:v.caller===uid?'mine':'theirs',offerer:(v.offerer||v.caller)===uid?'mine':'theirs',expires:Number(c.expires)}
  }
  async function view(row,uid,now){
   if(!isOpen(row))return {allowed:{basic:false,preset:false,...off()},messages:[],call:null,relay:!!config()}
@@ -255,6 +256,11 @@ export async function createCommunication(db,{memberships,compatible,scope,profi
   if(a.op==='chatHeartbeat'){
    ensure(c.reconnectCapable===true&&owner&&owner===callDevice(a.device),'Görüşme devamlılığı kullanılamıyor.')
    if(current.caller==='mine')c.callerSeen=now;else c.receiverSeen=now
+   // A bounded, redacted client observation; never store IP, SDP or media bytes here.
+   if(a.attempt===(c.attempt||0)&&['direct','relay','unknown'].includes(a.route)){
+    const path=a.route==='direct'&&c.mediaMode!=='hybrid'?'unknown':a.route
+    c[current.caller==='mine'?'callerRoute':'receiverRoute']={path,stamp:now,attempt:c.attempt||0}
+   }
    const both=now-Number(c.callerSeen||0)<=120000&&now-Number(c.receiverSeen||0)<=120000
    await stmt('UPDATE chat_calls SET data=?,expires=? WHERE game=?').run(JSON.stringify(c),both?now+callTTL:current.expires,row.id)
    return {ok:true,attempt:c.attempt||0}

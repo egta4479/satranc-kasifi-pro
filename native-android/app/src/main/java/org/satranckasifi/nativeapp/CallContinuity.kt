@@ -38,6 +38,7 @@ internal class CallContinuity(private val context:Context,private val api:Api){
     private var latest:JSONObject?=null
     private var lastVerified=0L
     private var heartbeatAt=0L
+    private var routeAttempt=-1
     private var ending=false
     private var ticket=0L
     val generationKey get()=ticket
@@ -80,7 +81,7 @@ internal class CallContinuity(private val context:Context,private val api:Api){
                 if(g.optString("result").isNotBlank()||comm==null||c==null||c.optString("id")!=call||comm.optJSONObject("allowed")?.optBoolean(kind)!=true){ending=true;latest=null;return}
                 latest=c;lastVerified=SystemClock.elapsedRealtime()
                 if(c.optBoolean("reconnectCapable")&&c.optString("status")=="accepted"&&lastVerified-heartbeatAt>=30000){
-                    api.play("chatHeartbeat","game" to game,"call" to call,"attempt" to c.optInt("attempt",0));heartbeatAt=lastVerified
+                    api.play("chatHeartbeat","game" to game,"call" to call,"attempt" to c.optInt("attempt",0),"route" to if(status=="Görüşme açık"&&routeAttempt==c.optInt("attempt",0))mediaRoute else "unknown");heartbeatAt=lastVerified
                 }
             }catch(e:CancellationException){throw e}
             catch(e:ApiError){if(e.status==401||e.status==403){ending=true;latest=null;return}}
@@ -147,7 +148,7 @@ internal class CallContinuity(private val context:Context,private val api:Api){
     fun serviceStopped(){if(gameId.isNotBlank()){val g=gameId;val c=callId;abort();if(c.isNotBlank())sendEnd(g,c)}}
     private fun clearLocal(){
         rtc?.close();rtc=null;latest=null;lastVerified=0L;heartbeatAt=0L
-        gameId="";callId="";kind="";serviceReady=false;mediaRoute="unknown"
+        gameId="";callId="";kind="";serviceReady=false;mediaRoute="unknown";routeAttempt=-1
         context.stopService(Intent(context,CallMediaService::class.java))
     }
     private fun sendEnd(game:String,call:String){
@@ -278,6 +279,7 @@ internal class CallContinuity(private val context:Context,private val api:Api){
                     if(now-directReadyAt>=12000&&engine.state!="Görüşme açık")throw IllegalStateException("Doğrudan bağlantı kurulamadı. TURN deneniyor.")
                 }
                 status=engine.state
+                routeAttempt=attempt
                 mediaRoute=if(status=="Görüşme açık")engine.route else "unknown"
                 if(status=="Görüşme açık"){
                     if(!connectedOnce)onConnected();connectedOnce=true;disconnectedAt=0L;phase="connect"

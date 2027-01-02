@@ -62,7 +62,7 @@ function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed})
  const [status,S]=useState('idle'),[error,E]=useState(''),[mic,M]=useState(true),[camera,C]=useState(true)
  const [diagnostic,J]=useState(null)
  const choices=useRef({mic:true,camera:true}),carry=useRef(null)
- useEffect(()=>{if(status!=='connected'){J(null);return}let active=true;async function read(){try{const pc=ref.current.pc;if(pc){const stats=summarizeMedia(await pc.getStats());if(active)J(stats)}}catch{}}read();const timer=setInterval(read,2000);return()=>{active=false;clearInterval(timer)}},[status])
+ useEffect(()=>{if(status!=='connected'){J(null);return}let active=true;async function read(){try{const pc=ref.current.pc;if(pc){const stats=summarizeMedia(await pc.getStats());if(active){J(stats);if(ref.current.pc===pc)ref.current.route=stats.path}}}catch{}}read();const timer=setInterval(read,2000);return()=>{active=false;clearInterval(timer)}},[status])
  const fail=message=>{if(alive.current){E(message);onFailure(message)}}
  const fresh=useRef(Date.now()),now=useRef(gameNow);if(now.current!==gameNow){now.current=gameNow;fresh.current=Date.now()}
  function close(keepStream=false){const x=ref.current;x.cancel=true;clearTimeout(x.timer);clearTimeout(x.directTimer);clearTimeout(x.disconnectTimer);x.trickle?.stop();x.pc?.close();if(keepStream&&x.stream){carry.current=x.stream}else if(!keepStream){stopStream(x.stream);stopStream(carry.current);carry.current=null}if(local.current)local.current.srcObject=null;if(remote.current)remote.current.srcObject=null;ref.current={};if(alive.current)S('idle')}
@@ -78,7 +78,7 @@ function Call({call,send,gameNow,onFailure,consent,actionPending,directAllowed})
  },1000);return()=>{alive.current=false;clearInterval(t);const x=ref.current;close();if(call.reconnectCapable!==true&&(x.ownsMedia||x.pc||x.stream||x.retrying))autoEnd(x.attempt??latestAttempt.current)}},[call.reconnectCapable])
  useEffect(()=>{
   if(!autoJoin||call.reconnectCapable!==true||call.status!=='accepted')return
-  const heartbeat=()=>{if(!ended.current&&Date.now()-fresh.current<15000)send('chatHeartbeat',{call:call.id,attempt:latestAttempt.current}).catch(()=>{})}
+  const heartbeat=()=>{if(!ended.current&&Date.now()-fresh.current<15000)send('chatHeartbeat',{call:call.id,attempt:latestAttempt.current,route:ref.current.wasConnected?ref.current.route||'unknown':'unknown'}).catch(()=>{})}
   heartbeat();const timer=setInterval(heartbeat,30000);return()=>clearInterval(timer)
  },[autoJoin,call.reconnectCapable,call.status,call.id])
  const end=async()=>{

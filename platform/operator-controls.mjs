@@ -1,9 +1,11 @@
+import {setupCenter} from './operator-center.mjs'
 import {randomUUID} from 'node:crypto'
 import {ProError} from './progress-pro.mjs'
 export async function setupOperatorControls(db){
  await db.exec(`CREATE TABLE IF NOT EXISTS platform_account_holds(account TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,stamp BIGINT NOT NULL,reason TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS platform_operator_audit(id TEXT PRIMARY KEY,actor TEXT REFERENCES accounts(id) ON DELETE SET NULL,target TEXT REFERENCES accounts(id) ON DELETE SET NULL,action TEXT NOT NULL,reason TEXT NOT NULL,stamp BIGINT NOT NULL);
  CREATE INDEX IF NOT EXISTS platform_operator_audit_stamp ON platform_operator_audit(stamp);`)
+ await setupCenter(db)
 }
 export const suspensionReasons=['safety','abuse','security','support']
 export async function suspended(db,uid){

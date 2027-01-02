@@ -1,3 +1,4 @@
+import {publishedCenter,supportAction} from './operator-center.mjs'
 import { createServer } from 'node:http'
 import { randomBytes, randomUUID, scrypt, timingSafeEqual, createHash } from 'node:crypto'
 import { promisify } from 'node:util'
@@ -419,10 +420,13 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
       }
       if (!uid) return reply({ error: 'Oturum sona erdi. Tekrar giriş yapın.' }, 401)
       if (path.startsWith('/api/pro/')) {
+        if(path==='/api/pro/support') return reply(await supportAction(state.db,uid,(await access(state.db,uid)).mode,a))
+        if(path==='/api/pro/center') return reply(await publishedCenter(state.db,(await access(state.db,uid)).mode))
         if(path==='/api/pro/save') return reply(await progress.write(uid,a.scope,a.revision,a.data))
         if(path==='/api/pro/report') return reply(await progress.report(uid,a.scope))
         if(path==='/api/pro/admin'){
           const result=await operatorAction(state.db,uid,a)
+          if(a.op==='system'){result.dependencyReady=await ready();result.redisConfigured=!!redis;result.database=state.db.postgres?'PostgreSQL':'SQLite'}
           if(result.revokedAccount){
             for(const ws of sockets.clients)if(ws.uid===result.revokedAccount)ws.close(4001)
             const affected=await stmt('SELECT white,black FROM play_games WHERE closed=0 AND (white=? OR black=?)').all(result.revokedAccount,result.revokedAccount)
