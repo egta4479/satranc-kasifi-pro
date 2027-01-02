@@ -2,6 +2,7 @@ package org.satranckasifi.nativeapp
 
 import android.os.Bundle
 import android.content.Intent
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -59,10 +60,40 @@ private val kasifTypography=Typography(
     labelLarge=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.SemiBold,fontSize=14.sp,lineHeight=19.sp),
     labelMedium=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Medium,fontSize=12.sp,lineHeight=16.sp),
     labelSmall=androidx.compose.ui.text.TextStyle(fontWeight=FontWeight.Medium,fontSize=11.sp,lineHeight=14.sp))
-class KasifModel : ViewModel() {
-    val api = Api(BuildConfig.SERVER_ORIGIN)
+internal object NativeRuntime{
+    private var instance:KasifModel?=null
+    @Synchronized fun model(context:Context):KasifModel=instance?:KasifModel(context.applicationContext).also{instance=it}
+}
+class KasifModel(private val context:Context) : ViewModel() {
+    val api = Api(BuildConfig.SERVER_ORIGIN,context)
+    internal val calls=CallContinuity(context,api)
+    var restoring by mutableStateOf(api.hasSession())
+        private set
+    fun restoreSession(){
+        if(!api.hasSession()){restoring=false;return}
+        viewModelScope.launch{
+            restoring=true;error=""
+            try{
+                val response=api.request("/api/session")
+                val role=response.optString("mode")
+                if(response.optBoolean("logged")&&role in listOf("student","staff","parent")){
+                    mode=role;handle=response.optString("handle");logged=true
+                }else api.forget()
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){error="Oturum doğrulanamadı. Bağlantını kontrol edip yeniden dene."}
+            finally{restoring=false}
+        }
+    }
+
     internal var messageCursor=MessageCursor()
         private set
+    var backgroundAlerts by mutableStateOf(context.getSharedPreferences("call-alerts",Context.MODE_PRIVATE).getBoolean("background",true))
+        private set
+    fun changeBackgroundAlerts(enabled:Boolean){
+        backgroundAlerts=enabled
+        context.getSharedPreferences("call-alerts",Context.MODE_PRIVATE).edit().putBoolean("background",enabled).apply()
+        if(!enabled)MatchCallWatch.stop(context,api)
+    }
     var logged by mutableStateOf(false)
     var pieceTheme by mutableStateOf(CLASSIC_THEME)
     var mode by mutableStateOf("student")
@@ -90,7 +121,7 @@ class KasifModel : ViewModel() {
         onlineSequence++;liveGame=game;botMode=false;historyGame=null;return true
     }
     fun resetOnline(){
-        messageCursor=MessageCursor();onlineSequence++;liveGame=null;onlineLobby=null;onlineConnection="";botMode=false;historyGame=null;fullAcademy=false
+        calls.abort();MatchCallWatch.stop(context,api);messageCursor=MessageCursor();onlineSequence++;liveGame=null;onlineLobby=null;onlineConnection="";botMode=false;historyGame=null;fullAcademy=false
         requestedCallId=null;handledCallId=null;currentStudy=null;studyKind="lesson";studyOffset=0
     }
     suspend fun refreshOnline(poll:Boolean=false,preferLobby:Boolean=false){
@@ -128,21 +159,23 @@ class KasifModel : ViewModel() {
             } finally { busy=false }
         }
     }
-    fun finishCall(game:String,call:String,attempt:Int=0) { viewModelScope.launch { runCatching { api.play("chatEnd","game" to game,"call" to call,"attempt" to attempt,"automatic" to true) } } }
+    init { if(api.hasSession())restoreSession() }
     fun signOut() = action {
-        api.request("/api/auth",json("op" to "logout"))
-        api.forget(); logged=false; resetOnline(); recovery=""; handle="";assignment=null;mode="student"
+        try{calls.hangUpBeforeLogout();api.request("/api/auth",json("op" to "logout"))}
+        finally{api.forget(); logged=false; resetOnline(); recovery=""; handle="";assignment=null;mode="student"}
     }
 }
 class MainActivity : ComponentActivity() {
     private lateinit var model:KasifModel
     private fun handleNotification(intent:Intent?){
-        if(intent?.action==MatchCallWatch.OPEN_MATCH&&model.logged&&model.mode=="student"){model.notificationGameId=intent.getStringExtra("gameId").orEmpty();model.notificationOpen++}
+        if(intent?.action==MatchCallWatch.OPEN_MATCH){model.notificationGameId=intent.getStringExtra("gameId").orEmpty();model.notificationOpen++}
     }
+    override fun onResume(){super.onResume();MatchCallWatch.foreground=true}
+    override fun onPause(){MatchCallWatch.foreground=false;super.onPause()}
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);handleNotification(intent)}
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        model=ViewModelProvider(this)[KasifModel::class.java]
+        model=NativeRuntime.model(applicationContext)
         handleNotification(intent)
         setContent { MaterialTheme(colorScheme=colors,typography=kasifTypography,shapes=Shapes(extraSmall=RoundedCornerShape(8.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(16.dp),large=RoundedCornerShape(20.dp),extraLarge=RoundedCornerShape(28.dp))) { KasifApp(model) } }
     }
@@ -155,7 +188,7 @@ fun KasifApp(m: KasifModel) {
 @Composable
 private fun KasifAppContent(m:KasifModel){
     var tab by rememberSaveable(m.logged) { mutableIntStateOf(0) }
-    LaunchedEffect(m.notificationOpen){
+    LaunchedEffect(m.notificationOpen,m.logged){
         if(m.notificationOpen>0&&m.logged&&m.mode=="student"){
             m.botMode=false;m.historyGame=null;m.fullAcademy=false;tab=2
             try{m.refreshOnline(preferLobby=true);if(m.notificationGameId.isNotBlank())m.selectGame(m.notificationGameId)}catch(e:CancellationException){throw e}catch(e:Exception){m.onlineFailure(e)}
@@ -197,7 +230,7 @@ private fun KasifAppContent(m:KasifModel){
             KasifBrand()
             Box(Modifier.fillMaxWidth().height(4.dp)){if(m.busy) LinearProgressIndicator(Modifier.fillMaxWidth())}
             if(m.error.isNotBlank()) Text(m.error,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodyMedium)
-            if(!m.logged) { if(m.offline) OfflineStudy {m.offline=false} else Login(m) } else {
+            if(!m.logged) { if(m.restoring)Text("Oturum açılıyor…") else if(m.offline) OfflineStudy {m.offline=false} else {if(m.api.hasSession())Button(onClick={m.restoreSession()}){Text("Oturumu yeniden doğrula")};Login(m)} } else {
                 if(m.recovery.isNotEmpty()) Card {
                     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         Text("Kurtarma kodun",style=MaterialTheme.typography.titleLarge)
@@ -215,6 +248,13 @@ private fun KasifAppContent(m:KasifModel){
                 }
             }
         }
+        }
+    }
+    if(m.logged&&m.mode=="student"&&m.calls.gameId.isNotBlank()&&(!inMatch||m.liveGame?.optString("id")!=m.calls.gameId)){
+        androidx.compose.ui.window.Popup(alignment=Alignment.TopCenter){
+            Surface(color=KasifMint,shape=MaterialTheme.shapes.medium){
+                Row{TextButton(onClick={m.selectGame(m.calls.gameId);m.notificationGameId=m.calls.gameId;m.notificationOpen++}){Text("Görüşmeye dön")};TextButton(onClick={m.calls.hangUp()}){Text("Bitir")}}
+            }
         }
     }
     if(m.logged&&m.mode=="student") ForegroundCallMonitor(m,playTab&&!m.botMode){
@@ -306,7 +346,7 @@ private fun Login(m:KasifModel) {
     Button(enabled=!m.busy&&handle.isNotBlank()&&pass.length>=(if(register)12 else 1)&&(!register||(consent&&verification.isNotBlank()&&emailCode.length==6))&&(register||!captchaRequired||captchaToken.isNotBlank()),onClick={
 
         m.action {
-            val body=json("op" to if(register)"register" else "login","handle" to handle.trim(),"password" to pass,"expectedMode" to mode)
+            val body=json("op" to if(register)"register" else "login","handle" to handle.trim(),"password" to pass,"expectedMode" to mode,"rememberDevice" to true)
             if(register) body.put("admission",json("kind" to admissionType,"adultConfirmed" to consent,"name" to nick,"code" to code,"role" to role,"schoolName" to schoolName))
             if(register){
                 body.put("email",email.trim());body.put("verificationId",verification);body.put("emailCode",emailCode)
@@ -571,7 +611,7 @@ private fun Settings(m:KasifModel) {
     Headline("Ayarlar","Hesabın ve bağlantın")
     Info("Hesap",m.handle)
     PieceThemePicker(m)
-    if(m.mode=="student") { StudentJoin(m); CallNotificationSettings(); ReminderSettings() }
+    if(m.mode=="student") { StudentJoin(m); CallNotificationSettings(m); ReminderSettings() }
     Permissions(m)
     Info("Sunucu",BuildConfig.SERVER_ORIGIN)
     Info("Android uygulaması",BuildConfig.VERSION_NAME+" · Kotlin / Jetpack Compose")

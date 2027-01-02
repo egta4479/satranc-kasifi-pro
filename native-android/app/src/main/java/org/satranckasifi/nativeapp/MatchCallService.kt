@@ -19,7 +19,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 
-// Credentials never leave the process, are not persisted or put in a notification/Intent.
+// Session token is retained only in protected storage by Api; never in notification/Intent.
 internal object MatchCallWatch {
     data class Match(val api:Api,val messages:MessageCursor)
     @Volatile var match:Match?=null
@@ -27,7 +27,7 @@ internal object MatchCallWatch {
     const val OPEN_MATCH="org.satranckasifi.nativeapp.OPEN_MATCH"
     fun begin(context:Context,api:Api,messages:MessageCursor):Boolean{
         if(!callNotificationsAllowed(context))return false
-        // Start only from a visible activity, and only during an active online game.
+        // Start only from a visible, authenticated student activity.
         if(match?.let{it.api===api}==true)return true
         val current=Match(api,messages);match=current
         return runCatching{
@@ -76,7 +76,7 @@ class MatchCallService:Service(){
     }
     private fun ongoing()=NotificationCompat.Builder(this,MATCH_CHANNEL)
         .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Satranç Kaşifi Pro")
-        .setContentText("Çevrimiçi maç devam ediyor · Arama ve mesajlar izleniyor").setOngoing(true).setSilent(true)
+        .setContentText("Çevrimiçi oyun · Arama ve mesajlar izleniyor").setOngoing(true).setSilent(true)
         .setContentIntent(matchIntent()).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int{
@@ -100,7 +100,7 @@ class MatchCallService:Service(){
                     try{
                         val games=next.api.play("lobby").activeGames()
                         if(MatchCallWatch.match!==next)break
-                        if(games.isEmpty())break
+                        if(games.isEmpty()){clearCall();delay(8000);continue}
                         if(!MatchCallWatch.foreground){
                             for(game in games){
                                 val messages=next.messages.observeGame(game)

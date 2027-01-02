@@ -270,13 +270,13 @@ export async function createPlay(db){
     case 'chatPolicy':await chat.savePolicy(uid,a);for(const x of await chat.revalidateCalls(now,{school:a.school}))mark(x);result={ok:true};break
     case 'chatReports':result={rows:await chat.reports(uid,a.school)};changed.clear();break
     case 'chatModerate':{const target=await chat.moderate(uid,a,now);mark(target);for(const x of await chat.revalidateCalls(now,{account:target}))mark(x);result={rows:await chat.reports(uid,a.school)};break}
-    case 'chatSend':case 'chatVoice':case 'chatCall':case 'chatAccept':case 'chatEnd':case 'chatRTC':case 'chatICE':case 'chatRetry':case 'chatSDP':case 'chatReport':{
+    case 'chatSend':case 'chatVoice':case 'chatCall':case 'chatAccept':case 'chatEnd':case 'chatRTC':case 'chatICE':case 'chatRetry':case 'chatReconnect':case 'chatHeartbeat':case 'chatSDP':case 'chatReport':{
      const row=await stmt('SELECT * FROM play_games WHERE id=? AND (white=? OR black=?)').get(a.game,uid,uid)
      ensure(row,'Maç bulunamadı.')
      const g=json(row)
      if(await timeout(row,g,now)){await chat.clear(row.id);return {result:{error:'Maç sona erdi.'},changed:[uid,await opponent(row,uid)]}}
      result=await chat.execute(row,uid,a,now)
-     if(['chatVoice','chatRTC','chatICE'].includes(a.op))changed.clear();else mark(await opponent(row,uid))
+     if(['chatVoice','chatRTC','chatICE','chatHeartbeat'].includes(a.op))changed.clear();else mark(await opponent(row,uid))
      break
     }
     case 'schoolPolicy':{

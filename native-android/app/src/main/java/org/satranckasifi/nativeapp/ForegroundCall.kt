@@ -56,17 +56,14 @@ internal fun ForegroundCallMonitor(m:KasifModel,matchArea:Boolean,openMatch:()->
     LaunchedEffect(hasActive,foreground){
         if(foreground){
             notificationAllowed=callNotificationsAllowed(context)
-            if(hasActive&&Build.VERSION.SDK_INT>=33&&!notificationAllowed&&!prefs.getBoolean("asked",false)){
+            if(Build.VERSION.SDK_INT>=33&&!notificationAllowed&&!prefs.getBoolean("asked",false)){
                 prefs.edit().putBoolean("asked",true).apply()
                 permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
     }
-    LaunchedEffect(hasActive,foreground,notificationAllowed){
-        if(foreground&&hasActive&&notificationAllowed)MatchCallWatch.begin(context,m.api,m.messageCursor)
-    }
-    DisposableEffect(hasActive){
-        onDispose{if(hasActive)MatchCallWatch.stop(context,m.api)}
+    LaunchedEffect(hasActive,foreground,notificationAllowed,m.backgroundAlerts){
+        if(foreground&&notificationAllowed&&m.backgroundAlerts)MatchCallWatch.begin(context,m.api,m.messageCursor)
     }
     val matchVisible by rememberUpdatedState(matchArea)
     // One poller shared by every tab, including lessons and computer practice.

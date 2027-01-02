@@ -803,3 +803,54 @@ test('Concurrent untimed games preserve invitations, independent boards, chat an
  assert.equal((await play(a,'challenge',{person:pc.id,control:'free'})).status,400)
  await ok(a,'resign',{game:timed})
 })
+
+test('Accepted durable calls renew and reconnect repeatedly without ringing or reviving ended calls',{timeout:15000},async t=>{
+ const keys=['CHAT_TURN_URLS','CHAT_TURN_SECRET','CHAT_STUN_URLS'],old=keys.map(k=>process.env[k])
+ t.after(()=>keys.forEach((k,i)=>old[i]===undefined?delete process.env[k]:process.env[k]=old[i]))
+ process.env.CHAT_TURN_URLS='turns:relay.example.invalid:5349?transport=tcp'
+ process.env.CHAT_TURN_SECRET='synthetic-test-secret-only-used-for-signaling'
+ process.env.CHAT_STUN_URLS='stun:stun.example.invalid:3478'
+ const {account,ok,play,state}=await setup(t)
+ const a=await account('continuity-a'),b=await account('continuity-b')
+ const pa=(await ok(a,'lobby')).me,pb=(await ok(b,'lobby')).me
+ await ok(a,'friendRequest',{code:pb.code});await ok(b,'friendAccept',{person:pa.id})
+ await ok(a,'challenge',{person:pb.id,control:'free'})
+ const game=(await ok(b,'accept',{id:(await ok(b,'lobby')).invites[0].id})).game
+ const da='11111111-1111-4111-8111-111111111111',db='22222222-2222-4222-8222-222222222222',passive='33333333-3333-4333-8333-333333333333'
+ const send=(u,op,extra={})=>play(u,op,{game,device:u===a?da:db,...extra}),good=(u,op,extra={})=>ok(u,op,{game,device:u===a?da:db,...extra})
+ const view=async u=>(await good(u,'game')).game.communication.call
+ const call=(await good(a,'chatCall',{kind:'video',client:'android',hybrid:true,retry:true,reconnect:true})).callId
+ await good(b,'chatAccept',{call,client:'web',hybrid:true,retry:true,reconnect:true})
+ assert.equal((await view(a)).reconnectCapable,true)
+ assert.equal((await send(a,'chatHeartbeat',{call,device:passive})).status,400)
+ await good(a,'chatHeartbeat',{call,attempt:0});await good(b,'chatHeartbeat',{call,attempt:0})
+ assert.equal((await view(a)).callerSeen,undefined)
+ assert.equal((await send(a,'chatReconnect',{call,attempt:0,reason:'disconnect',device:passive})).status,400)
+ assert.equal((await good(a,'chatReconnect',{call,attempt:0,reason:'disconnect'})).attempt,1)
+ assert.equal((await good(b,'chatReconnect',{call,attempt:0,reason:'connect'})).attempt,1)
+ assert.equal((await good(b,'chatReconnect',{call,attempt:1,reason:'connect'})).attempt,1)
+ const row=await state.stmt('SELECT data FROM chat_calls WHERE game=?').get(game)
+ const data=JSON.parse(row.data);data.lastReconnect=Date.now()-5000
+ await state.stmt('UPDATE chat_calls SET data=? WHERE game=?').run(JSON.stringify(data),game)
+ assert.equal((await good(b,'chatReconnect',{call,attempt:1,reason:'connect'})).attempt,2)
+ const v=await view(a);assert.equal(v.id,call);assert.equal(v.status,'accepted');assert.equal(v.attempt,2);assert.equal(v.mediaMode,'relay')
+ await good(a,'chatEnd',{call})
+ assert.equal(await view(b),null)
+ assert.equal((await send(b,'chatReconnect',{call,attempt:2,reason:'connect'})).status,400)
+})
+
+test('Remember-device student sessions restore identity and expire; privileged sessions remain short',{timeout:15000},async t=>{
+ const {account,post,state,root}=await setup(t)
+ const student=await account('remember-student'),staff=await account('owner-remember')
+ const login=async u=>post('/api/auth',{op:'login',handle:u.handle,password,rememberDevice:true},u.cookie)
+ const a=await login(student),b=await login(staff)
+ assert.equal(a.status,200);assert.equal(b.status,200)
+ const latest=async u=>(await state.stmt('SELECT MAX(until) AS expiry FROM sessions WHERE account=?').get(u.id)).expiry
+ assert.ok(Number(await latest(student))-Date.now()>29*86400000)
+ assert.ok(Number(await latest(staff))-Date.now()<=43200000)
+ const restored=await fetch(root+'/api/session',{headers:{cookie:a.cookie}}).then(r=>r.json())
+ assert.equal(restored.logged,true);assert.equal(restored.handle,student.handle);assert.equal(restored.mode,'student')
+ await state.stmt('UPDATE sessions SET until=? WHERE account=?').run(Date.now()-1000,student.id)
+ const expired=await fetch(root+'/api/session',{headers:{cookie:a.cookie}}).then(r=>r.json())
+ assert.equal(expired.logged,false)
+})

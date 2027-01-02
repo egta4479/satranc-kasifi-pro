@@ -47,10 +47,12 @@ internal fun ReminderSettings(){
 }
 
 @Composable
-internal fun CallNotificationSettings(){
+internal fun CallNotificationSettings(m:KasifModel){
     val c=LocalContext.current
     Text("Arama ve mesaj bildirimleri",style=MaterialTheme.typography.titleMedium)
-    Text("Devam eden çevrimiçi maçta, uygulama arka plandayken gelen arama ve mesaj bildirimlerini al. Mikrofon veya kamera yalnız aramayı kabul edersen açılır.")
+    Text("Arka planda arama ve maç mesajlarını al.")
+    Switch(checked=m.backgroundAlerts,onCheckedChange=m::changeBackgroundAlerts)
+    Text("Mikrofon veya kamera yalnız başlattığın ya da kabul ettiğin görüşmede kullanılır.")
     OutlinedButton(onClick={
         c.startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,c.packageName))
     }){Text("Bildirim izinlerini yönet")}

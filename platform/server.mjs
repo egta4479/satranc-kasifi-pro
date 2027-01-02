@@ -228,7 +228,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         }
         if (path === '/api/session'){
           const rights=await access(state.db,uid)
-          return reply({logged:!!uid,...rights,operator:rights.mode==='staff'&&isOperator(uid)})
+          return reply({logged:!!uid,...rights,operator:rights.mode==='staff'&&isOperator(uid),...(uid?{handle:(await stmt('SELECT handle FROM accounts WHERE id=?').get(uid))?.handle||''}:{})})
         }
         const study = path.match(/^\/learn\/([^/]+)\/(.*)$/)
         if (study) {
@@ -406,11 +406,12 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
               'INSERT INTO recovery VALUES(?,?) ON CONFLICT(account) DO UPDATE SET proof=excluded.proof',
             ).run(id, digest(recovery))
           await stmt('DELETE FROM sessions WHERE token=? OR until<=?').run(token, Date.now())
-          await stmt('INSERT INTO sessions VALUES(?,?,?)').run(digest(raw), id, Date.now() + 43200000)
+          const age=a.rememberDevice===true&&(await access(state.db,id)).mode==='student'?2592000:43200
+          await stmt('INSERT INTO sessions VALUES(?,?,?)').run(digest(raw), id, Date.now() + age*1000)
         })
         if(a.op==='login'&&!authTest)await authSecurity.succeeded(name)
         if (a.op === 'reset') for (const ws of sockets.clients) if (ws.uid === id) ws.close(4001)
-        cookie(raw, 43200)
+        cookie(raw, a.rememberDevice===true&&(await access(state.db,id)).mode==='student'?2592000:43200)
         if (admitted) notify(admitted.id)
         const rights=await access(state.db,id)
         return reply({ logged:true,...rights,operator:rights.mode==='staff'&&isOperator(id), recovery:a.op==='login'?undefined:recovery,
@@ -438,7 +439,7 @@ export async function launch({ redisUrl, file = ':memory:', port = 0, host = '12
         if(a.op==='chatICE')await limit('play-ice:'+uid,240)
         else{
           await limit('play:'+uid,240)
-          if(!['lobby','game','leaderboard','blocks','chatVoice','chatRTC','chatReports'].includes(a.op))await limit('play-action:'+uid,100)
+          if(!['lobby','game','leaderboard','blocks','chatVoice','chatRTC','chatHeartbeat','chatReports'].includes(a.op))await limit('play-action:'+uid,100)
         }
         if(a.op==='chatCall')await limit('play-call:'+uid,5)
         if(['friendRequest','challenge','rematch','queue'].includes(a.op))await limit('play-invite:'+uid,15)
