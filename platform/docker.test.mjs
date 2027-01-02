@@ -65,3 +65,14 @@ test('TURN readiness requires a full STUN response matching the request, not onl
  await withServer((socket,request)=>socket.end(reply(request).subarray(0,20)),false)
  await withServer(()=>{},false)
 })
+
+
+test('Runtime image normalizes a private root checkout for the unprivileged node user',()=>{
+ const docker=readFileSync('Dockerfile','utf8')
+ const runtime=docker.slice(docker.lastIndexOf('FROM node:'))
+ assert.match(runtime,/COPY --from=build --chown=root:node /)
+ assert.match(runtime,/chmod -R g\+rX,go-w \/srv\/kasif/)
+ assert.match(runtime,/chown node:node school-data && chmod 700 school-data/)
+ assert.match(runtime,/USER node\s+[^]*RUN test -r platform\/server\.mjs && node --check platform\/server\.mjs/)
+ assert.doesNotMatch(runtime,/USER root/)
+})
